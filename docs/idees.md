@@ -2,11 +2,11 @@
 
 Fonctionnalités jugées utiles mais hors du périmètre de la phase en cours. À arbitrer plus tard.
 
-- Écran d'administration des utilisateurs, rôles et affectations (phase 0 : seed et script en ligne de commande seulement).
+- Écran d'administration des utilisateurs, rôles et affectations : intégré à la phase 1 (étape 1b) pour les utilisateurs et permissions ; les affectations restent gérées depuis la fiche client.
 - Limitation de débit distribuée (Postgres ou Redis) quand plusieurs instances tourneront.
 - Export et consultation du journal d'audit depuis l'interface direction.
 - Tableau de bord des `SyncRun` Windmill (dernier passage, erreurs) sur l'accueil.
 - Signature HMAC (horodatage + nonce) des appels Windmill qui écrivent, en plus du jeton de service, quand l'API d'intégration recevra des écritures (phase 2).
 - Journal d'audit : purge ou archivage au-delà d'une durée de conservation à définir avec la direction (données personnelles dans `avant` / `apres`).
 - Sonde `/api/health` enrichie (base, version) réservée au réseau interne, si l'hébergement suisse le permet.
-- Phase 1, écartés du périmètre : permissions par utilisateur (en plus du rôle), chiffrement applicatif des documents, analyse antivirus des dépôts, adaptateur de signature qualifiée (Skribble, DeepSign), fusion de fiches en doublon, import en masse de clients, rappels de tâches par e-mail.
+- Phase 1, écartés du périmètre : chiffrement applicatif des documents, analyse antivirus des dépôts, adaptateur de signature qualifiée (Skribble, DeepSign), fusion de fiches en doublon, import en masse de clients, rappels de tâches par e-mail.

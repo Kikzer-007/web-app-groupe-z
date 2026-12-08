@@ -57,7 +57,9 @@ Permissions nouvelles dans `src/lib/authz/permissions.ts` :
 | `nlpd.exporter`                                                                                                           |          |            |               |      ✓      |     ✓     |
 | `nlpd.effacer`                                                                                                            |          |            |               |             |     ✓     |
 
-Proposition à valider (Q14) : la direction **ne détient pas** les permissions sensibles par défaut, conformément à Q2 (« pas de données sensibles sans permission dédiée »). L'administrateur n'en a aucune. La matrice reste par rôle ; des permissions par utilisateur ne sont pas prévues en phase 1 (notées dans `docs/idees.md`).
+Validé (Q14) : la direction **ne détient pas** les permissions sensibles par défaut, conformément à Q2 (« pas de données sensibles sans permission dédiée »). L'administrateur n'en a aucune.
+
+**Permissions par utilisateur (Q14, demandé le 08.12.2026).** À la manière des groupes d'accès d'Odoo, un administrateur peut accorder à un collaborateur des permissions **en plus** de celles de son rôle (par exemple `sensibilite.fiscal.lire` à un membre de la direction, ou `nlpd.exporter` à un courtier). Modèle : table `permission_utilisateur` (`utilisateur_id`, `permission`, `accordee_par_id`, `motif`, `accordee_le`, `jusqua` optionnel), unique (`utilisateur_id`, `permission`). Le décideur `authz` calcule : permissions du rôle ∪ permissions individuelles non expirées ; l'accès aux entités reste défini par le rôle. Les accès d'entité et les permissions sensibles accordés individuellement sont audités (trigger) et visibles sur la fiche du collaborateur. Écran `/administration/utilisateurs` : liste des collaborateurs, rôle, activation, permissions individuelles avec motif. Cela règle au passage l'activation des nouveaux comptes, jusqu'ici faite par SQL.
 
 ## 4. Écrans
 
@@ -140,8 +142,8 @@ Chaque étape : branche, commits clairs, tests, fusion dans `main` après CI ver
 - **Stockage des documents sur Vercel** : pas de disque persistant ; l'environnement de test dépend de Supabase Storage (Zurich). La production suisse définitive reste à choisir (Q6, Q12).
 - **Envoi d'e-mails** : nécessite un SMTP ; sans réponse à Q13, seuls les tests avec Mailpit sont possibles.
 - **Volume** : la fiche groupe, les listes et la recherche doivent rester rapides avec quelques milliers de clients ; les index trigram et la pagination y pourvoient ; une mesure sera notée dans `decisions.md`.
-- **Taille de la phase** : dix étapes et sept tables ; j'avancerai dans l'ordre du tableau et livrerai un point après les étapes 4, 7 et 10.
+- **Taille de la phase** : onze étapes et huit tables ; j'avancerai dans l'ordre du tableau et livrerai un point après les étapes 4, 7 et 10.
 
 ## 12. Hors périmètre, noté dans `docs/idees.md`
 
-Permissions par utilisateur, chiffrement applicatif des documents, analyse antivirus, adaptateur de signature qualifiée (Skribble / DeepSign), fusion de doublons existants, import en masse de clients, rappels automatiques des tâches par e-mail.
+Chiffrement applicatif des documents, analyse antivirus, adaptateur de signature qualifiée (Skribble / DeepSign), fusion de doublons existants, import en masse de clients, rappels automatiques des tâches par e-mail.
