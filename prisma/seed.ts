@@ -308,6 +308,10 @@ export async function chargerDonneesFictives(
     });
     clients.set(ligne.numeroGroupe, ligne.id);
   }
+  // La séquence des numéros groupe reprend après les données fictives.
+  await prisma.$executeRawUnsafe(
+    `SELECT setval('client_numero_groupe_seq', coalesce((SELECT max(substring(numero_groupe FROM '^Z-(\\d+)$')::bigint) FROM client), 0) + 1, false)`,
+  );
   for (const ce of jeu.clientEntites) {
     await prisma.clientEntite.upsert({
       where: {

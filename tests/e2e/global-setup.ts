@@ -19,6 +19,8 @@ export default async function globalSetup(): Promise<void> {
     );
     // La fiche de l'inconnu, créée lors d'une exécution précédente, doit disparaître avec son compte.
     await bd.query("DELETE FROM utilisateur WHERE email = 'nouveau@groupe-z.test'");
+    // Clients ouverts par les tests e2e d'une exécution précédente.
+    await bd.query("DELETE FROM client WHERE email LIKE '%@ouverture-e2e.test'");
   } finally {
     await bd.end();
   }
