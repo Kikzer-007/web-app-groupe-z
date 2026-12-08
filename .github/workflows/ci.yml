@@ -1,0 +1,146 @@
+name: CI
+
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  NEXT_TELEMETRY_DISABLED: 1
+  CI: 1
+
+jobs:
+  secrets:
+    name: Détection de secrets
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  verification:
+    name: Lint, types, tests, build
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres_ci
+          POSTGRES_DB: postgres
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Dépendances
+        run: npm ci --no-audit --no-fund
+
+      - name: Rôles et bases PostgreSQL (mêmes valeurs qu'en développement)
+        run: |
+          command -v psql >/dev/null || (sudo apt-get update -qq && sudo apt-get install -y -qq postgresql-client)
+          psql postgresql://postgres:postgres_ci@127.0.0.1:5432/postgres -v ON_ERROR_STOP=1 -f docker/init-roles.sql
+
+      - name: Lint, types, format
+        run: npm run check
+
+      - name: Tests unitaires
+        run: npm run test:unit
+
+      - name: Tests d'intégration (RLS, audit)
+        run: npm run test:integration
+
+      - name: Build
+        run: npm run build
+        env:
+          # Variables lues par src/env.ts à la construction ; aucune n'entre dans le bundle.
+          APP_ENV: test
+          DATABASE_URL: postgresql://groupez_app:app_dev@127.0.0.1:5432/groupez_test
+          AUTH_SECRET: dev-secret-de-test-uniquement-0123456789abcdefghijklmnopqrstuvwxyz
+          AUTH_OIDC_FOURNISSEUR: mock
+
+      - name: Navigateur Playwright
+        run: npx playwright install --with-deps chromium
+
+      - name: Tests de bout en bout
+        run: npm run test:e2e
+
+      - name: Rapport Playwright (en cas d'échec)
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: rapport-playwright
+          path: |
+            playwright-report
+            test-results
+          retention-days: 7
+
+      - name: Vulnérabilités des dépendances de production
+        run: npm audit --omit=dev --audit-level=high
+
+  image:
+    name: Image Docker
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - name: Build (sans publication)
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: docker/Dockerfile
+          target: execution
+          push: false
+          load: true
+          tags: groupez-webapp:ci
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+      - name: Build de l'image de migration
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: docker/Dockerfile
+          target: migrateur
+          push: false
+          cache-from: type=gha
+      - name: L'image démarre et répond sur /api/health
+        run: |
+          docker run -d --name app -p 3000:3000 \
+            -e APP_ENV=test -e APP_URL=http://localhost:3000 \
+            -e DATABASE_URL=postgresql://groupez_app:app_dev@127.0.0.1:5432/groupez_test \
+            -e AUTH_SECRET=dev-secret-de-test-uniquement-0123456789abcdefghijklmnopqrstuvwxyz \
+            -e AUTH_OIDC_FOURNISSEUR=mock groupez-webapp:ci
+          for i in $(seq 1 30); do
+            if curl -fsS http://localhost:3000/api/health; then echo; exit 0; fi
+            sleep 1
+          done
+          docker logs app
+          exit 1
+
+  deploiement-test:
+    name: Déploiement sur l'environnement de test
+    needs: [secrets, verification, image]
+    if: github.ref == 'refs/heads/main' && vars.DEPLOIEMENT_TEST_ACTIF == 'true'
+    uses: ./.github/workflows/deploy-test.yml
+    secrets: inherit

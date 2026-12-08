@@ -1,0 +1,62 @@
+# Environnement de test auto-hébergé (alternative à Vercel + Supabase).
+#   docker compose -f docker/compose.test.yml --env-file .env.test.deploy up -d --build
+# Les variables (DATABASE_URL, DATABASE_URL_MIGRATION, AUTH_*, INTEGRATION_*) viennent du
+# fichier --env-file, jamais du dépôt. La base est ici un conteneur local ; en
+# hébergement suisse, pointer DATABASE_URL* vers le serveur PostgreSQL géré.
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?mot de passe superutilisateur requis}
+      POSTGRES_DB: postgres
+    volumes:
+      - groupez-test-pgdata:/var/lib/postgresql/data
+      - ./init-roles.sql:/docker-entrypoint-initdb.d/10-roles.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  migrations:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+      target: migrateur
+    environment:
+      DATABASE_URL_MIGRATION: ${DATABASE_URL_MIGRATION:?}
+    command: ["migrate", "deploy"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: "no"
+
+  app:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+      target: execution
+    environment:
+      APP_ENV: test
+      APP_URL: ${APP_URL:?}
+      DATABASE_URL: ${DATABASE_URL:?}
+      AUTH_SECRET: ${AUTH_SECRET:?}
+      AUTH_OIDC_FOURNISSEUR: ${AUTH_OIDC_FOURNISSEUR:-entra}
+      AUTH_MFA_EXIGER: "true"
+      ENTRA_TENANT_ID: ${ENTRA_TENANT_ID:-}
+      ENTRA_CLIENT_ID: ${ENTRA_CLIENT_ID:-}
+      ENTRA_CLIENT_SECRET: ${ENTRA_CLIENT_SECRET:-}
+      OIDC_MOCK_ISSUER: ${OIDC_MOCK_ISSUER:-http://localhost:9400}
+      INTEGRATION_SERVICE_TOKEN: ${INTEGRATION_SERVICE_TOKEN:-}
+      INTEGRATION_SERVICE_TOKEN_PRECEDENT: ${INTEGRATION_SERVICE_TOKEN_PRECEDENT:-}
+      APP_VERSION: ${APP_VERSION:-test}
+    ports:
+      - "3000:3000"
+    depends_on:
+      migrations:
+        condition: service_completed_successfully
+    restart: unless-stopped
+
+volumes:
+  groupez-test-pgdata:

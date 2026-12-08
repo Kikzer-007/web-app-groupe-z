@@ -1,0 +1,46 @@
+# Production auto-hébergée (hébergeur suisse) : base PostgreSQL gérée, externe.
+#   docker compose -f docker/compose.prod.yml --env-file .env.prod up -d --build
+# Le reverse proxy TLS (Caddy, Traefik, nginx) n'est pas décrit ici : il termine
+# HTTPS et transmet X-Forwarded-For (adresse IP dans le journal d'audit).
+services:
+  migrations:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+      target: migrateur
+    environment:
+      DATABASE_URL_MIGRATION: ${DATABASE_URL_MIGRATION:?}
+    command: ["migrate", "deploy"]
+    restart: "no"
+
+  app:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+      target: execution
+    environment:
+      APP_ENV: production
+      APP_URL: ${APP_URL:?}
+      DATABASE_URL: ${DATABASE_URL:?}
+      DATABASE_POOL_MAX: ${DATABASE_POOL_MAX:-10}
+      AUTH_SECRET: ${AUTH_SECRET:?}
+      AUTH_OIDC_FOURNISSEUR: entra
+      AUTH_MFA_EXIGER: "true"
+      ENTRA_TENANT_ID: ${ENTRA_TENANT_ID:?}
+      ENTRA_CLIENT_ID: ${ENTRA_CLIENT_ID:?}
+      ENTRA_CLIENT_SECRET: ${ENTRA_CLIENT_SECRET:?}
+      INTEGRATION_SERVICE_TOKEN: ${INTEGRATION_SERVICE_TOKEN:?}
+      INTEGRATION_SERVICE_TOKEN_PRECEDENT: ${INTEGRATION_SERVICE_TOKEN_PRECEDENT:-}
+      INTEGRATION_LIMITE_PAR_MINUTE: ${INTEGRATION_LIMITE_PAR_MINUTE:-120}
+      APP_VERSION: ${APP_VERSION:?}
+    ports:
+      - "127.0.0.1:3000:3000"
+    depends_on:
+      migrations:
+        condition: service_completed_successfully
+    restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
