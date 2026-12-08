@@ -41,6 +41,8 @@ Deux rôles PostgreSQL, créés par `docker/init-roles.sql` :
 | `groupez_migrator` | propriétaire du schéma, `prisma migrate` et seed uniquement | contournée (propriétaire) |
 | `groupez_app`      | connexion de l'application (`DATABASE_URL`)                 | appliquée, `NOBYPASSRLS`  |
 
+Chaque création, modification et suppression est journalisée par un trigger PostgreSQL dans `journal_audit` (état avant/après, acteur, requête). Les lectures de fiche et les événements de session sont journalisés par `src/lib/audit` (`journaliserLecture`, `journaliserEvenement`).
+
 Le code applicatif n'utilise jamais le client Prisma brut : il passe par `dbPour(contexte)` ou `transactionPour(contexte, fn)` (`src/lib/db`), qui posent le contexte d'accès (`SET LOCAL app.*`) sur chaque transaction. Une règle ESLint interdit l'import direct ailleurs.
 
 | Commande             | Rôle                                            |

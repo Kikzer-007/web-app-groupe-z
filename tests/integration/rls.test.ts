@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { dbPour, transactionPour, type ContexteAcces } from "@/lib/db";
+import type { EntiteCode, RoleCode } from "@/generated/prisma/enums";
 import { prismaBase } from "@/lib/db/client";
 import { fermer, insererReferentiels, viderTables } from "./aide";
 
@@ -62,11 +63,7 @@ async function preparer() {
     },
   });
 
-  const ctx = (
-    u: { id: string },
-    role: ContexteAcces extends { role: infer R } ? R : never,
-    entitesCodes: ("courtage" | "fiduciaire" | "informatique")[],
-  ): ContexteAcces => ({
+  const ctx = (u: { id: string }, role: RoleCode, entitesCodes: EntiteCode[]): ContexteAcces => ({
     type: "utilisateur",
     utilisateurId: u.id,
     role,
@@ -242,8 +239,14 @@ describe("Row Level Security", () => {
           ressourceId: jeu.client.id,
         },
       });
-      expect(await dbCourtier.journalAudit.count()).toBe(1);
-      expect(await dbPour(jeu.ctxDirection).journalAudit.count()).toBe(2);
+      // Les triggers ajoutent aussi des entrées de modification : on compte les lectures.
+      expect(await dbCourtier.journalAudit.count({ where: { action: "lecture" } })).toBe(1);
+      expect(
+        await dbPour(jeu.ctxDirection).journalAudit.count({ where: { action: "lecture" } }),
+      ).toBe(2);
+      expect(await dbPour(jeu.ctxAdmin).journalAudit.count({ where: { action: "lecture" } })).toBe(
+        2,
+      );
     });
   });
 });
