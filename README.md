@@ -71,12 +71,28 @@ Le code applicatif n'utilise jamais le client Prisma brut : il passe par `dbPour
 
 Validées au démarrage par `src/env.ts` (zod). L'application refuse de démarrer si une variable obligatoire manque.
 
-| Variable                  | Obligatoire | Description                           |
-| ------------------------- | ----------- | ------------------------------------- |
-| `NODE_ENV`                | non         | `development`, `test` ou `production` |
-| `APP_ENV`                 | non         | environnement logique, mêmes valeurs  |
-| `APP_URL`                 | non         | URL publique de l'application         |
-| `NEXT_TELEMETRY_DISABLED` | non         | `1` pour couper la télémétrie Next.js |
+| Variable                                                    | Obligatoire      | Description                                                                        |
+| ----------------------------------------------------------- | ---------------- | ---------------------------------------------------------------------------------- |
+| `NODE_ENV`                                                  | non              | `development`, `test` ou `production`                                              |
+| `APP_ENV`                                                   | non              | environnement logique, mêmes valeurs                                               |
+| `APP_URL`                                                   | non              | URL publique de l'application                                                      |
+| `NEXT_TELEMETRY_DISABLED`                                   | non              | `1` pour couper la télémétrie Next.js                                              |
+| `DATABASE_URL`                                              | oui              | connexion du rôle d'exécution `groupez_app` (soumis à RLS)                         |
+| `DATABASE_URL_MIGRATION`                                    | migrations, seed | connexion du rôle propriétaire `groupez_migrator`                                  |
+| `DATABASE_POOL_MAX`                                         | non              | taille du pool de connexions (10)                                                  |
+| `AUTH_SECRET`                                               | oui              | secret de signature et de chiffrement des sessions (≥ 32 caractères)               |
+| `AUTH_OIDC_FOURNISSEUR`                                     | non              | `entra` (défaut) ou `mock` (interdit si `APP_ENV=production`)                      |
+| `AUTH_MFA_EXIGER`                                           | non              | exiger la revendication `amr` forte (`true`)                                       |
+| `ENTRA_TENANT_ID`, `ENTRA_CLIENT_ID`, `ENTRA_CLIENT_SECRET` | avec `entra`     | application Entra ID                                                               |
+| `OIDC_MOCK_ISSUER`                                          | avec `mock`      | émetteur du serveur OIDC fictif (`http://localhost:9400`)                          |
+| `INTEGRATION_SERVICE_TOKEN`                                 | non              | jeton de service Windmill (≥ 32 caractères) ; absent : routes d'intégration en 503 |
+| `INTEGRATION_SERVICE_TOKEN_PRECEDENT`                       | non              | ancien jeton accepté pendant une rotation                                          |
+| `INTEGRATION_LIMITE_PAR_MINUTE`                             | non              | requêtes par minute et par IP sur `/api/integration/*` (120)                       |
+| `APP_VERSION`                                               | non              | version affichée par la sonde d'intégration (défaut : commit Vercel ou `dev`)      |
+
+## Données fictives
+
+`npm run db:seed` charge les référentiels (entités, rôles), les six comptes alignés sur le serveur OIDC fictif, puis un jeu généré par `prisma/donnees-fictives.ts` : faker (locale `fr_CH`) avec **graine fixe**, douze collaborateurs supplémentaires couvrant tous les rôles (dont quelques inactifs), soixante clients (sociétés et personnes, numéros `Z-000001`…) et leurs affectations par entité. Le seed est idempotent (mise à jour par e-mail ou numéro groupe) et refuse de tourner en production. Aucune donnée réelle n'est jamais utilisée en développement ni en test.
 
 ## Authentification des collaborateurs
 

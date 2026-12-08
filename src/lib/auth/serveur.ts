@@ -162,16 +162,54 @@ export const auth = betterAuth({
     },
     session: {
       create: {
-        /** Chaque connexion est journalisée et horodatée sur la fiche. */
+        /**
+         * Chaque connexion est journalisée et horodatée sur la fiche. Si la fiche
+         * métier a disparu alors que le compte d'authentification existe encore
+         * (fiche supprimée par un administrateur), elle est recréée inactive et
+         * sans rôle : la personne retombe sur « compte en attente ».
+         */
         after: async (session, ctx) => {
           const contexte = contexteSso(ctx?.headers);
-          const utilisateur = await transactionPour(contexte, (tx) =>
-            tx.utilisateur.update({
+          const selection = { id: true, actif: true, role: { select: { code: true } } } as const;
+          const utilisateur = await transactionPour(contexte, async (tx) => {
+            const existant = await tx.utilisateur.findUnique({
               where: { id: session.userId },
-              data: { derniereConnexion: new Date() },
-              select: { id: true, actif: true, role: { select: { code: true } } },
-            }),
-          );
+              select: { id: true },
+            });
+            if (existant) {
+              return tx.utilisateur.update({
+                where: { id: session.userId },
+                data: { derniereConnexion: new Date() },
+                select: selection,
+              });
+            }
+            const compte = await tx.authUser.findUniqueOrThrow({
+              where: { id: session.userId },
+              select: { email: true, name: true },
+            });
+            const homonyme = await tx.utilisateur.findUnique({
+              where: { email: compte.email },
+              select: { id: true },
+            });
+            if (homonyme) {
+              // Incohérence à corriger par un administrateur : on refuse plutôt que de fusionner à l'aveugle.
+              throw new Error(
+                `Fiche ${compte.email} présente sous un autre identifiant que le compte d'authentification.`,
+              );
+            }
+            const { prenom, nom } = decouperNom(compte.name, compte.email);
+            return tx.utilisateur.create({
+              data: {
+                id: session.userId,
+                email: compte.email,
+                prenom,
+                nom,
+                actif: false,
+                derniereConnexion: new Date(),
+              },
+              select: selection,
+            });
+          });
           await journaliserEvenement(
             {
               type: "utilisateur",

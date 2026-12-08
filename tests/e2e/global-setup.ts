@@ -1,11 +1,26 @@
 import { execSync } from "node:child_process";
+import { Pool } from "pg";
 
-/** Base de test : migrations puis seed (référentiels et collaborateurs fictifs). */
-export default function globalSetup(): void {
+/**
+ * Base de test : migrations, remise à zéro des comptes d'authentification
+ * (pour que chaque exécution rejoue les premières connexions), puis seed
+ * (référentiels, collaborateurs et données fictives).
+ */
+export default async function globalSetup(): Promise<void> {
   const urlMigration = process.env["DATABASE_URL_MIGRATION"] ?? "";
   if (!/_test\b/.test(new URL(urlMigration).pathname)) {
     throw new Error(`Refus : ${urlMigration} ne ressemble pas à une base de test (_test).`);
   }
   execSync("npx prisma migrate deploy", { stdio: "inherit", env: process.env });
+  const bd = new Pool({ connectionString: urlMigration, max: 1 });
+  try {
+    await bd.query(
+      'TRUNCATE TABLE "auth_session", "auth_account", "auth_verification", "auth_user" CASCADE',
+    );
+    // La fiche de l'inconnu, créée lors d'une exécution précédente, doit disparaître avec son compte.
+    await bd.query("DELETE FROM utilisateur WHERE email = 'nouveau@groupe-z.test'");
+  } finally {
+    await bd.end();
+  }
   execSync("npx tsx prisma/seed.ts", { stdio: "inherit", env: process.env });
 }

@@ -17,10 +17,14 @@ if (!urlMigration) {
 export const poolMigrator = new Pool({ connectionString: urlMigration, max: 3 });
 export const migrator = new PrismaClient({ adapter: new PrismaPg(poolMigrator) });
 
-/** Vide toutes les tables métier (ordre géré par TRUNCATE ... CASCADE). */
+/**
+ * Vide toutes les tables métier et d'authentification (ordre géré par
+ * TRUNCATE ... CASCADE). Les comptes better-auth partagent leur identifiant
+ * avec la fiche Utilisateur : on ne vide jamais l'un sans l'autre.
+ */
 export async function viderTables(): Promise<void> {
   await migrator.$executeRawUnsafe(
-    'TRUNCATE TABLE "journal_audit", "affectation", "client", "utilisateur", "role_entite", "role", "entite" CASCADE',
+    'TRUNCATE TABLE "journal_audit", "affectation", "client", "utilisateur", "role_entite", "role", "entite", "auth_session", "auth_account", "auth_verification", "auth_user" CASCADE',
   );
 }
 
