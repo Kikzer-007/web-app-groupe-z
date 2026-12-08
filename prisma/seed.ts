@@ -7,6 +7,10 @@
  * - Référentiels (entités, rôles, rôle → entités) : idempotents, toujours chargés.
  * - Collaborateurs fictifs alignés sur les comptes du serveur OIDC fictif
  *   (scripts/oidc-mock.ts) : un par rôle, actifs.
+ * - Données fictives déterministes (prisma/donnees-fictives.ts, faker fr_CH,
+ *   graine fixe) : une douzaine de collaborateurs supplémentaires, clients
+ *   (sociétés et personnes) et affectations par entité. Même résultat à chaque
+ *   exécution ; les fiches existantes sont mises à jour, jamais dupliquées.
  * - Refuse de tourner en production. Aucune donnée réelle, jamais.
  *
  * Exécuté avec le rôle propriétaire (DATABASE_URL_MIGRATION) : hors RLS, mais
@@ -16,6 +20,7 @@ import { Pool } from "pg";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "../src/generated/prisma/client";
 import type { EntiteCode, RoleCode } from "../src/generated/prisma/enums";
+import { genererJeuFictif, type JeuFictif } from "./donnees-fictives";
 
 if (process.env["NODE_ENV"] === "production" || process.env["APP_ENV"] === "production") {
   throw new Error("Le seed est interdit en production.");
@@ -145,19 +150,66 @@ export async function chargerCollaborateurs(roles: Map<RoleCode, string>) {
   }
 }
 
+/** Collaborateurs générés, clients et affectations. Idempotent : upsert par clé naturelle. */
+export async function chargerDonneesFictives(
+  jeu: JeuFictif,
+  roles: Map<RoleCode, string>,
+  entites: Map<EntiteCode, string>,
+) {
+  const utilisateurs = new Map<string, string>();
+  for (const c of jeu.collaborateurs) {
+    const ligne = await prisma.utilisateur.upsert({
+      where: { email: c.email },
+      update: { prenom: c.prenom, nom: c.nom, roleId: roles.get(c.role), actif: c.actif },
+      create: {
+        email: c.email,
+        prenom: c.prenom,
+        nom: c.nom,
+        roleId: roles.get(c.role),
+        actif: c.actif,
+      },
+      select: { id: true, email: true },
+    });
+    utilisateurs.set(ligne.email, ligne.id);
+  }
+  const clients = new Map<string, string>();
+  for (const c of jeu.clients) {
+    const ligne = await prisma.client.upsert({
+      where: { numeroGroupe: c.numeroGroupe },
+      update: { type: c.type, nom: c.nom, statut: c.statut },
+      create: c,
+      select: { id: true, numeroGroupe: true },
+    });
+    clients.set(ligne.numeroGroupe, ligne.id);
+  }
+  // Les affectations des clients fictifs sont recalculées en bloc : jeu de référence, pas historique.
+  await prisma.affectation.deleteMany({ where: { clientId: { in: [...clients.values()] } } });
+  await prisma.affectation.createMany({
+    data: jeu.affectations.map((a) => ({
+      utilisateurId: utilisateurs.get(a.emailCollaborateur)!,
+      clientId: clients.get(a.numeroGroupe)!,
+      entiteId: entites.get(a.entite)!,
+      role: a.role,
+    })),
+  });
+}
+
 export async function seed() {
   await contexteSeed();
-  const { roles } = await chargerReferentiels();
+  const { entites, roles } = await chargerReferentiels();
   await chargerCollaborateurs(roles);
+  const jeu = genererJeuFictif(COLLABORATEURS);
+  await chargerDonneesFictives(jeu, roles, entites);
+  return jeu;
 }
 
 const lanceDirectement =
   process.argv[1]?.endsWith("seed.ts") || process.argv[1]?.endsWith("seed.js");
 if (lanceDirectement) {
   seed()
-    .then(async () => {
+    .then(async (jeu) => {
       console.warn(
-        `Seed terminé : ${ENTITES.length} entités, ${ROLES.length} rôles, ${COLLABORATEURS.length} collaborateurs.`,
+        `Seed terminé : ${ENTITES.length} entités, ${ROLES.length} rôles, ${jeu.collaborateurs.length} collaborateurs, ${jeu.clients.length} clients, ${jeu.affectations.length} affectations.`,
       );
     })
     .catch((e) => {

@@ -128,3 +128,13 @@ Chaque entrée : date, décision, raison, alternatives écartées.
 **Décision :** `src/lib/securite/limiteur.ts` (fenêtre fixe par clé, en-têtes `RateLimit-*` et `Retry-After`) limite `/api/integration/*` par adresse IP (`INTEGRATION_LIMITE_PAR_MINUTE`, 120 par défaut). Les routes `/api/auth/*` sont limitées par better-auth (30 requêtes / 60 s). Le dépassement est journalisé (`debit_depasse`).
 **Raison :** en phase 0 un compteur par instance suffit ; il protège déjà d'un script emballé ou d'une force brute sur le jeton. Sur Vercel, chaque instance compte séparément : la protection reste par instance.
 **Ouvert :** le portail client (phase 3) exige une limite partagée entre instances ; prévoir une table PostgreSQL ou Redis derrière la même interface `Limiteur`.
+
+## 08.12.2026 — Données fictives déterministes, générateur pur séparé du seed
+
+**Décision :** `prisma/donnees-fictives.ts` génère collaborateurs, clients et affectations avec faker (`fr_CH`) et une graine fixe, sans toucher la base ; `prisma/seed.ts` les charge par upsert sur clé naturelle (e-mail, numéro groupe) et recalcule les affectations en bloc. Testé unitairement : reproductibilité, unicité des e-mails (domaine réservé `groupe-z.test`), cohérence rôle ↔ entité des affectations.
+**Raison :** l'instruction permanente interdit toute donnée réelle hors production ; un jeu identique à chaque exécution rend les tests e2e et les démonstrations prévisibles, et le générateur pur se teste sans base. Les six comptes du serveur OIDC fictif restent fixes pour les tests.
+
+## 08.12.2026 — Compte d'authentification et fiche Utilisateur : même identifiant, jamais vidés séparément
+
+**Décision :** une fiche Utilisateur supprimée alors que le compte better-auth subsiste est recréée inactive et sans rôle à la connexion suivante (hook `session.create.after`) ; si l'e-mail existe déjà sous un autre identifiant, la connexion échoue avec une erreur explicite plutôt que de fusionner. Les outils de test vident toujours les tables `auth_*` avec les tables métier.
+**Raison :** découvert en test : vider `utilisateur` sans `auth_user` laissait des comptes orphelins et toute connexion échouait. En production, le même cas survient si un administrateur supprime une fiche : la personne doit retomber sur « compte en attente », pas sur une erreur 500.

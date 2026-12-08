@@ -1,5 +1,11 @@
 import { expect, test } from "@playwright/test";
+import { Pool } from "pg";
 import { attendreAccueil, seConnecter } from "./aide";
+
+const bd = new Pool({ connectionString: process.env["DATABASE_URL_MIGRATION"], max: 1 });
+test.afterAll(async () => {
+  await bd.end();
+});
 
 test.describe("connexion SSO", () => {
   test("une courtière se connecte avec MFA et arrive sur l'accueil", async ({ page }) => {
@@ -22,6 +28,21 @@ test.describe("connexion SSO", () => {
     await expect(page.getByRole("heading", { level: 1 })).toContainText("attente d'activation");
     await page.getByRole("button", { name: "Se déconnecter" }).click();
     await expect(page).toHaveURL(/\/connexion$/);
+  });
+
+  test("une fiche supprimée est recréée inactive à la connexion suivante", async ({ page }) => {
+    await seConnecter(page, "nouveau@groupe-z.test");
+    await expect(page).toHaveURL(/\/compte-en-attente$/);
+    await page.getByRole("button", { name: "Se déconnecter" }).click();
+    // Un administrateur supprime la fiche métier ; le compte Entra, lui, existe toujours.
+    await bd.query("DELETE FROM utilisateur WHERE email = 'nouveau@groupe-z.test'");
+
+    await seConnecter(page, "nouveau@groupe-z.test");
+    await expect(page).toHaveURL(/\/compte-en-attente$/);
+    const fiche = await bd.query<{ actif: boolean; role_id: string | null }>(
+      "SELECT actif, role_id FROM utilisateur WHERE email = 'nouveau@groupe-z.test'",
+    );
+    expect(fiche.rows).toEqual([{ actif: false, role_id: null }]);
   });
 
   test("sans session, l'accueil renvoie vers la connexion", async ({ page }) => {
