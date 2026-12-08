@@ -1,0 +1,76 @@
+import "server-only";
+import { Prisma } from "@/generated/prisma/client";
+import type { PrismaClient } from "@/generated/prisma/client";
+import { prismaBase } from "./client";
+import { parametresPour, type ContexteAcces } from "./contexte";
+
+export type { ContexteAcces, ContexteRequete } from "./contexte";
+
+/** Client Prisma dans une transaction interactive (pas de transactions imbriquées). */
+export type DbTransaction = Omit<
+  PrismaClient,
+  "$connect" | "$disconnect" | "$on" | "$transaction" | "$extends"
+>;
+
+/**
+ * Pose le contexte d'accès sur la transaction courante (`SET LOCAL` via
+ * `set_config(..., true)`). Les politiques RLS et les triggers d'audit lisent
+ * ces paramètres ; ils disparaissent à la fin de la transaction.
+ */
+function requeteContexte(ctx: ContexteAcces): Prisma.Sql {
+  const p = parametresPour(ctx);
+  return Prisma.sql`SELECT
+    set_config('app.acteur_type', ${p["app.acteur_type"]}, true),
+    set_config('app.acteur_libelle', ${p["app.acteur_libelle"]}, true),
+    set_config('app.utilisateur_id', ${p["app.utilisateur_id"]}, true),
+    set_config('app.role', ${p["app.role"]}, true),
+    set_config('app.entites', ${p["app.entites"]}, true),
+    set_config('app.requete_id', ${p["app.requete_id"]}, true),
+    set_config('app.ip', ${p["app.ip"]}, true),
+    set_config('app.user_agent', ${p["app.user_agent"]}, true)`;
+}
+
+/**
+ * Client Prisma lié à un contexte d'accès.
+ *
+ * Chaque opération de modèle (findMany, update, ...) s'exécute dans sa propre
+ * transaction précédée du `SET LOCAL` du contexte. Pour enchaîner plusieurs
+ * opérations atomiquement, utiliser `transactionPour()`.
+ */
+export function dbPour(ctx: ContexteAcces) {
+  const contexte = requeteContexte(ctx);
+  return prismaBase.$extends({
+    name: "contexteAcces",
+    query: {
+      $allModels: {
+        async $allOperations({ args, query }) {
+          const [, resultat] = await prismaBase.$transaction([
+            prismaBase.$executeRaw(contexte),
+            query(args),
+          ]);
+          return resultat;
+        },
+      },
+    },
+  });
+}
+
+export type DbContextuel = ReturnType<typeof dbPour>;
+
+/**
+ * Transaction interactive avec contexte : toutes les opérations faites sur `tx`
+ * partagent la même transaction, le même contexte RLS et le même audit.
+ */
+export async function transactionPour<T>(
+  ctx: ContexteAcces,
+  fn: (tx: DbTransaction) => Promise<T>,
+  options: { timeoutMs?: number } = {},
+): Promise<T> {
+  return prismaBase.$transaction(
+    async (tx) => {
+      await tx.$executeRaw(requeteContexte(ctx));
+      return fn(tx as DbTransaction);
+    },
+    { timeout: options.timeoutMs ?? 10_000 },
+  );
+}

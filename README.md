@@ -13,10 +13,43 @@ Application interne du groupe Z (courtage en assurances, fiduciaire, Netzys info
 ```bash
 npm install
 cp .env.example .env.local
+```
+
+Base PostgreSQL locale (Docker) avec les deux rôles et les bases `groupez` et `groupez_test` :
+
+```bash
+docker compose -f docker/compose.dev.yml up -d
+```
+
+Sans Docker, exécuter `docker/init-roles.sql` sur un PostgreSQL 16+ local avec `psql -U postgres -f docker/init-roles.sql`.
+
+Puis :
+
+```bash
+npm run db:migrate
 npm run dev
 ```
 
 L'application est servie sur http://localhost:3000.
+
+## Base de données
+
+Deux rôles PostgreSQL, créés par `docker/init-roles.sql` :
+
+| Rôle               | Usage                                                       | RLS                       |
+| ------------------ | ----------------------------------------------------------- | ------------------------- |
+| `groupez_migrator` | propriétaire du schéma, `prisma migrate` et seed uniquement | contournée (propriétaire) |
+| `groupez_app`      | connexion de l'application (`DATABASE_URL`)                 | appliquée, `NOBYPASSRLS`  |
+
+Le code applicatif n'utilise jamais le client Prisma brut : il passe par `dbPour(contexte)` ou `transactionPour(contexte, fn)` (`src/lib/db`), qui posent le contexte d'accès (`SET LOCAL app.*`) sur chaque transaction. Une règle ESLint interdit l'import direct ailleurs.
+
+| Commande             | Rôle                                            |
+| -------------------- | ----------------------------------------------- |
+| `npm run db:migrate` | crée et applique une migration en développement |
+| `npm run db:deploy`  | applique les migrations (CI, test, production)  |
+| `npm run db:reset`   | réinitialise la base de développement           |
+| `npm run db:seed`    | données fictives                                |
+| `npm run db:studio`  | Prisma Studio                                   |
 
 ## Scripts
 

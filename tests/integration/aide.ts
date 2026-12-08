@@ -1,0 +1,68 @@
+import { Pool } from "pg";
+import { PrismaPg } from "@prisma/adapter-pg";
+import { PrismaClient } from "@/generated/prisma/client";
+
+/**
+ * Outils des tests d'intégration.
+ *
+ * `migrator` se connecte avec le rôle propriétaire : il contourne RLS et sert
+ * uniquement à préparer et vérifier les données. Les comportements testés
+ * passent par `dbPour()` / `transactionPour()` (rôle `groupez_app`).
+ */
+const urlMigration = process.env["DATABASE_URL_MIGRATION"];
+if (!urlMigration) {
+  throw new Error("DATABASE_URL_MIGRATION manquant");
+}
+
+export const poolMigrator = new Pool({ connectionString: urlMigration, max: 3 });
+export const migrator = new PrismaClient({ adapter: new PrismaPg(poolMigrator) });
+
+/** Vide toutes les tables métier (ordre géré par TRUNCATE ... CASCADE). */
+export async function viderTables(): Promise<void> {
+  await migrator.$executeRawUnsafe(
+    'TRUNCATE TABLE "journal_audit", "affectation", "client", "utilisateur", "role_entite", "role", "entite" CASCADE',
+  );
+}
+
+/** Insère les référentiels (entités, rôles, liens rôle → entités). */
+export async function insererReferentiels() {
+  const entites = await Promise.all(
+    (
+      [
+        ["courtage", "Courtage", "courtage"],
+        ["fiduciaire", "Fiduciaire", "fiduciaire"],
+        ["informatique", "Netzys", "informatique"],
+      ] as const
+    ).map(([code, nom, couleur]) => migrator.entite.create({ data: { code, nom, couleur } })),
+  );
+  const parCode = Object.fromEntries(entites.map((e) => [e.code, e])) as Record<
+    "courtage" | "fiduciaire" | "informatique",
+    (typeof entites)[number]
+  >;
+
+  const definition = [
+    ["courtier", "Courtier", ["courtage"]],
+    ["fiduciaire", "Fiduciaire", ["fiduciaire"]],
+    ["informaticien", "Informaticien Netzys", ["informatique"]],
+    ["back_office", "Back-office", ["courtage", "fiduciaire", "informatique"]],
+    ["direction", "Direction", ["courtage", "fiduciaire", "informatique"]],
+    ["administrateur", "Administrateur", []],
+  ] as const;
+
+  const roles: Record<string, { id: string }> = {};
+  for (const [code, libelle, codesEntites] of definition) {
+    roles[code] = await migrator.role.create({
+      data: {
+        code,
+        libelle,
+        entites: { create: codesEntites.map((c) => ({ entiteId: parCode[c].id })) },
+      },
+    });
+  }
+  return { entites: parCode, roles };
+}
+
+export async function fermer(): Promise<void> {
+  await migrator.$disconnect();
+  await poolMigrator.end();
+}

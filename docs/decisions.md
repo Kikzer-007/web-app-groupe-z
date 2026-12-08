@@ -33,3 +33,25 @@ Chaque entrée : date, décision, raison, alternatives écartées.
 
 **Décision :** environnement de test sur Supabase (PostgreSQL, région Zurich `eu-central-2`) et Vercel (fonctions en région Francfort `fra1`). Le Dockerfile reste livré pour un hébergeur suisse ultérieur.
 **Raison :** choix du client « pour l'instant ». Les deux régions respectent la contrainte Suisse ou UE ; aucune donnée réelle n'y transite en phase 0.
+
+## 08.12.2026 — Deux rôles PostgreSQL, RLS sans FORCE
+
+**Décision :** `groupez_migrator` (propriétaire, migrations et seed) et `groupez_app` (exécution, `NOBYPASSRLS`). Les politiques RLS ne sont pas forcées sur le propriétaire.
+**Raison :** le propriétaire ne sert jamais à l'application ; forcer RLS sur lui obligerait à écrire des politiques pour les migrations et le seed sans gain de sécurité. Le rôle applicatif, lui, ne peut pas contourner RLS.
+**Écarté :** un seul rôle avec `FORCE ROW LEVEL SECURITY`.
+
+## 08.12.2026 — Contexte d'accès par `SET LOCAL` dans chaque transaction
+
+**Décision :** `dbPour(ctx)` enveloppe chaque opération Prisma dans une transaction `[set_config(app.*), opération]` ; `transactionPour(ctx, fn)` fait de même pour une transaction interactive. Sans contexte, les politiques RLS refusent tout.
+**Raison :** compatible avec un pooler en mode transaction (Supabase Supavisor) ; impossible d'oublier le contexte puisque le client brut est interdit par ESLint hors de `src/lib/db`.
+**Écarté :** une connexion par utilisateur (`SET ROLE`), inadaptée au pooling.
+
+## 08.12.2026 — Le journal d'audit est en ajout seul pour l'application
+
+**Décision :** le rôle `groupez_app` n'a que `SELECT, INSERT` sur `journal_audit`.
+**Raison :** un journal modifiable par l'application qui l'alimente n'a pas de valeur probante.
+
+## 08.12.2026 — Le cloisonnement découle du rôle (table `role_entite`)
+
+**Décision :** les entités accessibles à un utilisateur sont celles de son rôle (`role_entite`), chargées à l'ouverture de session et posées dans `app.entites`. `Affectation` reste le lien collaborateur × client × entité prévu par le modèle.
+**Raison :** une seule source pour le cloisonnement, lisible en SQL comme en TypeScript ; pas de table d'appartenance redondante.

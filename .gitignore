@@ -34,6 +34,7 @@ yarn-error.log*
 .env
 .env.*
 !.env.example
+!.env.test
 
 # vercel
 .vercel
@@ -49,3 +50,6 @@ next-env.d.ts
 
 # agent
 AGENTS.md
+
+# generated
+/src/generated/

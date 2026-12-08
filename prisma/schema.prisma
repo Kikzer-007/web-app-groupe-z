@@ -1,0 +1,220 @@
+// Schéma de la web-app groupe Z — phase 0.
+//
+// Conventions : modèles et champs en français (camelCase), tables et colonnes
+// en snake_case via @@map / @map. Les tables `ext_*` (copies Brokinsoft,
+// Abacus, Odoo, Zammad) arrivent dans les phases suivantes.
+//
+// La sécurité par ligne (Row Level Security) et les grants du rôle
+// `groupez_app` sont écrits en SQL dans les migrations (prisma/migrations),
+// Prisma ne les modélise pas.
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ---------------------------------------------------------------------------
+// Référentiels
+// ---------------------------------------------------------------------------
+
+enum EntiteCode {
+  courtage
+  fiduciaire
+  informatique
+}
+
+enum RoleCode {
+  courtier
+  fiduciaire
+  informaticien
+  back_office
+  direction
+  administrateur
+}
+
+/// Une des trois entités du groupe.
+model Entite {
+  id        String     @id @default(uuid(7))
+  code      EntiteCode @unique
+  nom       String
+  /// Jeton de couleur Tailwind (courtage, fiduciaire, informatique).
+  couleur   String
+  createdAt DateTime   @default(now()) @map("created_at")
+
+  roles        RoleEntite[]
+  affectations Affectation[]
+  journal      JournalAudit[]
+
+  @@map("entite")
+}
+
+/// Rôle applicatif d'un collaborateur. La web-app est maître des rôles
+/// (Entra ID authentifie seulement).
+model Role {
+  id          String   @id @default(uuid(7))
+  code        RoleCode @unique
+  libelle     String
+  description String?
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  entites      RoleEntite[]
+  utilisateurs Utilisateur[]
+
+  @@map("role")
+}
+
+/// Entités auxquelles un rôle donne accès (courtier → courtage, etc.).
+/// Source unique du cloisonnement : lue à l'ouverture de session puis posée
+/// dans le contexte RLS (`app.entites`).
+model RoleEntite {
+  roleId   String @map("role_id")
+  entiteId String @map("entite_id")
+
+  role   Role   @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  entite Entite @relation(fields: [entiteId], references: [id], onDelete: Cascade)
+
+  @@id([roleId, entiteId])
+  @@map("role_entite")
+}
+
+// ---------------------------------------------------------------------------
+// Collaborateurs
+// ---------------------------------------------------------------------------
+
+model Utilisateur {
+  id                 String    @id @default(uuid(7))
+  email              String    @unique
+  nom                String
+  prenom             String
+  /// Identifiant `oid` fourni par Microsoft Entra ID.
+  entraObjectId      String?   @unique @map("entra_object_id")
+  roleId             String?   @map("role_id")
+  /// Un compte créé au premier SSO reste inactif jusqu'à activation par un
+  /// administrateur.
+  actif              Boolean   @default(false)
+  derniereConnexion  DateTime? @map("derniere_connexion")
+  createdAt          DateTime  @default(now()) @map("created_at")
+  updatedAt          DateTime  @updatedAt @map("updated_at")
+
+  role         Role?          @relation(fields: [roleId], references: [id], onDelete: SetNull)
+  affectations Affectation[]
+  journal      JournalAudit[]
+
+  @@index([roleId])
+  @@map("utilisateur")
+}
+
+// ---------------------------------------------------------------------------
+// Clients (squelette minimal, validé Q1 ; aucun écran en phase 0)
+// ---------------------------------------------------------------------------
+
+enum ClientType {
+  personne
+  societe
+}
+
+enum ClientStatut {
+  prospect
+  actif
+  inactif
+}
+
+/// Fiche client unique du groupe. Les coordonnées, l'IDE, les liens et les
+/// identifiants externes arrivent en phase 1.
+model Client {
+  id           String       @id @default(uuid(7))
+  /// Numéro groupe lisible, attribué par l'application (ex. Z-000123).
+  numeroGroupe String       @unique @map("numero_groupe")
+  type         ClientType
+  /// Raison sociale (société) ou nom complet (personne).
+  nom          String
+  statut       ClientStatut @default(prospect)
+  createdAt    DateTime     @default(now()) @map("created_at")
+  updatedAt    DateTime     @updatedAt @map("updated_at")
+
+  affectations Affectation[]
+  journal      JournalAudit[]
+
+  @@map("client")
+}
+
+enum RoleAffectation {
+  conseiller_principal
+  conseiller
+  gestionnaire
+}
+
+/// Un collaborateur suit un client pour une entité donnée.
+/// Table cloisonnée par entité (RLS).
+model Affectation {
+  id            String          @id @default(uuid(7))
+  utilisateurId String          @map("utilisateur_id")
+  clientId      String          @map("client_id")
+  entiteId      String          @map("entite_id")
+  role          RoleAffectation
+  createdAt     DateTime        @default(now()) @map("created_at")
+
+  utilisateur Utilisateur @relation(fields: [utilisateurId], references: [id], onDelete: Cascade)
+  client      Client      @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  entite      Entite      @relation(fields: [entiteId], references: [id], onDelete: Restrict)
+
+  @@unique([utilisateurId, clientId, entiteId])
+  @@index([clientId])
+  @@index([entiteId])
+  @@map("affectation")
+}
+
+// ---------------------------------------------------------------------------
+// Journal d'audit (ajout seul pour le rôle applicatif)
+// ---------------------------------------------------------------------------
+
+enum ActeurType {
+  utilisateur
+  service
+  systeme
+}
+
+enum ActionAudit {
+  connexion
+  deconnexion
+  connexion_refusee
+  acces_refuse
+  lecture
+  creation
+  modification
+  suppression
+}
+
+model JournalAudit {
+  id            String      @id @default(uuid(7))
+  horodatage    DateTime    @default(now())
+  acteurType    ActeurType  @map("acteur_type")
+  utilisateurId String?     @map("utilisateur_id")
+  /// Libellé de l'acteur quand ce n'est pas un utilisateur (ex. "windmill").
+  acteurLibelle String?     @map("acteur_libelle")
+  action        ActionAudit
+  /// Nom de table ou route concernée (ex. "utilisateur", "/api/integration/health").
+  ressource     String
+  ressourceId   String?     @map("ressource_id")
+  clientId      String?     @map("client_id")
+  entiteId      String?     @map("entite_id")
+  avant         Json?
+  apres         Json?
+  ip            String?
+  userAgent     String?     @map("user_agent")
+  requeteId     String?     @map("requete_id")
+
+  utilisateur Utilisateur? @relation(fields: [utilisateurId], references: [id], onDelete: SetNull)
+  client      Client?      @relation(fields: [clientId], references: [id], onDelete: SetNull)
+  entite      Entite?      @relation(fields: [entiteId], references: [id], onDelete: SetNull)
+
+  @@index([horodatage])
+  @@index([utilisateurId])
+  @@index([ressource, ressourceId])
+  @@index([clientId])
+  @@map("journal_audit")
+}
