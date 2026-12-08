@@ -1,0 +1,13 @@
+{
+  // Audit des dépendances de production (npm run audit:prod, CI).
+  // Bloque à partir de la sévérité « high ». Exceptions datées et justifiées :
+  "$schema": "https://github.com/IBM/audit-ci/raw/main/docs/schema.json",
+  "high": true,
+  "skip-dev": true,
+  "allowlist": [
+    // 08.12.2026 — ReDoS dans effect (Schema.TemplateLiteral), tiré par @prisma/config via la
+    // dépendance pair optionnelle `prisma` de @prisma/client. Code du CLI Prisma (chargement de
+    // prisma.config.ts), jamais exécuté par l'application. À retirer quand Prisma publie un correctif.
+    "GHSA-7589-6fvf-x4pw",
+  ],
+}

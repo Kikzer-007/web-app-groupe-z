@@ -21,7 +21,7 @@ jobs:
     name: Détection de secrets
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           fetch-depth: 0
       - uses: gitleaks/gitleaks-action@v2
@@ -46,9 +46,9 @@ jobs:
           --health-timeout 3s
           --health-retries 10
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v5
         with:
           node-version: 22
           cache: npm
@@ -87,7 +87,7 @@ jobs:
 
       - name: Rapport Playwright (en cas d'échec)
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v5
         with:
           name: rapport-playwright
           path: |
@@ -95,15 +95,15 @@ jobs:
             test-results
           retention-days: 7
 
-      - name: Vulnérabilités des dépendances de production
-        run: npm audit --omit=dev --audit-level=high
+      - name: "Vulnérabilités des dépendances de production (exceptions : audit-ci.jsonc)"
+        run: npm run audit:prod
 
   image:
     name: Image Docker
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - uses: docker/setup-buildx-action@v3
       - name: Build (sans publication)
         uses: docker/build-push-action@v6

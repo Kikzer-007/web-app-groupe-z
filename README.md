@@ -66,6 +66,7 @@ Le code applicatif n'utilise jamais le client Prisma brut : il passe par `dbPour
 | `npm run test:integration`                | tests d'intégration (base de données requise)   |
 | `npm run test:e2e`                        | tests Playwright                                |
 | `npm run check`                           | lint + typecheck + format, comme en CI          |
+| `npm run audit:prod`                      | vulnérabilités des dépendances de production    |
 
 ## Variables d'environnement
 
@@ -167,7 +168,7 @@ Dans l'environnement cloud de développement, préciser le navigateur : `PW_CHRO
 
 ### Intégration continue
 
-`.github/workflows/ci.yml` tourne sur chaque branche : gitleaks, `npm run check`, tests unitaires, tests d'intégration (PostgreSQL 16 de service, rôles créés par `docker/init-roles.sql`), build, tests Playwright, `npm audit` (dépendances de production), construction et démarrage de l'image Docker.
+`.github/workflows/ci.yml` tourne sur chaque branche : gitleaks, `npm run check`, tests unitaires, tests d'intégration (PostgreSQL 16 de service, rôles créés par `docker/init-roles.sql`), build, tests Playwright, `npm run audit:prod` (dépendances de production, exceptions justifiées dans `audit-ci.jsonc`), construction et démarrage de l'image Docker.
 
 ### Image Docker (hébergement suisse)
 

@@ -23,6 +23,7 @@ RUN npm ci --no-audit --no-fund
 FROM dependances AS build
 WORKDIR /app
 COPY . .
+RUN mkdir -p public
 # Variables factices : `next build` évalue src/env.ts pour chaque route (zod).
 # Rien n'en est inscrit dans le bundle ; les vraies valeurs viennent de
 # l'environnement d'exécution. Aucun secret ici.
