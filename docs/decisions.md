@@ -57,6 +57,14 @@ Chaque entrée : date, décision, raison, alternatives écartées.
 **Raison :** une seule source pour le cloisonnement, lisible en SQL comme en TypeScript ; pas de table d'appartenance redondante.
 
 ## 08.12.2026 — Politiques RLS en fonctions SQL `STABLE`, une `SECURITY DEFINER`
+
 **Décision :** les politiques appellent des fonctions `app_*()` qui lisent `current_setting('app.*')`. `app_partage_entite_avec()` est `SECURITY DEFINER` avec `search_path` fixé.
 **Raison :** lisibilité et réutilisation des politiques ; la fonction qui lit `utilisateur` depuis la politique de `utilisateur` déclencherait sinon une récursion infinie (erreur `stack depth limit exceeded`, constatée en test).
 **Écarté :** dupliquer la logique dans chaque politique.
+
+## 08.12.2026 — Audit des modifications par triggers PostgreSQL, lectures par l'application
+
+**Décision :** un trigger `AFTER INSERT/UPDATE/DELETE` sur chaque table métier écrit dans `journal_audit` (état avant/après, acteur, requête lus dans `app.*`). Les lectures de fiche et les événements de session passent par `src/lib/audit`.
+**Raison :** atomique avec la modification, impossible à oublier, valable pour du SQL direct et pour Windmill ; un hook Prisma ne couvre ni les requêtes brutes ni les écritures hors ORM, et ne peut pas lire l'état avant de façon atomique dans un pool en mode transaction.
+**Point d'attention :** les futures tables à sensibilité santé, salaire ou fiscal devront masquer ces colonnes dans `avant`/`apres` (à traiter dans la migration qui les crée).
+**Écarté :** extension Prisma `$allOperations` pour l'audit.
