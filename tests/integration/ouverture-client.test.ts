@@ -71,10 +71,6 @@ describe("ouverture d'un client", () => {
     });
     await migrator.$executeRawUnsafe("SELECT setval('client_numero_groupe_seq', 1, false)");
   });
-  afterAll(async () => {
-    await prismaBase.$disconnect();
-    await fermer();
-  });
 
   it("crée la fiche, ses entités, l'affectation du conseiller pour son entité seulement, le consentement et une activité", async () => {
     const r = await ouvrirClient(courtier, societe());
@@ -191,4 +187,70 @@ describe("ouverture d'un client", () => {
     expect(doublons).toHaveLength(1);
     expect(doublons[0]?.raisons).toEqual(["nom_date_naissance"]);
   });
+});
+
+describe("modification d'un client", () => {
+  it("ignore la fiche elle-même dans le contrôle des doublons, mais pas les autres", async () => {
+    const { modifierClient } = await import("@/lib/clients/ouverture");
+    const { schemaModification } = await import("@/lib/clients/schema-ouverture");
+    const premiere = await migrator.client.findUniqueOrThrow({
+      where: { numeroGroupe: "Z-000001" },
+    });
+    const utilisateur = await migrator.utilisateur.findUniqueOrThrow({
+      where: { email: "courtier@test.local" },
+    });
+    const courtier = connecte(utilisateur, "courtier", ["courtage"]);
+
+    const memeIde = schemaModification.parse({
+      type: "societe",
+      raisonSociale: "Boulangerie Fictive SA",
+      ide: "CHE-123.456.788",
+      email: "info@boulangerie-fictive.test",
+      localite: "Vevey",
+    });
+    // La fiche Z-000003 (même e-mail, raison sociale proche) reste signalée : motif exigé.
+    const sansMotif = await modifierClient(courtier, premiere.id, memeIde);
+    expect(sansMotif).toMatchObject({ ok: false, erreur: expect.stringContaining("motif") });
+    if (!sansMotif.ok) expect(sansMotif.doublons.map((d) => d.numeroGroupe)).toEqual(["Z-000003"]);
+    const r = await modifierClient(courtier, premiere.id, {
+      ...memeIde,
+      motifDoublon: "Siège et succursale partagent le secrétariat",
+    });
+    expect(r).toMatchObject({ ok: true, numeroGroupe: "Z-000001" });
+    expect((await migrator.client.findUniqueOrThrow({ where: { id: premiere.id } })).localite).toBe(
+      "Vevey",
+    );
+
+    const autre = await migrator.client.findUniqueOrThrow({ where: { numeroGroupe: "Z-000002" } });
+    const conflit = await modifierClient(courtier, autre.id, memeIde);
+    expect(conflit).toMatchObject({ ok: false, erreur: expect.stringContaining("IDE") });
+  });
+
+  it("refuse de changer le type et une fiche inconnue", async () => {
+    const { modifierClient } = await import("@/lib/clients/ouverture");
+    const { schemaModification } = await import("@/lib/clients/schema-ouverture");
+    const premiere = await migrator.client.findUniqueOrThrow({
+      where: { numeroGroupe: "Z-000001" },
+    });
+    const utilisateur = await migrator.utilisateur.findUniqueOrThrow({
+      where: { email: "courtier@test.local" },
+    });
+    const courtier = connecte(utilisateur, "courtier", ["courtage"]);
+    const personne = schemaModification.parse({ type: "personne", prenom: "A", nomFamille: "B" });
+    expect(await modifierClient(courtier, premiere.id, personne)).toMatchObject({
+      ok: false,
+      erreur: expect.stringContaining("type"),
+    });
+    expect(
+      await modifierClient(courtier, "0193b7c0-0000-7000-8000-000000000009", personne),
+    ).toMatchObject({
+      ok: false,
+      erreur: "Client introuvable.",
+    });
+  });
+});
+
+afterAll(async () => {
+  await prismaBase.$disconnect();
+  await fermer();
 });
