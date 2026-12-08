@@ -142,6 +142,10 @@ Module unique `src/lib/authz` :
 
 L'accès aux entités (`entite.<code>.acceder`) découle des entités du rôle en base (`role_entite`) ; les autres permissions viennent de la matrice `MATRICE` (`src/lib/authz/permissions.ts`), complétée par des permissions individuelles (`permissionsSupplementaires`, administration à venir). `permissionsEffectives()` calcule la liste résultante, qui est posée dans la session PostgreSQL (`app.permissions`) : les politiques RLS de sensibilité et nLPD l'appliquent elles-mêmes, en plus du décideur applicatif. Chaque refus est journalisé.
 
+### Liste des clients
+
+`/clients` (permission `client.lire`) : recherche unique interprétée par `src/lib/clients/recherche.ts` (n° groupe « Z-123 » ou « 123 », IDE avec chiffre de contrôle, e-mail, sinon texte tolérant aux accents et aux fautes via `pg_trgm`), filtres entité / conseiller / statut, tri, 25 lignes par page. Les paramètres vivent dans l'URL. La requête SQL (`src/lib/clients/liste.ts`) s'exécute sous le contexte RLS de l'appelant : les conseillers affichés sont ceux des entités qu'il peut voir.
+
 ### Administration des collaborateurs
 
 `/administration/utilisateurs` (permission `utilisateur.gerer`, rôle administrateur) liste les comptes et ouvre la fiche d'un collaborateur : rôle, activation, et **permissions individuelles** (table `permission_utilisateur`, motif obligatoire, auteur et date conservés). Un administrateur ne peut ni se désactiver ni se retirer son rôle ; les permissions nLPD ne s'accordent pas individuellement (Q18) ; une permission déjà portée par le rôle est refusée. Les règles sont dans `src/lib/administration/regles.ts` (testées unitairement) ; chaque octroi et retrait est journalisé par trigger. Une règle ESLint locale impose `withAuthz` ou `withServiceToken` sur toute route API (liste blanche : `/api/auth`, `/api/health`).
