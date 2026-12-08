@@ -5,8 +5,8 @@ import { prismaBase } from "./client";
 import { parametresPour, type ContexteAcces } from "./contexte";
 
 export type { ContexteAcces, ContexteRequete } from "./contexte";
-// Types Prisma (namespace) réexportés pour les modules qui en ont besoin sans toucher au client.
-export type { Prisma } from "@/generated/prisma/client";
+// Espace de noms Prisma (types, Prisma.sql, Prisma.join) réexporté pour les modules qui en ont besoin sans toucher au client.
+export { Prisma } from "@/generated/prisma/client";
 
 /** Client Prisma dans une transaction interactive (pas de transactions imbriquées). */
 export type DbTransaction = Omit<

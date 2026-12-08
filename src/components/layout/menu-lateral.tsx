@@ -2,12 +2,13 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Home, Shield, ScrollText, Monitor, Calculator, Umbrella } from "lucide-react";
+import { Home, Shield, ScrollText, Monitor, Calculator, Umbrella, Users } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { ElementMenu, SectionMenu } from "./navigation";
 
 const ICONES = {
   accueil: Home,
+  clients: Users,
   courtage: Umbrella,
   fiduciaire: Calculator,
   informatique: Monitor,

@@ -10,7 +10,14 @@ export type ElementMenu = {
   description?: string;
   /** Code d'entité pour la couleur d'accent, sinon menu général. */
   entite?: EntiteCode;
-  icone: "accueil" | "courtage" | "fiduciaire" | "informatique" | "administration" | "journal";
+  icone:
+    | "accueil"
+    | "clients"
+    | "courtage"
+    | "fiduciaire"
+    | "informatique"
+    | "administration"
+    | "journal";
 };
 
 export type SectionMenu = { titre?: string; elements: ElementMenu[] };
@@ -21,9 +28,11 @@ export type SectionMenu = { titre?: string; elements: ElementMenu[] };
  * page revérifie la permission (src/lib/authz).
  */
 export function construireMenu(acteur: Acteur): SectionMenu[] {
-  const sections: SectionMenu[] = [
-    { elements: [{ href: "/", libelle: "Accueil", icone: "accueil" }] },
-  ];
+  const general: ElementMenu[] = [{ href: "/", libelle: "Accueil", icone: "accueil" }];
+  if (decider(acteur, "client.lire").ok) {
+    general.push({ href: "/clients", libelle: "Clients", icone: "clients" });
+  }
+  const sections: SectionMenu[] = [{ elements: general }];
 
   const volets: ElementMenu[] = ORDRE_ENTITES.filter(
     (code) => decider(acteur, permissionEntite(code)).ok,
