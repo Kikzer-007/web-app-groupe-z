@@ -6,20 +6,20 @@ Objectif de la phase : un projet vide mais prêt pour la production. Aucune fonc
 
 ## 1. Choix techniques proposés
 
-| Brique | Choix | Version visée | Raison |
-|---|---|---|---|
-| Framework | Next.js App Router, `output: standalone` | 16.x | Imposé. Standalone pour une image Docker légère. |
-| Langage | TypeScript `strict`, `noUncheckedIndexedAccess` | 5.9 | TS 7 est trop récent pour un socle de production. |
-| UI | Tailwind CSS 4 + shadcn/ui, lucide-react | 4.x | Imposé. |
-| Base | PostgreSQL 17 + Prisma ORM | Prisma 7.x stable | Prisma 8 est en release candidate ; on reste sur 7. |
-| Auth collaborateurs | **better-auth** avec fournisseur Microsoft Entra ID (OIDC), sessions en base, adaptateur Prisma | 1.7 | Stable, sessions révocables, un seul moteur réutilisable en phase 3 pour l'espace client (plugin 2FA TOTP, lien magique, multi-espaces). Alternative écartée : Auth.js v5, encore en bêta après trois ans. |
-| Validation | zod | 4.x | Imposé. |
-| Tests | Vitest (unitaires, intégration Prisma), Playwright (bout en bout) | 5.x / 1.65 | Standards. |
-| Qualité | ESLint 10 (flat config) + typescript-eslint + eslint-plugin-jsx-a11y, Prettier 3 | | jsx-a11y pour WCAG. |
-| Données fictives | @faker-js/faker, locale `fr_CH` | 10.x | Noms, adresses et IDE plausibles, jamais réels. |
-| OIDC en dev et test | `oauth2-mock-server` lancé en local | 9.x | Permet à Playwright de se connecter sans tenant Entra ni comptes réels. |
-| Conteneurs | Dockerfile multi-étapes (node:22-alpine), docker compose dev et test | Node 22 LTS | |
-| CI | GitHub Actions | | Imposé. |
+| Brique              | Choix                                                                                           | Version visée     | Raison                                                                                                                                                                                                     |
+| ------------------- | ----------------------------------------------------------------------------------------------- | ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Framework           | Next.js App Router, `output: standalone`                                                        | 16.x              | Imposé. Standalone pour une image Docker légère.                                                                                                                                                           |
+| Langage             | TypeScript `strict`, `noUncheckedIndexedAccess`                                                 | 5.9               | TS 7 est trop récent pour un socle de production.                                                                                                                                                          |
+| UI                  | Tailwind CSS 4 + shadcn/ui, lucide-react                                                        | 4.x               | Imposé.                                                                                                                                                                                                    |
+| Base                | PostgreSQL 17 + Prisma ORM                                                                      | Prisma 7.x stable | Prisma 8 est en release candidate ; on reste sur 7.                                                                                                                                                        |
+| Auth collaborateurs | **better-auth** avec fournisseur Microsoft Entra ID (OIDC), sessions en base, adaptateur Prisma | 1.7               | Stable, sessions révocables, un seul moteur réutilisable en phase 3 pour l'espace client (plugin 2FA TOTP, lien magique, multi-espaces). Alternative écartée : Auth.js v5, encore en bêta après trois ans. |
+| Validation          | zod                                                                                             | 4.x               | Imposé.                                                                                                                                                                                                    |
+| Tests               | Vitest (unitaires, intégration Prisma), Playwright (bout en bout)                               | 5.x / 1.65        | Standards.                                                                                                                                                                                                 |
+| Qualité             | ESLint 10 (flat config) + typescript-eslint + eslint-plugin-jsx-a11y, Prettier 3                |                   | jsx-a11y pour WCAG.                                                                                                                                                                                        |
+| Données fictives    | @faker-js/faker, locale `fr_CH`                                                                 | 10.x              | Noms, adresses et IDE plausibles, jamais réels.                                                                                                                                                            |
+| OIDC en dev et test | `oauth2-mock-server` lancé en local                                                             | 9.x               | Permet à Playwright de se connecter sans tenant Entra ni comptes réels.                                                                                                                                    |
+| Conteneurs          | Dockerfile multi-étapes (node:22-alpine), docker compose dev et test                            | Node 22 LTS       |                                                                                                                                                                                                            |
+| CI                  | GitHub Actions                                                                                  |                   | Imposé.                                                                                                                                                                                                    |
 
 ## 2. Structure du dépôt
 
@@ -63,6 +63,7 @@ Noms de modèles en français comme dans les instructions, colonnes en camelCase
 - Tables techniques de better-auth : `Session`, `Compte` (lien OIDC), `Verification`. Préfixées `auth_` en base.
 
 Deux rôles PostgreSQL, créés par `docker/init-roles.sql` et documentés dans le README :
+
 - `groupez_migrator` : propriétaire des tables, utilisé uniquement par `prisma migrate`.
 - `groupez_app` : rôle d'exécution de la web-app, **non propriétaire**, donc soumis à RLS. Aucun droit `UPDATE`/`DELETE` sur `journal_audit` (journal en ajout seul).
 
@@ -149,30 +150,30 @@ Un seul module, `src/lib/authz`, et aucune vérification de droit ailleurs.
 
 Chaque étape : une branche, un commit clair, des tests, puis fusion dans `main`.
 
-| # | Branche | Contenu | Tests |
-|---|---|---|---|
-| 1 | `phase-0/init-projet` | Next.js, TS strict, Tailwind, shadcn, ESLint, Prettier, `env.ts`, README initial | lint, typecheck, test de fumée |
-| 2 | `phase-0/base-prisma` | Compose Postgres, deux rôles SQL, schéma, première migration, client Prisma avec contexte | intégration : connexion, migration à blanc |
-| 3 | `phase-0/rls` | Politiques RLS, extension `SET LOCAL`, tests SQL de cloisonnement | intégration : courtage ne lit pas fiduciaire |
-| 4 | `phase-0/audit` | Extension d'audit, `audit.lecture`, contexte de requête | unitaires + intégration |
-| 5 | `phase-0/auth-sso` | better-auth, Entra ID, mock OIDC, vérification MFA, création d'utilisateur en attente, journal des connexions | unitaires (mapping, amr), e2e connexion |
-| 6 | `phase-0/authz` | Matrice, `authorize`, `withAuthz`, règle ESLint, pages 403 | unitaires sur la matrice, e2e refus |
-| 7 | `phase-0/layout` | Menu latéral, en-tête, accueil, pages d'erreur, jetons de couleur, a11y | e2e : trois rôles voient leur menu, axe-core |
-| 8 | `phase-0/integration-api` | `withServiceToken`, `/api/integration/health`, limitation de débit | unitaires + e2e API |
-| 9 | `phase-0/seed` | Générateur faker fr_CH | test de reproductibilité |
-| 10 | `phase-0/docker-ci` | Dockerfile, compose test et prod, `ci.yml`, `deploy-test.yml` | la CI passe sur la PR |
-| 11 | `phase-0/docs` | README complet, `decisions.md`, recette documentée | relecture |
+| #   | Branche                   | Contenu                                                                                                       | Tests                                        |
+| --- | ------------------------- | ------------------------------------------------------------------------------------------------------------- | -------------------------------------------- |
+| 1   | `phase-0/init-projet`     | Next.js, TS strict, Tailwind, shadcn, ESLint, Prettier, `env.ts`, README initial                              | lint, typecheck, test de fumée               |
+| 2   | `phase-0/base-prisma`     | Compose Postgres, deux rôles SQL, schéma, première migration, client Prisma avec contexte                     | intégration : connexion, migration à blanc   |
+| 3   | `phase-0/rls`             | Politiques RLS, extension `SET LOCAL`, tests SQL de cloisonnement                                             | intégration : courtage ne lit pas fiduciaire |
+| 4   | `phase-0/audit`           | Extension d'audit, `audit.lecture`, contexte de requête                                                       | unitaires + intégration                      |
+| 5   | `phase-0/auth-sso`        | better-auth, Entra ID, mock OIDC, vérification MFA, création d'utilisateur en attente, journal des connexions | unitaires (mapping, amr), e2e connexion      |
+| 6   | `phase-0/authz`           | Matrice, `authorize`, `withAuthz`, règle ESLint, pages 403                                                    | unitaires sur la matrice, e2e refus          |
+| 7   | `phase-0/layout`          | Menu latéral, en-tête, accueil, pages d'erreur, jetons de couleur, a11y                                       | e2e : trois rôles voient leur menu, axe-core |
+| 8   | `phase-0/integration-api` | `withServiceToken`, `/api/integration/health`, limitation de débit                                            | unitaires + e2e API                          |
+| 9   | `phase-0/seed`            | Générateur faker fr_CH                                                                                        | test de reproductibilité                     |
+| 10  | `phase-0/docker-ci`       | Dockerfile, compose test et prod, `ci.yml`, `deploy-test.yml`                                                 | la CI passe sur la PR                        |
+| 11  | `phase-0/docs`            | README complet, `decisions.md`, recette documentée                                                            | relecture                                    |
 
 Ordre volontaire : la base et RLS avant l'authentification, pour que la couche d'accès soit testée sans dépendre du SSO.
 
 ## 14. Recette (reprise du prompt, avec le test associé)
 
-| Critère | Preuve |
-|---|---|
-| Courtier, fiduciaire, informaticien se connectent en SSO + 2FA et voient chacun leur menu | Playwright `tests/e2e/connexion-menus.spec.ts` avec le mock OIDC émettant `amr: ["mfa"]` ; capture d'écran par rôle |
-| Un utilisateur courtage ne peut pas lire une donnée fiduciaire même via l'API | `tests/integration/rls.test.ts` (SQL direct avec `groupez_app`) et `tests/e2e/api-cloisonnement.spec.ts` (appel HTTP avec un cookie courtage → 403 ou liste vide, et entrée `acces_refuse`) |
-| Chaque connexion et chaque refus apparaissent dans le journal | Assertions sur `journal_audit` dans les deux tests ci-dessus |
-| Un commit sur `main` se déploie seul sur l'environnement de test | `deploy-test.yml` ; vérifié par un déploiement réel une fois l'hébergeur connu (Q6) |
+| Critère                                                                                   | Preuve                                                                                                                                                                                      |
+| ----------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Courtier, fiduciaire, informaticien se connectent en SSO + 2FA et voient chacun leur menu | Playwright `tests/e2e/connexion-menus.spec.ts` avec le mock OIDC émettant `amr: ["mfa"]` ; capture d'écran par rôle                                                                         |
+| Un utilisateur courtage ne peut pas lire une donnée fiduciaire même via l'API             | `tests/integration/rls.test.ts` (SQL direct avec `groupez_app`) et `tests/e2e/api-cloisonnement.spec.ts` (appel HTTP avec un cookie courtage → 403 ou liste vide, et entrée `acces_refuse`) |
+| Chaque connexion et chaque refus apparaissent dans le journal                             | Assertions sur `journal_audit` dans les deux tests ci-dessus                                                                                                                                |
+| Un commit sur `main` se déploie seul sur l'environnement de test                          | `deploy-test.yml` ; vérifié par un déploiement réel une fois l'hébergeur connu (Q6)                                                                                                         |
 
 ## 15. Risques et points d'attention
 

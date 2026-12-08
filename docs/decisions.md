@@ -1,0 +1,35 @@
+# Décisions techniques
+
+Chaque entrée : date, décision, raison, alternatives écartées.
+
+## 08.12.2026 — Next.js 16 sans Cache Components
+
+**Décision :** `cacheComponents: false`, rendu dynamique classique.
+**Raison :** l'application est entièrement authentifiée ; chaque page dépend de la session, du cloisonnement par entité et doit journaliser ses lectures. Un rendu statique partiel n'apporte rien ici et introduit des contraintes (Suspense obligatoire autour de toute lecture de cookie, directives `use cache`) qui compliquent la sécurité.
+**Écarté :** Cache Components activé (défaut de create-next-app).
+
+## 08.12.2026 — Polices système, pas de Google Fonts
+
+**Décision :** pile de polices système dans `globals.css`.
+**Raison :** aucun appel réseau vers Google au build ni à l'exécution ; build reproductible hors ligne et en CI restreinte.
+**Écarté :** `next/font/google` (Geist) ajouté par shadcn.
+
+## 08.12.2026 — shadcn/ui sur base Radix, préréglage Nova
+
+**Décision :** `components.json` avec `style: radix-nova`, variables CSS, icônes lucide. La couleur primaire est le vert-bleu des actions principales ; les couleurs d'entité sont des jetons dédiés (`--color-courtage`, `--color-fiduciaire`, `--color-informatique`).
+**Raison :** imposé par les instructions ; Radix pour l'accessibilité des primitives.
+
+## 08.12.2026 — TypeScript 5.9 strict, Prisma 7, ESLint 10
+
+**Décision :** TypeScript 5.9 avec `noUncheckedIndexedAccess`, Prisma 7 stable, ESLint 10 en flat config.
+**Raison :** TypeScript 7 et Prisma 8 ne sont pas encore stables ; on ne pose pas un socle de production sur des release candidates.
+
+## 08.12.2026 — eslint-plugin-jsx-a11y via eslint-config-next
+
+**Décision :** on durcit les règles jsx-a11y fournies par `eslint-config-next` (warn → error) au lieu d'installer le plugin séparément.
+**Raison :** la version publiée du plugin ne déclare pas ESLint 10 en pair dependency ; eslint-config-next l'embarque dans une version compatible.
+
+## 08.12.2026 — Hébergement provisoire Supabase + Vercel
+
+**Décision :** environnement de test sur Supabase (PostgreSQL, région Zurich `eu-central-2`) et Vercel (fonctions en région Francfort `fra1`). Le Dockerfile reste livré pour un hébergeur suisse ultérieur.
+**Raison :** choix du client « pour l'instant ». Les deux régions respectent la contrainte Suisse ou UE ; aucune donnée réelle n'y transite en phase 0.
