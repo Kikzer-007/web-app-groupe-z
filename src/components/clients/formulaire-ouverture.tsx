@@ -27,6 +27,8 @@ type Props = {
   verifierDoublons: (saisie: unknown) => Promise<CandidatDoublon[]>;
   entitesUtilisateur: readonly EntiteCode[];
   texteConsentement: { titre: string; version: number } | null;
+  /** Modification d'une fiche existante : identité et coordonnées seulement. */
+  modification?: { clientId: string; valeurs: Record<string, string> };
 };
 
 type Valeurs = Record<string, string>;
@@ -80,9 +82,12 @@ export function FormulaireOuverture({
   verifierDoublons,
   entitesUtilisateur,
   texteConsentement,
+  modification,
 }: Props) {
   const [etat, soumettre, enCours] = useActionState(action, VIDE);
-  const [valeurs, setValeurs] = useState<Valeurs>({ type: "societe", pays: "CH", langue: "fr" });
+  const [valeurs, setValeurs] = useState<Valeurs>(
+    modification?.valeurs ?? { type: "societe", pays: "CH", langue: "fr" },
+  );
   const [entites, setEntites] = useState<EntiteCode[]>([...entitesUtilisateur]);
   const [services, setServices] = useState<Record<string, string[]>>({});
   const [consentement, setConsentement] = useState(false);
@@ -99,6 +104,7 @@ export function FormulaireOuverture({
 
   // Doublons : dès que les critères changent, après 400 ms sans frappe.
   const criteres = JSON.stringify({
+    exclureId: modification?.clientId ?? "",
     type,
     ide: valeurs["ide"] ?? "",
     email: valeurs["email"] ?? "",
@@ -112,6 +118,7 @@ export function FormulaireOuverture({
       demarrerVerification(async () => {
         setDoublons(
           await verifierDoublons({
+            exclureId: saisie["exclureId"] || null,
             type: saisie["type"],
             ide: saisie["ide"] || null,
             email: saisie["email"] || null,
@@ -213,13 +220,18 @@ export function FormulaireOuverture({
         <CardContent className="space-y-4">
           <fieldset className="flex flex-wrap gap-4">
             <legend className="mb-2 text-sm font-medium">Type de client</legend>
+            {modification ? (
+              <input type="hidden" name="clientId" value={modification.clientId} />
+            ) : null}
+            {modification ? <input type="hidden" name="type" value={type} /> : null}
             {(["societe", "personne"] as const).map((t) => (
               <label key={t} className="flex items-center gap-2 text-sm">
                 <input
                   type="radio"
-                  name="type"
+                  name={modification ? undefined : "type"}
                   value={t}
                   checked={type === t}
+                  disabled={Boolean(modification)}
                   onChange={maj("type")}
                   className="accent-primary size-4"
                 />
@@ -327,6 +339,16 @@ export function FormulaireOuverture({
               </NativeSelect>
             </Champ>
           </div>
+          <Champ id={`${prefixe}-remarques`} libelle="Remarques" erreur={erreurs["remarques"]}>
+            <Textarea
+              id={`${prefixe}-remarques`}
+              name="remarques"
+              rows={3}
+              maxLength={2000}
+              value={valeurs["remarques"] ?? ""}
+              onChange={maj("remarques")}
+            />
+          </Champ>
         </CardContent>
       </Card>
 
@@ -404,140 +426,141 @@ export function FormulaireOuverture({
         ) : null}
       </section>
 
-      <Card>
-        <CardHeader>
-          <CardTitle>2. Services souhaités</CardTitle>
-          <CardDescription>
-            Cochez les entités concernées et les services demandés. Vous serez conseiller principal
-            pour vos entités.
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          {erreurs["entites"] ? (
-            <p role="alert" className="text-danger mb-3 text-xs">
-              {erreurs["entites"]}
-            </p>
-          ) : null}
-          <div className="grid gap-4 md:grid-cols-3">
-            {ORDRE_ENTITES.map((code) => {
-              const ui = ENTITES_UI[code];
-              const active = entites.includes(code);
-              return (
-                <fieldset
-                  key={code}
-                  className={cn(
-                    "rounded-xl border border-l-4 p-4",
-                    ui.couleurBordure,
-                    active ? "bg-muted/30" : "",
-                  )}
-                >
-                  <legend className="sr-only">{ui.libelle}</legend>
-                  <label className="flex items-center gap-2 text-sm font-semibold">
-                    <input
-                      type="checkbox"
-                      name="entites"
-                      value={code}
-                      checked={active}
-                      onChange={() => basculerEntite(code)}
-                      className="accent-primary size-4"
-                    />
-                    {ui.libelle}
-                    {entitesUtilisateur.includes(code) ? (
-                      <span className="text-muted-foreground text-xs font-normal">
-                        (votre entité)
-                      </span>
-                    ) : null}
-                  </label>
-                  <ul className="mt-3 space-y-1.5" aria-label={`Services ${ui.libelle}`}>
-                    {SERVICES_PAR_ENTITE[code].map((s) => (
-                      <li key={s.code}>
-                        <label
-                          className={cn(
-                            "flex items-center gap-2 text-sm",
-                            !active && "text-muted-foreground",
-                          )}
-                        >
-                          <input
-                            type="checkbox"
-                            name={`services.${code}`}
-                            value={s.code}
-                            disabled={!active}
-                            checked={(services[code] ?? []).includes(s.code)}
-                            onChange={() => basculerService(code, s.code)}
-                            className="accent-primary size-4"
-                          />
-                          {s.libelle}
-                        </label>
-                      </li>
-                    ))}
-                  </ul>
-                </fieldset>
-              );
-            })}
-          </div>
-        </CardContent>
-      </Card>
+      {modification ? null : (
+        <>
+          <Card>
+            <CardHeader>
+              <CardTitle>2. Services souhaités</CardTitle>
+              <CardDescription>
+                Cochez les entités concernées et les services demandés. Vous serez conseiller
+                principal pour vos entités.
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              {erreurs["entites"] ? (
+                <p role="alert" className="text-danger mb-3 text-xs">
+                  {erreurs["entites"]}
+                </p>
+              ) : null}
+              <div className="grid gap-4 md:grid-cols-3">
+                {ORDRE_ENTITES.map((code) => {
+                  const ui = ENTITES_UI[code];
+                  const active = entites.includes(code);
+                  return (
+                    <fieldset
+                      key={code}
+                      className={cn(
+                        "rounded-xl border border-l-4 p-4",
+                        ui.couleurBordure,
+                        active ? "bg-muted/30" : "",
+                      )}
+                    >
+                      <legend className="sr-only">{ui.libelle}</legend>
+                      <label className="flex items-center gap-2 text-sm font-semibold">
+                        <input
+                          type="checkbox"
+                          name="entites"
+                          value={code}
+                          checked={active}
+                          onChange={() => basculerEntite(code)}
+                          className="accent-primary size-4"
+                        />
+                        {ui.libelle}
+                        {entitesUtilisateur.includes(code) ? (
+                          <span className="text-muted-foreground text-xs font-normal">
+                            (votre entité)
+                          </span>
+                        ) : null}
+                      </label>
+                      <ul className="mt-3 space-y-1.5" aria-label={`Services ${ui.libelle}`}>
+                        {SERVICES_PAR_ENTITE[code].map((s) => (
+                          <li key={s.code}>
+                            <label
+                              className={cn(
+                                "flex items-center gap-2 text-sm",
+                                !active && "text-muted-foreground",
+                              )}
+                            >
+                              <input
+                                type="checkbox"
+                                name={`services.${code}`}
+                                value={s.code}
+                                disabled={!active}
+                                checked={(services[code] ?? []).includes(s.code)}
+                                onChange={() => basculerService(code, s.code)}
+                                className="accent-primary size-4"
+                              />
+                              {s.libelle}
+                            </label>
+                          </li>
+                        ))}
+                      </ul>
+                    </fieldset>
+                  );
+                })}
+              </div>
+            </CardContent>
+          </Card>
 
-      <Card>
-        <CardHeader>
-          <CardTitle>3. Consentement</CardTitle>
-          <CardDescription>
-            Le texte en vigueur sera imprimé et signé sur papier ; son statut « à signer » apparaît
-            sur la fiche jusqu&apos;à l&apos;enregistrement de la signature.
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-3">
-          {texteConsentement ? (
-            <p className="text-sm">
-              Texte : <strong>{texteConsentement.titre}</strong>, version{" "}
-              {texteConsentement.version}.
-            </p>
-          ) : (
-            <p role="alert" className="text-danger text-sm">
-              Aucun texte de consentement actif : contactez un administrateur.
-            </p>
-          )}
-          <label className="flex items-start gap-2 text-sm">
-            <input
-              type="checkbox"
-              name="consentement"
-              checked={consentement}
-              onChange={(e) => setConsentement(e.target.checked)}
-              required
-              className="accent-primary mt-0.5 size-4"
-              aria-describedby={
-                erreurs["consentement"] ? `${prefixe}-consentement-erreur` : undefined
-              }
-            />
-            <span>
-              Le client a été informé du traitement de ses données au sein du groupe et accepte de
-              signer le consentement. *
-            </span>
-          </label>
-          {erreurs["consentement"] ? (
-            <p id={`${prefixe}-consentement-erreur`} role="alert" className="text-danger text-xs">
-              {erreurs["consentement"]}
-            </p>
-          ) : null}
-          <Champ id={`${prefixe}-remarques`} libelle="Remarques" erreur={erreurs["remarques"]}>
-            <Textarea
-              id={`${prefixe}-remarques`}
-              name="remarques"
-              rows={3}
-              maxLength={2000}
-              value={valeurs["remarques"] ?? ""}
-              onChange={maj("remarques")}
-            />
-          </Champ>
-        </CardContent>
-      </Card>
+          <Card>
+            <CardHeader>
+              <CardTitle>3. Consentement</CardTitle>
+              <CardDescription>
+                Le texte en vigueur sera imprimé et signé sur papier ; son statut « à signer »
+                apparaît sur la fiche jusqu&apos;à l&apos;enregistrement de la signature.
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-3">
+              {texteConsentement ? (
+                <p className="text-sm">
+                  Texte : <strong>{texteConsentement.titre}</strong>, version{" "}
+                  {texteConsentement.version}.
+                </p>
+              ) : (
+                <p role="alert" className="text-danger text-sm">
+                  Aucun texte de consentement actif : contactez un administrateur.
+                </p>
+              )}
+              <label className="flex items-start gap-2 text-sm">
+                <input
+                  type="checkbox"
+                  name="consentement"
+                  checked={consentement}
+                  onChange={(e) => setConsentement(e.target.checked)}
+                  required
+                  className="accent-primary mt-0.5 size-4"
+                  aria-describedby={
+                    erreurs["consentement"] ? `${prefixe}-consentement-erreur` : undefined
+                  }
+                />
+                <span>
+                  Le client a été informé du traitement de ses données au sein du groupe et accepte
+                  de signer le consentement. *
+                </span>
+              </label>
+              {erreurs["consentement"] ? (
+                <p
+                  id={`${prefixe}-consentement-erreur`}
+                  role="alert"
+                  className="text-danger text-xs"
+                >
+                  {erreurs["consentement"]}
+                </p>
+              ) : null}
+            </CardContent>
+          </Card>
+        </>
+      )}
 
       <div className="flex flex-wrap items-center gap-3">
-        <Button type="submit" disabled={enCours || bloque || !texteConsentement}>
+        <Button type="submit" disabled={enCours || bloque || (!modification && !texteConsentement)}>
           {enCours ? <Loader2 className="animate-spin" aria-hidden="true" /> : null}
-          Ouvrir le client
+          {modification ? "Enregistrer" : "Ouvrir le client"}
         </Button>
-        <Link href="/clients" className={buttonVariants({ variant: "ghost" })}>
+        <Link
+          href={modification ? `/clients/${modification.clientId}` : "/clients"}
+          className={buttonVariants({ variant: "ghost" })}
+        >
           Annuler
         </Link>
         {bloque ? (

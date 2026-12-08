@@ -1,0 +1,141 @@
+import Link from "next/link";
+import { Pencil } from "lucide-react";
+import type { EntiteCode } from "@/generated/prisma/enums";
+import { Badge } from "@/components/ui/badge";
+import { buttonVariants } from "@/components/ui/button";
+import { ENTITES_UI, ORDRE_ENTITES } from "@/lib/auth/libelles";
+import type { FicheClient } from "@/lib/clients/fiche";
+import {
+  LIBELLES_STATUT_CLIENT,
+  LIBELLES_STATUT_CONSENTEMENT,
+  LIBELLES_SYSTEME_EXTERNE,
+} from "@/lib/clients/referentiels";
+import { BadgesEntites } from "./badges-entites";
+
+/**
+ * En-tête de la fiche client groupe : identité, statut, entités, identifiants
+ * externes, conseillers par entité (ceux que l'appelant peut voir), état du
+ * consentement au traitement des données.
+ */
+export function EnTeteFiche({
+  client,
+  peutModifier,
+}: {
+  client: FicheClient;
+  peutModifier: boolean;
+}) {
+  const consentement = client.consentements.find((c) => c.texte.code === "traitement_donnees");
+  const conseillers = ORDRE_ENTITES.map((code) => ({
+    code,
+    personnes: client.affectations
+      .filter((a) => a.entite.code === code)
+      .sort(
+        (a, b) =>
+          (a.role === "conseiller_principal" ? -1 : 1) -
+          (b.role === "conseiller_principal" ? -1 : 1),
+      )
+      .map(
+        (a) =>
+          `${a.utilisateur.prenom} ${a.utilisateur.nom}${a.role === "conseiller_principal" ? " (principal)" : ""}`,
+      ),
+  })).filter((c) => c.personnes.length > 0);
+  const variantConsentement = (statut: string): "secondary" | "destructive" | "outline" =>
+    statut === "signe"
+      ? "secondary"
+      : statut === "refuse" || statut === "revoque"
+        ? "destructive"
+        : "outline";
+
+  return (
+    <header className="border-border space-y-4 rounded-xl border p-5">
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <div>
+          <p className="text-muted-foreground font-mono text-xs">{client.numeroGroupe}</p>
+          <h1 id="titre" className="text-2xl font-semibold">
+            {client.nom}
+          </h1>
+          <p className="text-muted-foreground mt-1 text-sm">
+            {client.type === "societe" ? (client.ide ?? "Société") : "Personne physique"}
+            {client.localite ? ` · ${[client.npa, client.localite].filter(Boolean).join(" ")}` : ""}
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <Badge variant={client.statut === "actif" ? "secondary" : "outline"}>
+            {LIBELLES_STATUT_CLIENT[client.statut]}
+          </Badge>
+          <BadgesEntites
+            relations={client.entites.map((e) => ({ code: e.entite.code, statut: e.statut }))}
+            libelle="Entités du client"
+          />
+          {peutModifier && client.statut !== "efface" ? (
+            <Link
+              href={`/clients/${client.id}/modifier`}
+              className={buttonVariants({ variant: "outline", size: "sm" })}
+            >
+              <Pencil aria-hidden="true" />
+              Modifier
+            </Link>
+          ) : null}
+        </div>
+      </div>
+
+      <dl className="grid gap-x-8 gap-y-3 text-sm md:grid-cols-3">
+        <div>
+          <dt className="text-muted-foreground text-xs font-semibold uppercase">
+            Identifiants externes
+          </dt>
+          <dd>
+            {client.identifiantsExternes.length === 0 ? (
+              <span className="text-muted-foreground">Aucun</span>
+            ) : (
+              <ul className="flex flex-wrap gap-1" aria-label="Identifiants externes">
+                {client.identifiantsExternes.map((i) => (
+                  <li key={i.id}>
+                    <Badge
+                      variant="outline"
+                      title={i.entite ? ENTITES_UI[i.entite.code as EntiteCode].libelle : undefined}
+                    >
+                      {LIBELLES_SYSTEME_EXTERNE[i.systeme]} {i.identifiant}
+                    </Badge>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </dd>
+        </div>
+        <div>
+          <dt className="text-muted-foreground text-xs font-semibold uppercase">Conseillers</dt>
+          <dd>
+            {conseillers.length === 0 ? (
+              <span className="text-muted-foreground">Aucun conseiller visible</span>
+            ) : (
+              <ul aria-label="Conseillers par entité" className="space-y-0.5">
+                {conseillers.map((c) => (
+                  <li key={c.code}>
+                    <span className={`font-medium ${ENTITES_UI[c.code].couleurTexte}`}>
+                      {ENTITES_UI[c.code].libelle}
+                    </span>
+                    {" : "}
+                    {c.personnes.join(", ")}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </dd>
+        </div>
+        <div>
+          <dt className="text-muted-foreground text-xs font-semibold uppercase">Consentement</dt>
+          <dd>
+            {consentement ? (
+              <Badge variant={variantConsentement(consentement.statut)}>
+                {LIBELLES_STATUT_CONSENTEMENT[consentement.statut]} · v{consentement.texte.version}
+              </Badge>
+            ) : (
+              <Badge variant="destructive">Aucun consentement</Badge>
+            )}
+          </dd>
+        </div>
+      </dl>
+    </header>
+  );
+}

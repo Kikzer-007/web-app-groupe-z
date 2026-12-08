@@ -96,6 +96,13 @@ const societe = z.object({
 
 export const schemaOuverture = z.discriminatedUnion("type", [personne, societe]);
 export type SaisieOuverture = z.infer<typeof schemaOuverture>;
+
+/** Modification de l'identité et des coordonnées : sans services ni consentement. */
+export const schemaModification = z.discriminatedUnion("type", [
+  personne.omit({ entites: true, consentement: true }),
+  societe.omit({ entites: true, consentement: true }),
+]);
+export type SaisieModification = z.infer<typeof schemaModification>;
 export type ErreursOuverture = Partial<Record<string, string>>;
 
 /** Lit le formulaire HTML (FormData) vers l'objet attendu par `schemaOuverture`. */
@@ -147,7 +154,7 @@ export function erreursParChamp(erreur: z.ZodError): ErreursOuverture {
 }
 
 /** Valeurs à écrire dans `client` à partir de la saisie validée. */
-export function champsClient(saisie: SaisieOuverture) {
+export function champsClient(saisie: SaisieModification) {
   const base = {
     type: saisie.type,
     nom: nomAffichage(saisie),

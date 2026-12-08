@@ -14,6 +14,7 @@ export type SaisieDoublons = {
   nomFamille?: string | null;
   dateNaissance?: string | null;
   raisonSociale?: string | null;
+  exclureId?: string | null;
 };
 
 export type FicheCandidate = {
@@ -116,4 +117,6 @@ export const schemaSaisieDoublons = z.object({
     .regex(/^\d{4}-\d{2}-\d{2}$/)
     .nullish(),
   raisonSociale: z.string().trim().max(160).nullish(),
+  /** Fiche à ignorer (modification d'un client existant). */
+  exclureId: z.uuid().nullish(),
 });

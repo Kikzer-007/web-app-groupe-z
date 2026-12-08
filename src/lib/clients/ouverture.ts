@@ -12,7 +12,7 @@ import {
 import { normaliserIde } from "./ide";
 import { normaliserEmail, normaliserTexte } from "./normaliser";
 import { SERVICES_PAR_ENTITE } from "./referentiels";
-import { champsClient, type SaisieOuverture } from "./schema-ouverture";
+import { champsClient, type SaisieModification, type SaisieOuverture } from "./schema-ouverture";
 
 /**
  * Ouverture d'un client : recherche des doublons (SQL sous RLS) et création
@@ -61,25 +61,31 @@ export async function rechercherDoublons(
              c.raison_sociale AS "raisonSociale",
              ${raison ? Prisma.sql`similarity(${compacte}, ${raison})` : Prisma.sql`NULL::real`} AS "similariteRaisonSociale"
       FROM client c
-      WHERE c.statut <> 'efface' AND (${Prisma.join(conditions, " OR ")})
+      WHERE c.statut <> 'efface' AND c.id <> ${propre.exclureId ?? ""}
+        AND (${Prisma.join(conditions, " OR ")})
       LIMIT 20`),
   );
   return evaluerDoublons(propre, lignes);
 }
 
-export function saisieDoublonsDepuis(saisie: SaisieOuverture): SaisieDoublons {
+export function saisieDoublonsDepuis(
+  saisie: SaisieModification,
+  exclureId?: string,
+): SaisieDoublons {
   return saisie.type === "personne"
     ? {
         type: "personne",
         email: saisie.email,
         nomFamille: saisie.nomFamille,
         dateNaissance: saisie.dateNaissance,
+        exclureId,
       }
     : {
         type: "societe",
         ide: saisie.ide,
         email: saisie.email,
         raisonSociale: saisie.raisonSociale,
+        exclureId,
       };
 }
 
@@ -203,5 +209,61 @@ export async function ouvrirClient(
       });
     }
     return { ok: true, id: client.id, numeroGroupe: client.numeroGroupe };
+  });
+}
+
+/** Modification de l'identité et des coordonnées, avec le même contrôle des doublons. */
+export async function modifierClient(
+  utilisateur: UtilisateurConnecte,
+  id: string,
+  saisie: SaisieModification,
+): Promise<ResultatOuverture> {
+  const doublons = await rechercherDoublons(utilisateur.contexte, saisieDoublonsDepuis(saisie, id));
+  if (doublons.some((d) => d.bloquant)) {
+    return { ok: false, erreur: "Une autre fiche porte déjà ce numéro IDE.", doublons };
+  }
+  if (doublons.length > 0 && !saisie.motifDoublon) {
+    return {
+      ok: false,
+      erreur: "Des fiches semblables existent : indiquez le motif de la modification.",
+      doublons,
+    };
+  }
+  return transactionPour(utilisateur.contexte, async (tx) => {
+    const existant = await tx.client.findUnique({
+      where: { id },
+      select: { type: true, numeroGroupe: true, statut: true },
+    });
+    if (!existant || existant.statut === "efface") {
+      return { ok: false, erreur: "Client introuvable.", doublons: [] };
+    }
+    if (existant.type !== saisie.type) {
+      return { ok: false, erreur: "Le type d'un client ne se change pas.", doublons: [] };
+    }
+    await tx.client.update({ where: { id }, data: champsClient(saisie) });
+    if (doublons.length > 0) {
+      await tx.journalAudit.create({
+        data: {
+          acteurType: "utilisateur",
+          utilisateurId: utilisateur.id,
+          action: "modification",
+          ressource: "client_doublon_assume",
+          ressourceId: id,
+          clientId: id,
+          apres: {
+            motif: saisie.motifDoublon ?? "",
+            fiches: doublons.map((d) => ({
+              id: d.id,
+              numeroGroupe: d.numeroGroupe,
+              raisons: d.raisons,
+            })),
+          },
+          requeteId: utilisateur.contexte.requete?.requeteId,
+          ip: utilisateur.contexte.requete?.ip,
+          userAgent: utilisateur.contexte.requete?.userAgent,
+        },
+      });
+    }
+    return { ok: true, id, numeroGroupe: existant.numeroGroupe };
   });
 }
