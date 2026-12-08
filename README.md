@@ -98,6 +98,9 @@ Validées au démarrage par `src/env.ts` (zod). L'application refuse de démarre
 | `INTEGRATION_SERVICE_TOKEN_PRECEDENT`                       | non              | ancien jeton accepté pendant une rotation                                          |
 | `INTEGRATION_LIMITE_PAR_MINUTE`                             | non              | requêtes par minute et par IP sur `/api/integration/*` (120)                       |
 | `APP_VERSION`                                               | non              | version affichée par la sonde d'intégration (défaut : commit Vercel ou `dev`)      |
+| `COURRIEL_FOURNISSEUR`                                      | non              | `journal` (défaut, rien n'est envoyé) ou `microsoft-graph`                         |
+| `COURRIEL_EXPEDITEUR`                                       | avec Graph       | boîte Microsoft 365 dédiée à l'envoi                                               |
+| `GRAPH_TENANT_ID`, `GRAPH_CLIENT_ID`, `GRAPH_CLIENT_SECRET` | avec Graph       | application Entra ID autorisée à envoyer depuis cette boîte (`Mail.Send`)          |
 
 ## Données fictives
 
@@ -154,6 +157,10 @@ L'accès aux entités (`entite.<code>.acceder`) découle des entités du rôle e
 
 `/clients/[id]` (permission `client.lire`, lecture journalisée) : en-tête (numéro, statut, entités, identifiants externes, conseillers des entités visibles, état du consentement au traitement des données), puis onglets dans l'URL (`?onglet=`) : _Aperçu_ (coordonnées, services par entité, liens entre clients, identifiants externes, avec formulaires pour `client.ecrire`), _Courtage_ / _Fiduciaire_ / _Informatique_ (un onglet par entité accessible ; un onglet étranger tapé dans l'URL redirige vers « accès refusé » et journalise le refus ; contenu « données disponibles en phase 2 »), _Historique_ (activités visibles et modifications du journal d'audit), _Documents_, _Consentements_. `/clients/[id]/modifier` réutilise le formulaire d'ouverture, pré-rempli, avec le même contrôle des doublons (la fiche elle-même exclue).
 
+### Consentements (signature sur papier)
+
+Décision Q11 : pas de signature électronique en phase 1. Depuis l'onglet _Consentements_ de la fiche (permission `consentement.gerer`, portée par tous les rôles opérationnels), le collaborateur crée un consentement sur le **texte en vigueur** (`texte_consentement`, versionné ; empreinte SHA-256 du contenu figée dans la ligne), imprime le PDF (`GET /api/clients/[id]/consentements/[consentementId]/pdf`, enveloppé par `withAuthz`, lecture journalisée, première impression horodatée), le fait signer, puis enregistre le résultat : **signé le** JJ.MM.AAAA, **refusé le**, et plus tard **révoqué le** avec motif obligatoire. Les transitions sont fixées dans `src/lib/consentements/regles.ts` (à signer → signé | refusé ; signé → révoqué ; testées unitairement) ; les écritures passent par `src/lib/consentements/service.ts` sous RLS (la politique d'écriture exige `consentement.gerer`) et laissent une activité dans l'historique. L'en-tête de la fiche affiche l'état du consentement au traitement des données ; une nouvelle version du texte signale « à renouveler » sans invalider l'ancien consentement, et le texte est proposé de nouveau. Le PDF (`@react-pdf/renderer`, polices intégrées, aucune ressource externe) porte l'identité du client, le texte, la version, l'empreinte et les zones de signature. Le scan du document signé se joindra depuis l'onglet Documents (catégorie « Consentement », étape 7).
+
 ### Administration des collaborateurs
 
 `/administration/utilisateurs` (permission `utilisateur.gerer`, rôle administrateur) liste les comptes et ouvre la fiche d'un collaborateur : rôle, activation, et **permissions individuelles** (table `permission_utilisateur`, motif obligatoire, auteur et date conservés). Un administrateur ne peut ni se désactiver ni se retirer son rôle ; les permissions nLPD ne s'accordent pas individuellement (Q18) ; une permission déjà portée par le rôle est refusée. Les règles sont dans `src/lib/administration/regles.ts` (testées unitairement) ; chaque octroi et retrait est journalisé par trigger. Une règle ESLint locale impose `withAuthz` ou `withServiceToken` sur toute route API (liste blanche : `/api/auth`, `/api/health`).
@@ -163,6 +170,15 @@ L'accès aux entités (`entite.<code>.acceder`) découle des entités du rôle e
 Toutes les pages connectées vivent sous `src/app/(app)/` et partagent `layout.tsx` : menu latéral (`src/components/layout/menu-lateral.tsx`, version mobile dans un panneau), en-tête avec badges d'entités, nom, rôle et déconnexion. Le menu est **dérivé des permissions** (`src/components/layout/navigation.ts`) : une entrée par entité accessible, puis « Journal d'audit » et « Administration » selon le rôle. Les pages d'erreur (`not-found.tsx`, `error.tsx`, `global-error.tsx`, `/acces-refuse`) sont en français.
 
 Accessibilité : lien d'évitement, `aria-current`, menu mobile au clavier, analyse axe-core (WCAG 2.1 AA) dans `tests/e2e/accessibilite.spec.ts`.
+
+## Envoi d'e-mails
+
+Aucun e-mail n'est envoyé en phase 1 (Q13), mais l'emplacement est livré : `src/lib/courriel/` expose une interface `Courriel` (`envoyer({ a, sujet, texte, html? })`) et une fabrique `courriel()` qui choisit l'implémentation selon `COURRIEL_FOURNISSEUR` :
+
+- `journal` (défaut, développement, tests) : rien n'est envoyé ; une ligne de log indique destinataires, sujet et taille du message, jamais son contenu ;
+- `microsoft-graph` : envoi depuis une boîte Microsoft 365 dédiée (`COURRIEL_EXPEDITEUR`) avec une application Entra ID en `client_credentials` (permission d'application `Mail.Send`, à restreindre à cette boîte par une _application access policy_ Exchange). Variables `GRAPH_TENANT_ID`, `GRAPH_CLIENT_ID`, `GRAPH_CLIENT_SECRET` ; `src/env.ts` refuse de démarrer si l'une manque.
+
+Pour activer l'envoi : créer la boîte partagée, enregistrer l'application dans Entra ID (secret dans les variables d'environnement, jamais dans le dépôt), poser les cinq variables, redéployer. Les messages transitent alors par Microsoft 365 (tenant du groupe) : à inscrire dans le registre des traitements. Les appels à `courriel().envoyer()` viendront des fonctionnalités qui en auront besoin (rappels de tâches, notifications).
 
 ## API interne pour Windmill
 

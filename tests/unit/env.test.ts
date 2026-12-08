@@ -98,3 +98,35 @@ describe("env — authentification", () => {
     expect(env.AUTH_MFA_EXIGER).toBe(false);
   });
 });
+
+describe("env — courriel", () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.resetModules();
+  });
+
+  const base = () => {
+    vi.stubEnv("DATABASE_URL", "postgresql://u:p@localhost:5432/db");
+    vi.stubEnv("AUTH_SECRET", "x".repeat(32));
+    vi.stubEnv("AUTH_OIDC_FOURNISSEUR", "mock");
+  };
+
+  it("utilise le fournisseur journal par défaut", async () => {
+    base();
+    const { env } = await import("@/env");
+    expect(env.COURRIEL_FOURNISSEUR).toBe("journal");
+  });
+
+  it("exige l'expéditeur et les identifiants Graph avec microsoft-graph", async () => {
+    base();
+    vi.stubEnv("COURRIEL_FOURNISSEUR", "microsoft-graph");
+    vi.stubEnv("GRAPH_TENANT_ID", "t");
+    await expect(import("@/env")).rejects.toThrow(/COURRIEL_EXPEDITEUR[\s\S]*GRAPH_CLIENT_ID/);
+  });
+
+  it("refuse un expéditeur qui n'est pas une adresse", async () => {
+    base();
+    vi.stubEnv("COURRIEL_EXPEDITEUR", "pas-une-adresse");
+    await expect(import("@/env")).rejects.toThrow(/COURRIEL_EXPEDITEUR/);
+  });
+});

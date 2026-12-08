@@ -4,6 +4,7 @@ import { notFound, redirect } from "next/navigation";
 import { z } from "zod";
 import type { EntiteCode } from "@/generated/prisma/enums";
 import { ApercuFiche } from "@/components/clients/apercu-fiche";
+import { ConsentementsFiche } from "@/components/clients/consentements-fiche";
 import { EnTeteFiche } from "@/components/clients/en-tete-fiche";
 import { HistoriqueFiche } from "@/components/clients/historique-fiche";
 import { OngletsFiche } from "@/components/clients/onglets-fiche";
@@ -12,19 +13,22 @@ import { journaliserLecture } from "@/lib/audit";
 import { ENTITES_UI } from "@/lib/auth/libelles";
 import { exiger, permissionEntite } from "@/lib/authz";
 import { chargerDocuments, chargerFiche, chargerHistorique } from "@/lib/clients/fiche";
-import {
-  LIBELLES_CATEGORIE_DOCUMENT,
-  LIBELLES_SENSIBILITE,
-  LIBELLES_STATUT_CONSENTEMENT,
-} from "@/lib/clients/referentiels";
+import { LIBELLES_CATEGORIE_DOCUMENT, LIBELLES_SENSIBILITE } from "@/lib/clients/referentiels";
 import { schemaOnglet } from "@/lib/clients/schema-fiche";
-import { formaterDate, formaterDateHeure } from "@/lib/format";
+import { chargerTextesEnVigueur } from "@/lib/consentements/service";
+import { formaterDate } from "@/lib/format";
 import {
   ajouterIdentifiantAction,
   ajouterLienAction,
   supprimerIdentifiantAction,
   supprimerLienAction,
 } from "./actions";
+import {
+  creerConsentementAction,
+  refuserConsentementAction,
+  revoquerConsentementAction,
+  signerConsentementAction,
+} from "./consentements/actions";
 
 const schemaParams = z.object({ id: z.uuid() });
 const schemaRecherche = z.object({
@@ -62,7 +66,10 @@ export default async function PageClient({ params, searchParams }: Props) {
     await exiger(permissionEntite(onglet as EntiteCode), `/clients/${lu.data.id}?onglet=${onglet}`);
   }
 
-  const client = await chargerFiche(db, lu.data.id);
+  const [client, textes] = await Promise.all([
+    chargerFiche(db, lu.data.id),
+    chargerTextesEnVigueur(db),
+  ]);
   if (!client) {
     notFound();
   }
@@ -76,6 +83,8 @@ export default async function PageClient({ params, searchParams }: Props) {
   }
   const peutModifier =
     utilisateur.permissions.includes("client.ecrire") && client.statut !== "efface";
+  const peutGererConsentements =
+    utilisateur.permissions.includes("consentement.gerer") && client.statut !== "efface";
 
   return (
     <section aria-labelledby="titre" className="space-y-6">
@@ -111,7 +120,7 @@ export default async function PageClient({ params, searchParams }: Props) {
         </p>
       ) : null}
 
-      <EnTeteFiche client={client} peutModifier={peutModifier} />
+      <EnTeteFiche client={client} textes={textes} peutModifier={peutModifier} />
       {client.statut === "efface" ? (
         <p className="text-muted-foreground text-sm">
           Fiche effacée au sens nLPD : seules les données soumises à une obligation de conservation
@@ -138,7 +147,19 @@ export default async function PageClient({ params, searchParams }: Props) {
             <HistoriqueFiche historique={await chargerHistorique(db, client.id)} />
           ) : null}
           {onglet === "documents" ? <Documents clientId={client.id} db={db} /> : null}
-          {onglet === "consentements" ? <Consentements client={client} /> : null}
+          {onglet === "consentements" ? (
+            <ConsentementsFiche
+              client={client}
+              textes={textes}
+              peutGerer={peutGererConsentements}
+              actions={{
+                creer: creerConsentementAction,
+                signer: signerConsentementAction,
+                refuser: refuserConsentementAction,
+                revoquer: revoquerConsentementAction,
+              }}
+            />
+          ) : null}
         </>
       )}
     </section>
@@ -196,47 +217,6 @@ async function Documents({
               {d.sensibilite !== "normale" ? (
                 <Badge variant="destructive">{LIBELLES_SENSIBILITE[d.sensibilite]}</Badge>
               ) : null}
-            </li>
-          ))}
-        </ul>
-      )}
-    </section>
-  );
-}
-
-function Consentements({
-  client,
-}: {
-  client: NonNullable<Awaited<ReturnType<typeof chargerFiche>>>;
-}) {
-  return (
-    <section aria-labelledby="titre-consentements">
-      <h2 id="titre-consentements" className="text-lg font-semibold">
-        Consentements
-      </h2>
-      <p className="text-muted-foreground mt-1 text-xs">
-        Impression du PDF, enregistrement de la signature et révocation : étape 5 de la phase 1.
-      </p>
-      {client.consentements.length === 0 ? (
-        <p className="text-muted-foreground mt-3 text-sm">Aucun consentement.</p>
-      ) : (
-        <ul className="divide-border mt-3 divide-y" aria-label="Consentements">
-          {client.consentements.map((c) => (
-            <li
-              key={c.id}
-              className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm"
-            >
-              <span>
-                <span className="font-medium">{c.texte.titre}</span>
-                <span className="text-muted-foreground">
-                  {" · "}version {c.texte.version} · créé le {formaterDateHeure(c.createdAt)}
-                  {c.signeLe ? ` · signé le ${formaterDate(c.signeLe)}` : ""}
-                  {c.revoqueLe ? ` · révoqué le ${formaterDate(c.revoqueLe)}` : ""}
-                </span>
-              </span>
-              <Badge variant={c.statut === "signe" ? "secondary" : "outline"}>
-                {LIBELLES_STATUT_CONSENTEMENT[c.statut]}
-              </Badge>
             </li>
           ))}
         </ul>

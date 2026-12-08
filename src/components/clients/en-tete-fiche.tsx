@@ -5,11 +5,9 @@ import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
 import { ENTITES_UI, ORDRE_ENTITES } from "@/lib/auth/libelles";
 import type { FicheClient } from "@/lib/clients/fiche";
-import {
-  LIBELLES_STATUT_CLIENT,
-  LIBELLES_STATUT_CONSENTEMENT,
-  LIBELLES_SYSTEME_EXTERNE,
-} from "@/lib/clients/referentiels";
+import { LIBELLES_STATUT_CLIENT, LIBELLES_SYSTEME_EXTERNE } from "@/lib/clients/referentiels";
+import { etatConsentement, libelleEtat, type TexteEnVigueur } from "@/lib/consentements/regles";
+import { formaterDate } from "@/lib/format";
 import { BadgesEntites } from "./badges-entites";
 
 /**
@@ -19,12 +17,14 @@ import { BadgesEntites } from "./badges-entites";
  */
 export function EnTeteFiche({
   client,
+  textes,
   peutModifier,
 }: {
   client: FicheClient;
+  textes: readonly TexteEnVigueur[];
   peutModifier: boolean;
 }) {
-  const consentement = client.consentements.find((c) => c.texte.code === "traitement_donnees");
+  const consentement = etatConsentement(client.consentements, textes, "traitement_donnees");
   const conseillers = ORDRE_ENTITES.map((code) => ({
     code,
     personnes: client.affectations
@@ -39,11 +39,14 @@ export function EnTeteFiche({
           `${a.utilisateur.prenom} ${a.utilisateur.nom}${a.role === "conseiller_principal" ? " (principal)" : ""}`,
       ),
   })).filter((c) => c.personnes.length > 0);
-  const variantConsentement = (statut: string): "secondary" | "destructive" | "outline" =>
-    statut === "signe"
-      ? "secondary"
-      : statut === "refuse" || statut === "revoque"
-        ? "destructive"
+  const variantConsentement = (): "secondary" | "destructive" | "outline" =>
+    consentement.statut === "aucun" ||
+    consentement.statut === "refuse" ||
+    consentement.statut === "revoque" ||
+    (consentement.statut === "signe" && consentement.aRenouveler)
+      ? "destructive"
+      : consentement.statut === "signe"
+        ? "secondary"
         : "outline";
 
   return (
@@ -126,13 +129,12 @@ export function EnTeteFiche({
         <div>
           <dt className="text-muted-foreground text-xs font-semibold uppercase">Consentement</dt>
           <dd>
-            {consentement ? (
-              <Badge variant={variantConsentement(consentement.statut)}>
-                {LIBELLES_STATUT_CONSENTEMENT[consentement.statut]} · v{consentement.texte.version}
-              </Badge>
-            ) : (
-              <Badge variant="destructive">Aucun consentement</Badge>
-            )}
+            <Badge variant={variantConsentement()}>
+              {libelleEtat(consentement)}
+              {consentement.statut !== "aucun" && consentement.date
+                ? ` · ${formaterDate(consentement.date)}`
+                : ""}
+            </Badge>
           </dd>
         </div>
       </dl>
