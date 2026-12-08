@@ -60,6 +60,14 @@ export function dbPour(ctx: ContexteAcces) {
 export type DbContextuel = ReturnType<typeof dbPour>;
 
 /**
+ * Client réservé à l'adaptateur better-auth (tables auth_*, sans RLS).
+ * Ne sert à rien d'autre : toute donnée métier passe par dbPour().
+ */
+export function clientPourAdaptateurAuth(): PrismaClient {
+  return prismaBase;
+}
+
+/**
  * Transaction interactive avec contexte : toutes les opérations faites sur `tx`
  * partagent la même transaction, le même contexte RLS et le même audit.
  */

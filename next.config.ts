@@ -3,7 +3,8 @@ import type { NextConfig } from "next";
 /**
  * Configuration Next.js.
  *
- * - `output: "standalone"` : image Docker minimale (voir docker/Dockerfile).
+ * - `output: "standalone"` seulement pour l'image Docker (BUILD_STANDALONE=1) :
+ *   `next start`, utilisé par Vercel et par les tests e2e, ne le supporte pas.
  * - Cache Components désactivé : l'application est entièrement authentifiée,
  *   chaque page dépend de la session et chaque lecture est auditée ; un
  *   rendu dynamique classique est plus simple et plus sûr (docs/decisions.md).
@@ -11,7 +12,7 @@ import type { NextConfig } from "next";
  *   `src/proxy.ts` car elle change à chaque requête.
  */
 const nextConfig: NextConfig = {
-  output: "standalone",
+  output: process.env["BUILD_STANDALONE"] === "1" ? "standalone" : undefined,
   cacheComponents: false,
   poweredByHeader: false,
   reactStrictMode: true,

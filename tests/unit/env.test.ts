@@ -9,6 +9,8 @@ describe("env", () => {
   it("charge des valeurs valides", async () => {
     vi.stubEnv("APP_URL", "https://test.example.ch");
     vi.stubEnv("DATABASE_URL", "postgresql://u:p@localhost:5432/db");
+    vi.stubEnv("AUTH_SECRET", "x".repeat(32));
+    vi.stubEnv("AUTH_OIDC_FOURNISSEUR", "mock");
     const { env } = await import("@/env");
     expect(env.APP_URL).toBe("https://test.example.ch");
   });
@@ -16,6 +18,8 @@ describe("env", () => {
   it("refuse de démarrer avec une URL invalide", async () => {
     vi.stubEnv("APP_URL", "pas-une-url");
     vi.stubEnv("DATABASE_URL", "postgresql://u:p@localhost:5432/db");
+    vi.stubEnv("AUTH_SECRET", "x".repeat(32));
+    vi.stubEnv("AUTH_OIDC_FOURNISSEUR", "mock");
     await expect(import("@/env")).rejects.toThrow(/APP_URL/);
   });
 });
@@ -34,5 +38,45 @@ describe("env — base de données", () => {
   it("refuse un protocole autre que postgres", async () => {
     vi.stubEnv("DATABASE_URL", "mysql://u:p@localhost/db");
     await expect(import("@/env")).rejects.toThrow(/DATABASE_URL/);
+  });
+});
+
+describe("env — authentification", () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.resetModules();
+  });
+
+  const base = () => {
+    vi.stubEnv("DATABASE_URL", "postgresql://u:p@localhost:5432/db");
+    vi.stubEnv("AUTH_SECRET", "x".repeat(32));
+  };
+
+  it("exige les identifiants Entra avec le fournisseur entra", async () => {
+    base();
+    vi.stubEnv("AUTH_OIDC_FOURNISSEUR", "entra");
+    await expect(import("@/env")).rejects.toThrow(/ENTRA_TENANT_ID/);
+  });
+
+  it("refuse un secret trop court", async () => {
+    base();
+    vi.stubEnv("AUTH_SECRET", "court");
+    vi.stubEnv("AUTH_OIDC_FOURNISSEUR", "mock");
+    await expect(import("@/env")).rejects.toThrow(/AUTH_SECRET/);
+  });
+
+  it("interdit le fournisseur fictif en production", async () => {
+    base();
+    vi.stubEnv("APP_ENV", "production");
+    vi.stubEnv("AUTH_OIDC_FOURNISSEUR", "mock");
+    await expect(import("@/env")).rejects.toThrow(/interdit en production/);
+  });
+
+  it("lit AUTH_MFA_EXIGER comme un booléen", async () => {
+    base();
+    vi.stubEnv("AUTH_OIDC_FOURNISSEUR", "mock");
+    vi.stubEnv("AUTH_MFA_EXIGER", "false");
+    const { env } = await import("@/env");
+    expect(env.AUTH_MFA_EXIGER).toBe(false);
   });
 });
