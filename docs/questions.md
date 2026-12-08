@@ -61,3 +61,51 @@ Réponse :
 Le déploiement automatique est prêt (`.github/workflows/deploy-test.yml`) mais n'a jamais tourné : il attend un projet Supabase (région Zurich), un projet Vercel (région Francfort), les secrets GitHub et la variable `DEPLOIEMENT_TEST_ACTIF=true` (README, section Déploiement). Qui crée ces comptes, sous quelle organisation, et quel nom de domaine de test (pour `APP_URL` et le redirect URI Entra) ?
 **Recommandation :** un compte Supabase et un compte Vercel au nom du groupe (pas d'un collaborateur), avec facturation et accès partagés ; domaine du type `test.<domaine-du-groupe>`.
 Réponse :
+
+## Phase 1
+
+### Q11 — Signature électronique des consentements
+
+Le brief demande un envoi « pour signature électronique ». Un consentement nLPD n'exige pas de signature qualifiée : une acceptation par lien e-mail à usage unique, avec preuve (horodatage, IP, version du texte), suffit juridiquement pour ce type d'acte. Une signature avancée ou qualifiée (Skribble, DeepSign, prestataires suisses) n'a de sens que pour des contrats.
+**Recommandation :** acceptation par lien en phase 1, derrière une interface qui permettra d'ajouter un prestataire suisse plus tard. Si vous voulez un prestataire dès maintenant : lequel, et avez-vous un compte ?
+Réponse :
+
+### Q12 — Stockage des documents
+
+Vercel n'a pas de disque persistant. Pour l'environnement de test : Supabase Storage (projet à Zurich, compatible S3). Pour la production suisse : un stockage objet suisse (Exoscale SOS à Genève ou Zurich, Infomaniak Object Storage). Taille maximale proposée : 25 Mo par fichier ; types : PDF, images, documents Office, texte.
+**Recommandation :** interface de stockage avec deux implémentations (disque local, S3 compatible) ; Supabase Storage en test. Le choix du stockage de production peut attendre la décision d'hébergement (Q6). Les limites proposées vous conviennent-elles ?
+Réponse :
+
+### Q13 — Envoi d'e-mails (consentements)
+
+Il faut un serveur SMTP pour envoyer les liens de consentement. Options : le Microsoft 365 du groupe (compte applicatif, données en Suisse ou UE selon le tenant), un service suisse (Infomaniak). Quelle adresse d'expédition (ex. `noreply@groupe-z.ch`) ?
+**Recommandation :** SMTP Microsoft 365 du groupe avec un compte dédié ; en développement, un serveur fictif (Mailpit) dans Docker.
+Réponse :
+
+### Q14 — Qui voit les données sensibles (santé, salaire, fiscal) ?
+
+Proposition : `sante` pour les courtiers (dossiers d'assurance), `salaire` et `fiscal` pour la fiduciaire. Ni le back-office, ni la direction, ni l'administrateur par défaut, conformément à Q2. Les permissions restent par rôle (pas d'exception individuelle en phase 1).
+**Recommandation :** valider cette répartition, ou indiquer les ajustements (par exemple la direction pour `fiscal`).
+Réponse :
+
+### Q15 — Durées de conservation et traitement du journal d'audit à l'effacement
+
+L'effacement nLPD doit respecter les obligations légales de conservation. Valeurs par défaut proposées (modifiables par la direction dans l'application) : pièces comptables et fiscales 10 ans après la fin de l'exercice (CO 958f) ; contrats et polices 10 ans après leur fin ; documents salaires 10 ans (CO 958f, AVS 5 ans minimum) ; pièces d'identité et correspondance : fin de la relation + 1 an ; données santé : fin de la relation + 10 ans (délais de prescription LCA). À l'effacement, les entrées du journal d'audit du client seraient pseudonymisées (contenus remplacés par leur empreinte) en gardant la trace de chaque événement.
+**Recommandation :** faire valider ces durées et le traitement du journal par la direction ou votre conseil juridique avant l'étape 8. Je peux livrer avec ces valeurs par défaut et les ajuster ensuite sans migration.
+Réponse :
+
+### Q16 — Esquisses « Ouverture d'un client » et « Fiche client groupe »
+
+Le brief nomme deux écrans. Pouvez-vous déposer leurs esquisses dans `docs/esquisses/` avant les étapes 3 et 4 ? Sans elles, je suis les descriptions du plan (§4).
+Réponse :
+
+### Q17 — Listes métier à figer
+
+Pour les formulaires : (a) services par entité (proposition : courtage = assurances de personnes, assurances de choses, prévoyance LPP, hypothèques ; fiduciaire = comptabilité, fiscalité, salaires, révision, conseil ; informatique = infogérance, matériel, cloud et Microsoft 365, sécurité, développement) ; (b) types de liens entre clients (dirigeant, associé, conjoint, parent, enfant, société mère, filiale, représentant, autre) ; (c) catégories de documents (identité, contrat, police, correspondance, comptable, fiscal, salaire, santé, autre) ; (d) formes juridiques (entreprise individuelle, Sàrl, SA, SNC, association, fondation, autre).
+**Recommandation :** partir de ces listes, modifiables sans migration (énumérations en base de référence plutôt qu'en dur) si vous préférez les faire évoluer vous-mêmes.
+Réponse :
+
+### Q18 — Qui peut déclencher un export et un effacement nLPD ?
+
+Proposition : export par le back-office et la direction (limité aux entités de l'exportateur, sauf direction) ; effacement par la direction seulement, avec aperçu avant exécution. Faut-il une validation à deux personnes pour l'effacement ?
+Réponse :

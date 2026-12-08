@@ -9,3 +9,4 @@ Fonctionnalités jugées utiles mais hors du périmètre de la phase en cours. �
 - Signature HMAC (horodatage + nonce) des appels Windmill qui écrivent, en plus du jeton de service, quand l'API d'intégration recevra des écritures (phase 2).
 - Journal d'audit : purge ou archivage au-delà d'une durée de conservation à définir avec la direction (données personnelles dans `avant` / `apres`).
 - Sonde `/api/health` enrichie (base, version) réservée au réseau interne, si l'hébergement suisse le permet.
+- Phase 1, écartés du périmètre : permissions par utilisateur (en plus du rôle), chiffrement applicatif des documents, analyse antivirus des dépôts, adaptateur de signature qualifiée (Skribble, DeepSign), fusion de fiches en doublon, import en masse de clients, rappels de tâches par e-mail.
