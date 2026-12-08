@@ -1,0 +1,23 @@
+# Développement local : PostgreSQL 16 avec les rôles et bases de la web-app.
+# Usage : docker compose -f docker/compose.dev.yml up -d
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: groupez-postgres
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres_dev
+      POSTGRES_DB: postgres
+    ports:
+      - "5432:5432"
+    volumes:
+      - groupez-pgdata:/var/lib/postgresql/data
+      - ./init-roles.sql:/docker-entrypoint-initdb.d/10-roles.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  groupez-pgdata:

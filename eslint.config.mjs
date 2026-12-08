@@ -29,7 +29,40 @@ const eslintConfig = defineConfig([
       eqeqeq: ["error", "always"],
     },
   },
-  globalIgnores([".next/**", "out/**", "build/**", "next-env.d.ts", "coverage/**"]),
+  {
+    // Le client Prisma brut ne s'utilise que dans la couche d'accès aux données :
+    // ailleurs, passer par dbPour() / transactionPour() qui posent le contexte RLS.
+    files: ["src/**/*.{ts,tsx}"],
+    ignores: ["src/lib/db/**"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          paths: [
+            {
+              name: "@/lib/db/client",
+              message: "Utiliser dbPour() ou transactionPour() depuis @/lib/db.",
+            },
+          ],
+          patterns: [
+            {
+              group: ["@/generated/prisma/client", "**/generated/prisma/client"],
+              message:
+                "Importer PrismaClient hors de src/lib/db est interdit (contexte RLS et audit). Les types et enums restent autorisés via @/generated/prisma/enums.",
+            },
+          ],
+        },
+      ],
+    },
+  },
+  globalIgnores([
+    ".next/**",
+    "out/**",
+    "build/**",
+    "next-env.d.ts",
+    "coverage/**",
+    "src/generated/**",
+  ]),
 ]);
 
 export default eslintConfig;
