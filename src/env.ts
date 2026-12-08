@@ -12,6 +12,10 @@ const booleen = z
   .union([z.boolean(), z.enum(["true", "false", "1", "0"])])
   .transform((v) => v === true || v === "true" || v === "1");
 
+/** Une variable présente mais vide (`CLE=` dans un fichier .env) vaut « absente ». */
+const optionnelle = <T extends z.ZodType>(schema: T) =>
+  z.preprocess((v) => (v === "" ? undefined : v), schema.optional());
+
 const schema = z.object({
   NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
   APP_ENV: z.enum(["development", "test", "production"]).default("development"),
@@ -29,9 +33,9 @@ const schema = z.object({
   AUTH_OIDC_FOURNISSEUR: z.enum(["entra", "mock"]).default("entra"),
   /** Exiger la revendication `amr` prouvant une authentification forte. */
   AUTH_MFA_EXIGER: booleen.default(true),
-  ENTRA_TENANT_ID: z.string().optional(),
-  ENTRA_CLIENT_ID: z.string().optional(),
-  ENTRA_CLIENT_SECRET: z.string().optional(),
+  ENTRA_TENANT_ID: optionnelle(z.string().min(1)),
+  ENTRA_CLIENT_ID: optionnelle(z.string().min(1)),
+  ENTRA_CLIENT_SECRET: optionnelle(z.string().min(1)),
   /** URL de l'émetteur du serveur OIDC fictif (scripts/oidc-mock.ts). */
   OIDC_MOCK_ISSUER: z.url().default("http://localhost:9400"),
 
@@ -45,9 +49,9 @@ const schema = z.object({
    * Jeton de service des appels Windmill → /api/integration/* (>= 32 caractères,
    * `openssl rand -base64 48`). Absent : toutes les routes d'intégration répondent 503.
    */
-  INTEGRATION_SERVICE_TOKEN: z.string().min(32).optional(),
+  INTEGRATION_SERVICE_TOKEN: optionnelle(z.string().min(32)),
   /** Ancien jeton encore accepté pendant une rotation ; à retirer ensuite. */
-  INTEGRATION_SERVICE_TOKEN_PRECEDENT: z.string().min(32).optional(),
+  INTEGRATION_SERVICE_TOKEN_PRECEDENT: optionnelle(z.string().min(32)),
   /** Requêtes par minute et par adresse IP sur /api/integration/*. */
   INTEGRATION_LIMITE_PAR_MINUTE: z.coerce.number().int().min(1).max(10_000).default(120),
 });
