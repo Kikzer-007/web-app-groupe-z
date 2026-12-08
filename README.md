@@ -6,7 +6,7 @@ Application interne du groupe Z (courtage en assurances, fiduciaire, Netzys info
 
 - Node.js 22 (voir `.nvmrc`)
 - npm 10
-- Docker (base PostgreSQL locale, à partir de l'étape 2 de la phase 0)
+- Docker (base PostgreSQL locale) ou un PostgreSQL 16 installé
 
 ## Installation
 
@@ -192,6 +192,8 @@ Un commit sur `main` se déploie seul une fois la variable de dépôt `DEPLOIEME
 ## Documentation
 
 - `docs/plans/` : plan de chaque phase
+- `docs/recette/` : recette de chaque phase, critère par critère
+- `docs/rapports/` : rapport de fin de phase (livré, comment tester, points ouverts)
 - `docs/decisions.md` : choix techniques et leurs raisons
 - `docs/questions.md` : questions ouvertes et réponses
 - `docs/idees.md` : idées hors périmètre

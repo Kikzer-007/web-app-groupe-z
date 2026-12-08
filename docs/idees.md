@@ -6,3 +6,6 @@ Fonctionnalités jugées utiles mais hors du périmètre de la phase en cours. �
 - Limitation de débit distribuée (Postgres ou Redis) quand plusieurs instances tourneront.
 - Export et consultation du journal d'audit depuis l'interface direction.
 - Tableau de bord des `SyncRun` Windmill (dernier passage, erreurs) sur l'accueil.
+- Signature HMAC (horodatage + nonce) des appels Windmill qui écrivent, en plus du jeton de service, quand l'API d'intégration recevra des écritures (phase 2).
+- Journal d'audit : purge ou archivage au-delà d'une durée de conservation à définir avec la direction (données personnelles dans `avant` / `apres`).
+- Sonde `/api/health` enrichie (base, version) réservée au réseau interne, si l'hébergement suisse le permet.
