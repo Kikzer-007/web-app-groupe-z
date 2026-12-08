@@ -7,6 +7,11 @@ import { z } from "zod";
  * mal formée. Les secrets ne vivent qu'ici (jamais dans le code, jamais dans
  * le dépôt). Voir `.env.example` et le README pour la liste commentée.
  */
+/** "true"/"false"/"1"/"0" → booléen. */
+const booleen = z
+  .union([z.boolean(), z.enum(["true", "false", "1", "0"])])
+  .transform((v) => v === true || v === "true" || v === "1");
+
 const schema = z.object({
   NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
   APP_ENV: z.enum(["development", "test", "production"]).default("development"),
@@ -14,12 +19,49 @@ const schema = z.object({
   /** Connexion du rôle d'exécution `groupez_app` (soumis à RLS). */
   DATABASE_URL: z.url({ protocol: /^postgres(ql)?$/ }),
   DATABASE_POOL_MAX: z.coerce.number().int().min(1).max(100).default(10),
+
+  /** Secret de signature et de chiffrement des sessions (>= 32 caractères). */
+  AUTH_SECRET: z.string().min(32),
+  /**
+   * Fournisseur OpenID Connect des collaborateurs : `entra` (production, test)
+   * ou `mock` (développement et tests automatisés, jamais en production).
+   */
+  AUTH_OIDC_FOURNISSEUR: z.enum(["entra", "mock"]).default("entra"),
+  /** Exiger la revendication `amr` prouvant une authentification forte. */
+  AUTH_MFA_EXIGER: booleen.default(true),
+  ENTRA_TENANT_ID: z.string().optional(),
+  ENTRA_CLIENT_ID: z.string().optional(),
+  ENTRA_CLIENT_SECRET: z.string().optional(),
+  /** URL de l'émetteur du serveur OIDC fictif (scripts/oidc-mock.ts). */
+  OIDC_MOCK_ISSUER: z.url().default("http://localhost:9400"),
 });
 
-export type Env = z.infer<typeof schema>;
+const schemaVerifie = schema.superRefine((e, ctx) => {
+  if (e.AUTH_OIDC_FOURNISSEUR === "entra") {
+    for (const cle of ["ENTRA_TENANT_ID", "ENTRA_CLIENT_ID", "ENTRA_CLIENT_SECRET"] as const) {
+      if (!e[cle]) {
+        ctx.addIssue({
+          code: "custom",
+          path: [cle],
+          message: "requis avec AUTH_OIDC_FOURNISSEUR=entra",
+        });
+      }
+    }
+  }
+  // APP_ENV et non NODE_ENV : `next build` et `next start` posent NODE_ENV=production même pour l'environnement de test.
+  if (e.AUTH_OIDC_FOURNISSEUR === "mock" && e.APP_ENV === "production") {
+    ctx.addIssue({
+      code: "custom",
+      path: ["AUTH_OIDC_FOURNISSEUR"],
+      message: "le fournisseur OIDC fictif est interdit en production",
+    });
+  }
+});
+
+export type Env = z.infer<typeof schemaVerifie>;
 
 function charger(): Env {
-  const resultat = schema.safeParse(process.env);
+  const resultat = schemaVerifie.safeParse(process.env);
   if (!resultat.success) {
     const details = resultat.error.issues
       .map((i) => `  - ${i.path.join(".") || "(racine)"} : ${i.message}`)

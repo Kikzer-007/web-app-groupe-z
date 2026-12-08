@@ -78,6 +78,43 @@ Validées au démarrage par `src/env.ts` (zod). L'application refuse de démarre
 | `APP_URL`                 | non         | URL publique de l'application         |
 | `NEXT_TELEMETRY_DISABLED` | non         | `1` pour couper la télémétrie Next.js |
 
+## Authentification des collaborateurs
+
+SSO OpenID Connect (code + PKCE) avec Microsoft Entra ID via better-auth. La 2FA est imposée par Entra ; la web-app vérifie la revendication `amr` et refuse toute connexion sans méthode forte (`mfa`, `ngcmfa`, `fido`), avec journalisation.
+
+- Premier SSO d'un e-mail inconnu : fiche créée **inactive, sans rôle** ; page « compte en attente d'activation » jusqu'à ce qu'un administrateur l'active (phase 0 : via le seed ou SQL).
+- Premier SSO d'un e-mail déjà présent (créé par un administrateur) : le compte reprend la fiche existante.
+- Sessions en base : 8 h glissantes, 12 h absolues.
+- Routes : `/connexion`, `/connexion/erreur`, `/compte-en-attente`, `/api/auth/*`.
+
+### Développement : serveur OIDC fictif
+
+```bash
+npm run oidc:mock
+```
+
+Dans `.env.local`, `AUTH_OIDC_FOURNISSEUR=mock`. Comptes fictifs (mêmes e-mails que le seed) : `courtier@`, `fiduciaire@`, `informaticien@`, `backoffice@`, `direction@`, `admin@groupe-z.test`, et `nouveau@groupe-z.test` (inconnu). Choisir le compte « connecté » :
+
+```bash
+curl "http://localhost:9400/_connexion-sous?email=courtier@groupe-z.test&mfa=1"
+```
+
+`mfa=0` simule une connexion sans second facteur (refusée par la web-app).
+
+### Entra ID (test, production)
+
+Enregistrer une application dans le tenant : redirect URI `https://<hôte>/api/auth/callback/microsoft-entra-id`, scopes `openid profile email`, secret client. Renseigner `ENTRA_TENANT_ID`, `ENTRA_CLIENT_ID`, `ENTRA_CLIENT_SECRET`, `AUTH_OIDC_FOURNISSEUR=entra`. S'assurer que la politique d'accès conditionnel impose la MFA et que le jeton contient `amr` (docs/questions.md Q9).
+
+## Tests
+
+```bash
+npm test                 # unitaires
+npm run test:integration # base groupez_test (RLS, audit, droits SQL)
+npm run build && npm run test:e2e   # Playwright : serveur OIDC fictif + application sur le port 3100
+```
+
+Dans l'environnement cloud de développement, préciser le navigateur : `PW_CHROMIUM=/opt/pw-browsers/chromium npm run test:e2e`.
+
 ## Documentation
 
 - `docs/plans/` : plan de chaque phase

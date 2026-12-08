@@ -68,3 +68,30 @@ Chaque entrée : date, décision, raison, alternatives écartées.
 **Raison :** atomique avec la modification, impossible à oublier, valable pour du SQL direct et pour Windmill ; un hook Prisma ne couvre ni les requêtes brutes ni les écritures hors ORM, et ne peut pas lire l'état avant de façon atomique dans un pool en mode transaction.
 **Point d'attention :** les futures tables à sensibilité santé, salaire ou fiscal devront masquer ces colonnes dans `avant`/`apres` (à traiter dans la migration qui les crée).
 **Écarté :** extension Prisma `$allOperations` pour l'audit.
+
+## 08.12.2026 — better-auth : tables `auth_*` séparées, liées à `Utilisateur` par l'identifiant
+
+**Décision :** better-auth gère ses propres tables (`auth_user`, `auth_session`, `auth_account`, `auth_verification`), sans RLS ni trigger d'audit. `auth_user.id = utilisateur.id` : au premier SSO, si un collaborateur du même e-mail existe déjà (créé par un administrateur), le compte reprend son identifiant ; sinon une fiche inactive et sans rôle est créée.
+**Raison :** séparer l'authentification (bibliothèque) du modèle métier (notre responsabilité) ; aucun écran d'administration en phase 0, donc l'arrivée « inactif jusqu'à activation » protège par défaut.
+**Écarté :** faire de `Utilisateur` la table utilisateur de better-auth (couplage des colonnes au schéma de la bibliothèque).
+
+## 08.12.2026 — Vérification MFA par la revendication `amr`
+
+**Décision :** `user.validateUserInfo` refuse toute création, liaison ou connexion dont le jeton ne contient pas une méthode forte (`mfa`, `ngcmfa`, `fido`). Refus journalisé `connexion_refusee`, page d'erreur en français. `AUTH_MFA_EXIGER=false` ne doit servir qu'à un diagnostic documenté.
+**Raison :** la MFA est imposée par Entra (accès conditionnel) ; la web-app ne fait pas confiance à la configuration du tenant et exige la preuve dans le jeton.
+**Point ouvert :** s'assurer que l'application Entra émet `amr` (jeton v1 ou revendication optionnelle), voir docs/questions.md Q9.
+
+## 08.12.2026 — Serveur OIDC fictif pour le développement et les tests
+
+**Décision :** `oauth2-mock-server` (découverte, JWKS, PKCE, nonce, id_token signé) avec des comptes fictifs alignés sur le seed, piloté par une route `/_connexion-sous`. Interdit si `APP_ENV=production` (validation au démarrage).
+**Raison :** tests Playwright reproductibles sans tenant Entra ni comptes réels ; le même code de connexion sert en test et en production, seule la découverte change.
+
+## 08.12.2026 — Sessions : 8 h glissantes, 12 h absolues, en base
+
+**Décision :** sessions better-auth en base (révocables), rafraîchies toutes les 30 min, expirant après 8 h d'inactivité ; `getSession()` révoque toute session créée depuis plus de 12 h. Jetons OAuth chiffrés en base.
+**Raison :** compromis entre confort (journée de travail) et exposition d'une session volée.
+
+## 08.12.2026 — `output: standalone` réservé à l'image Docker
+
+**Décision :** activé uniquement avec `BUILD_STANDALONE=1`.
+**Raison :** `next start` (Vercel, tests e2e) ne fonctionne pas avec le mode standalone.

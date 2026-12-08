@@ -49,3 +49,9 @@ Réponse : 08.12.2026 : un dépôt GitHub est à créer. Cette session ne peut p
 
 Je propose better-auth (stable, sessions en base, réutilisable pour l'espace client en phase 3 avec TOTP et lien magique) plutôt qu'Auth.js v5 (toujours en bêta). Objection ?
 Réponse : Recommandation appliquée sans objection (08.12.2026) : better-auth.
+
+### Q9 — Revendication `amr` dans les jetons Entra ID
+
+La web-app refuse toute connexion dont l'`id_token` ne contient pas `amr` avec une méthode forte. Dans Entra, `amr` est émis dans les jetons v1 ; pour les jetons v2 il faut vérifier la configuration de l'application (revendications optionnelles / manifeste). À valider avec l'équipe informatique lors de l'enregistrement de l'application de test : redirect URI `https://<hôte>/api/auth/callback/microsoft-entra-id`, scopes `openid profile email`, politique d'accès conditionnel MFA.
+**Recommandation :** tester une connexion réelle sur l'environnement de test dès que le tenant est disponible ; en cas d'absence d'`amr`, configurer la revendication plutôt que de passer `AUTH_MFA_EXIGER=false`.
+Réponse :
