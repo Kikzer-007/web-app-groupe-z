@@ -116,3 +116,15 @@ Chaque entrée : date, décision, raison, alternatives écartées.
 
 **Décision :** `@axe-core/playwright` analyse les écrans de la phase 0 (connexion, accueil, volet d'entité, 403) avec les règles WCAG 2 A/AA et 2.1 A/AA ; toute violation fait échouer la suite e2e. Lien d'évitement « Aller au contenu » premier élément focalisable, `aria-current="page"` sur l'entrée active, menu mobile dans un `dialog` Radix utilisable au clavier, règles `jsx-a11y` en erreur au lint.
 **Raison :** l'exigence AA de l'instruction permanente se vérifie à chaque commit plutôt qu'à la recette ; l'analyse automatique ne couvre pas tout (contraste des couleurs d'entité vérifié à la main, ordre de lecture), elle fixe un plancher.
+
+## 08.12.2026 — API interne Windmill : jeton de service porteur, rotation à deux jetons
+
+**Décision :** les routes `/api/integration/*` sont enveloppées par `withServiceToken()` (`src/lib/integration`). Le jeton (`Authorization: Bearer …`, ≥ 32 caractères, variable `INTEGRATION_SERVICE_TOKEN`) est comparé en temps constant sur empreinte SHA-256. Un second jeton (`INTEGRATION_SERVICE_TOKEN_PRECEDENT`) reste accepté pendant une rotation ; la réponse de santé indique quelle génération a servi, pour vérifier la bascule avant de retirer l'ancien. Les cookies de session sont ignorés sur ces routes. Tout refus est journalisé avec l'acteur `service` « windmill ». Sans jeton configuré, les routes répondent 503.
+**Raison :** un seul appelant (Windmill) et un canal serveur-à-serveur : un jeton porteur suffit, un OAuth client-credentials ajouterait un fournisseur sans gain. La rotation à deux jetons évite toute coupure. La règle ESLint `groupez/route-protegee` impose `withServiceToken` ou `withAuthz` sur chaque route.
+**Écarté :** mTLS (hébergement Vercel), signature HMAC des corps (à reconsidérer si Windmill envoie des écritures en phase 2 : horodatage + nonce contre le rejeu).
+
+## 08.12.2026 — Limitation de débit en mémoire par instance, interface stable
+
+**Décision :** `src/lib/securite/limiteur.ts` (fenêtre fixe par clé, en-têtes `RateLimit-*` et `Retry-After`) limite `/api/integration/*` par adresse IP (`INTEGRATION_LIMITE_PAR_MINUTE`, 120 par défaut). Les routes `/api/auth/*` sont limitées par better-auth (30 requêtes / 60 s). Le dépassement est journalisé (`debit_depasse`).
+**Raison :** en phase 0 un compteur par instance suffit ; il protège déjà d'un script emballé ou d'une force brute sur le jeton. Sur Vercel, chaque instance compte séparément : la protection reste par instance.
+**Ouvert :** le portail client (phase 3) exige une limite partagée entre instances ; prévoir une table PostgreSQL ou Redis derrière la même interface `Limiteur`.

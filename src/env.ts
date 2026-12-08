@@ -34,6 +34,22 @@ const schema = z.object({
   ENTRA_CLIENT_SECRET: z.string().optional(),
   /** URL de l'émetteur du serveur OIDC fictif (scripts/oidc-mock.ts). */
   OIDC_MOCK_ISSUER: z.url().default("http://localhost:9400"),
+
+  /** Version affichée par /api/integration/health (commit, tag) ; "dev" sinon. */
+  APP_VERSION: z
+    .string()
+    .trim()
+    .min(1)
+    .default(process.env["VERCEL_GIT_COMMIT_SHA"]?.slice(0, 7) ?? "dev"),
+  /**
+   * Jeton de service des appels Windmill → /api/integration/* (>= 32 caractères,
+   * `openssl rand -base64 48`). Absent : toutes les routes d'intégration répondent 503.
+   */
+  INTEGRATION_SERVICE_TOKEN: z.string().min(32).optional(),
+  /** Ancien jeton encore accepté pendant une rotation ; à retirer ensuite. */
+  INTEGRATION_SERVICE_TOKEN_PRECEDENT: z.string().min(32).optional(),
+  /** Requêtes par minute et par adresse IP sur /api/integration/*. */
+  INTEGRATION_LIMITE_PAR_MINUTE: z.coerce.number().int().min(1).max(10_000).default(120),
 });
 
 const schemaVerifie = schema.superRefine((e, ctx) => {

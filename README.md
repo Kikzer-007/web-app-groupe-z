@@ -123,6 +123,20 @@ Toutes les pages connectées vivent sous `src/app/(app)/` et partagent `layout.t
 
 Accessibilité : lien d'évitement, `aria-current`, menu mobile au clavier, analyse axe-core (WCAG 2.1 AA) dans `tests/e2e/accessibilite.spec.ts`.
 
+## API interne pour Windmill
+
+Les routes `src/app/api/integration/*` sont réservées aux automatisations Windmill et protégées par `withServiceToken()` (`src/lib/integration`) : jeton porteur `Authorization: Bearer <INTEGRATION_SERVICE_TOKEN>`, comparaison en temps constant, rotation possible via `INTEGRATION_SERVICE_TOKEN_PRECEDENT`, limitation de débit par IP (`INTEGRATION_LIMITE_PAR_MINUTE`). Chaque refus (401, 429, 503) est journalisé avec l'acteur `service`.
+
+```bash
+curl -H "Authorization: Bearer $INTEGRATION_SERVICE_TOKEN" http://localhost:3000/api/integration/health
+```
+
+Réponse : `{ "statut": "ok", "version": "…", "environnement": "development", "horodatage": "…", "base": "ok", "jeton": "courant" }`.
+
+Rotation du jeton : copier l'ancien dans `INTEGRATION_SERVICE_TOKEN_PRECEDENT`, poser le nouveau dans `INTEGRATION_SERVICE_TOKEN`, redéployer, basculer Windmill, vérifier que `jeton` vaut `courant`, puis retirer la variable `…_PRECEDENT`.
+
+La sonde publique `/api/health` (sans jeton) ne révèle que `{ "statut": "ok" }`.
+
 ## Tests
 
 ```bash
