@@ -105,6 +105,18 @@ curl "http://localhost:9400/_connexion-sous?email=courtier@groupe-z.test&mfa=1"
 
 Enregistrer une application dans le tenant : redirect URI `https://<hôte>/api/auth/callback/microsoft-entra-id`, scopes `openid profile email`, secret client. Renseigner `ENTRA_TENANT_ID`, `ENTRA_CLIENT_ID`, `ENTRA_CLIENT_SECRET`, `AUTH_OIDC_FOURNISSEUR=entra`. S'assurer que la politique d'accès conditionnel impose la MFA et que le jeton contient `amr` (docs/questions.md Q9).
 
+## Contrôle d'accès
+
+Module unique `src/lib/authz` :
+
+| Point d'entrée           | Fonction                                                    | Refus                       |
+| ------------------------ | ----------------------------------------------------------- | --------------------------- |
+| page (composant serveur) | `const { db, utilisateur } = await exiger("client.lire")`   | redirection `/acces-refuse` |
+| Server Action            | `avecAutorisation("client.ecrire", async ({ db }) => …)`    | exception `AccesRefuse`     |
+| Route Handler            | `export const GET = withAuthz("utilisateur.lire", handler)` | 401 sans session, 403 sinon |
+
+L'accès aux entités (`entite.<code>.acceder`) découle des entités du rôle en base (`role_entite`) ; les autres permissions viennent de la matrice `MATRICE` (`src/lib/authz/permissions.ts`). Chaque refus est journalisé. Une règle ESLint locale impose `withAuthz` ou `withServiceToken` sur toute route API (liste blanche : `/api/auth`, `/api/health`).
+
 ## Tests
 
 ```bash

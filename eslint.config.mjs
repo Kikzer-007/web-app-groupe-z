@@ -2,6 +2,7 @@ import { defineConfig, globalIgnores } from "eslint/config";
 import nextVitals from "eslint-config-next/core-web-vitals";
 import nextTs from "eslint-config-next/typescript";
 import prettier from "eslint-config-prettier/flat";
+import reglesLocales from "./regles-eslint/route-protegee.mjs";
 
 const eslintConfig = defineConfig([
   ...nextVitals,
@@ -54,6 +55,11 @@ const eslintConfig = defineConfig([
         },
       ],
     },
+  },
+  {
+    files: ["src/app/api/**/route.ts"],
+    plugins: { groupez: reglesLocales },
+    rules: { "groupez/route-protegee": "error" },
   },
   globalIgnores([
     ".next/**",

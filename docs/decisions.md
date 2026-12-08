@@ -95,3 +95,14 @@ Chaque entrée : date, décision, raison, alternatives écartées.
 
 **Décision :** activé uniquement avec `BUILD_STANDALONE=1`.
 **Raison :** `next start` (Vercel, tests e2e) ne fonctionne pas avec le mode standalone.
+
+## 08.12.2026 — Un seul module `authz`, décideur pur, enveloppes par type de point d'entrée
+
+**Décision :** `src/lib/authz` expose `decider()` (fonction pure, matrice rôle → permissions + entités du rôle), puis `exiger()` pour les pages, `avecAutorisation()` pour les Server Actions et `withAuthz()` pour les Route Handlers. Tout refus est journalisé (`acces_refuse`) avant d'être signalé (redirection 403, exception ou réponse JSON 403). Une règle ESLint locale (`regles-eslint/route-protegee.mjs`) refuse toute route API qui n'importe ni `withAuthz` ni `withServiceToken`.
+**Raison :** une seule source de vérité testable unitairement ; l'oubli de protection devient une erreur de lint, pas un incident. RLS reste la seconde barrière en base.
+**Écarté :** vérifications dispersées dans les pages ; bibliothèque d'autorisation externe (CASL) jugée surdimensionnée pour six rôles.
+
+## 08.12.2026 — CSP avec nonce pour les scripts, styles inline tolérés
+
+**Décision :** `src/proxy.ts` pose une CSP par requête : `script-src 'self' 'nonce-…' 'strict-dynamic'`, `style-src 'self' 'unsafe-inline'`, `frame-ancestors 'none'`, `form-action 'self' https://login.microsoftonline.com`.
+**Raison :** les attributs `style` rendus côté serveur par React et Radix seraient bloqués par un `style-src` strict ; autoriser les styles inline n'ouvre pas d'exécution de code, contrairement aux scripts, qui restent strictement nonce-és.
