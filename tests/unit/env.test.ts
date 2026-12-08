@@ -72,6 +72,24 @@ describe("env — authentification", () => {
     await expect(import("@/env")).rejects.toThrow(/interdit en production/);
   });
 
+  it("traite une variable vide (CLE= dans .env) comme absente", async () => {
+    base();
+    vi.stubEnv("AUTH_OIDC_FOURNISSEUR", "mock");
+    vi.stubEnv("INTEGRATION_SERVICE_TOKEN", "");
+    vi.stubEnv("INTEGRATION_SERVICE_TOKEN_PRECEDENT", "");
+    vi.stubEnv("ENTRA_TENANT_ID", "");
+    const { env } = await import("@/env");
+    expect(env.INTEGRATION_SERVICE_TOKEN).toBeUndefined();
+    expect(env.ENTRA_TENANT_ID).toBeUndefined();
+  });
+
+  it("refuse un jeton d'intégration trop court", async () => {
+    base();
+    vi.stubEnv("AUTH_OIDC_FOURNISSEUR", "mock");
+    vi.stubEnv("INTEGRATION_SERVICE_TOKEN", "court");
+    await expect(import("@/env")).rejects.toThrow(/INTEGRATION_SERVICE_TOKEN/);
+  });
+
   it("lit AUTH_MFA_EXIGER comme un booléen", async () => {
     base();
     vi.stubEnv("AUTH_OIDC_FOURNISSEUR", "mock");
