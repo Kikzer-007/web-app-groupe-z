@@ -55,3 +55,9 @@ Réponse : Recommandation appliquée sans objection (08.12.2026) : better-auth.
 La web-app refuse toute connexion dont l'`id_token` ne contient pas `amr` avec une méthode forte. Dans Entra, `amr` est émis dans les jetons v1 ; pour les jetons v2 il faut vérifier la configuration de l'application (revendications optionnelles / manifeste). À valider avec l'équipe informatique lors de l'enregistrement de l'application de test : redirect URI `https://<hôte>/api/auth/callback/microsoft-entra-id`, scopes `openid profile email`, politique d'accès conditionnel MFA.
 **Recommandation :** tester une connexion réelle sur l'environnement de test dès que le tenant est disponible ; en cas d'absence d'`amr`, configurer la revendication plutôt que de passer `AUTH_MFA_EXIGER=false`.
 Réponse :
+
+### Q10 — Comptes Supabase et Vercel pour l'environnement de test
+
+Le déploiement automatique est prêt (`.github/workflows/deploy-test.yml`) mais n'a jamais tourné : il attend un projet Supabase (région Zurich), un projet Vercel (région Francfort), les secrets GitHub et la variable `DEPLOIEMENT_TEST_ACTIF=true` (README, section Déploiement). Qui crée ces comptes, sous quelle organisation, et quel nom de domaine de test (pour `APP_URL` et le redirect URI Entra) ?
+**Recommandation :** un compte Supabase et un compte Vercel au nom du groupe (pas d'un collaborateur), avec facturation et accès partagés ; domaine du type `test.<domaine-du-groupe>`.
+Réponse :
