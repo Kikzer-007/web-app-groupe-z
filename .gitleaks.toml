@@ -1,0 +1,14 @@
+# Détection de secrets (gitleaks) : règles par défaut + exceptions documentées.
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Valeurs de développement et de test, publiques et sans usage réel"
+paths = [
+  '''\.env\.example$''',
+  '''\.env\.test$''',
+  '''docker/init-roles\.sql$''',
+  '''docker/Dockerfile$''',
+  '''\.github/workflows/ci\.yml$''',
+  '''tests/.*''',
+]

@@ -163,6 +163,31 @@ npm run build && npm run test:e2e   # Playwright : serveur OIDC fictif + applica
 
 Dans l'environnement cloud de développement, préciser le navigateur : `PW_CHROMIUM=/opt/pw-browsers/chromium npm run test:e2e`.
 
+## Déploiement
+
+### Intégration continue
+
+`.github/workflows/ci.yml` tourne sur chaque branche : gitleaks, `npm run check`, tests unitaires, tests d'intégration (PostgreSQL 16 de service, rôles créés par `docker/init-roles.sql`), build, tests Playwright, `npm audit` (dépendances de production), construction et démarrage de l'image Docker.
+
+### Image Docker (hébergement suisse)
+
+```bash
+docker build -f docker/Dockerfile -t groupez-webapp .
+```
+
+Déploiement auto-hébergé : `docker/compose.test.yml` (avec une base locale) et `docker/compose.prod.yml` (base PostgreSQL gérée, externe). Les variables viennent d'un fichier `--env-file` hors dépôt. Le service `migrations` applique les migrations avant le démarrage de l'application. Un reverse proxy TLS doit transmettre `X-Forwarded-For`.
+
+### Environnement de test provisoire : Supabase (Zurich) + Vercel (Francfort)
+
+Un commit sur `main` se déploie seul une fois la variable de dépôt `DEPLOIEMENT_TEST_ACTIF` à `true`. Mise en place, une seule fois :
+
+1. **Supabase** : créer un projet dans la région `eu-central-2` (Zurich). Dans l'éditeur SQL, créer les deux rôles avec des mots de passe forts (adapter `docker/init-roles.sql` : rôles seulement, pas les `CREATE DATABASE`), puis `GRANT ALL ON DATABASE postgres TO groupez_migrator` et `GRANT groupez_migrator TO postgres` ; `ALTER SCHEMA public OWNER TO groupez_migrator`. Noter l'URL de connexion **directe** (port 5432) pour `groupez_migrator` et l'URL du **pooler** (port 6543, mode transaction) pour `groupez_app`.
+2. **Vercel** : créer le projet (framework Next.js, racine du dépôt, région `fra1` via `vercel.json`), sans connecter le dépôt Git (la CI déploie). Variables d'environnement du projet : `APP_ENV=test`, `APP_URL`, `DATABASE_URL` (pooler, `groupez_app`), `AUTH_SECRET`, `AUTH_OIDC_FOURNISSEUR=entra`, `ENTRA_*`, `INTEGRATION_SERVICE_TOKEN`, `AUTH_MFA_EXIGER=true`.
+3. **GitHub** : environnement `test` avec les secrets `TEST_DATABASE_URL_MIGRATION`, `TEST_INTEGRATION_SERVICE_TOKEN`, `VERCEL_TOKEN`, `VERCEL_ORG_ID`, `VERCEL_PROJECT_ID_TEST` ; variable de dépôt `DEPLOIEMENT_TEST_ACTIF=true`.
+4. **Entra ID** : ajouter `https://<domaine-test>/api/auth/callback/microsoft-entra-id` aux URI de redirection de l'application.
+
+`deploy-test.yml` applique alors les migrations, charge les données fictives, déploie et vérifie `/api/health` et `/api/integration/health`. Il se lance aussi à la main (Actions → Déploiement test → Run workflow).
+
 ## Documentation
 
 - `docs/plans/` : plan de chaque phase

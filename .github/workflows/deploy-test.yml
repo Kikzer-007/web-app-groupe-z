@@ -1,0 +1,73 @@
+# Déploiement automatique de `main` sur l'environnement de test (Supabase Zurich + Vercel fra1).
+#
+# Activé par la variable de dépôt DEPLOIEMENT_TEST_ACTIF=true (Settings → Variables).
+# Secrets attendus dans l'environnement GitHub « test » (Settings → Environments) :
+#   TEST_DATABASE_URL_MIGRATION   connexion directe Supabase, rôle groupez_migrator
+#   TEST_INTEGRATION_SERVICE_TOKEN jeton de service (vérification après déploiement)
+#   VERCEL_TOKEN, VERCEL_ORG_ID, VERCEL_PROJECT_ID_TEST
+# Les variables d'exécution de l'application (DATABASE_URL, AUTH_*, ENTRA_*,
+# INTEGRATION_*) sont définies dans le projet Vercel, pas ici. Voir README.
+name: Déploiement test
+
+on:
+  workflow_call:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploiement-test
+  cancel-in-progress: false
+
+jobs:
+  deployer:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment:
+      name: test
+      url: ${{ steps.vercel.outputs.url }}
+    env:
+      NEXT_TELEMETRY_DISABLED: 1
+      VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+      VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID_TEST }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Dépendances
+        run: npm ci --no-audit --no-fund
+
+      - name: Migrations de la base de test (rôle propriétaire)
+        run: npx prisma migrate deploy
+        env:
+          DATABASE_URL_MIGRATION: ${{ secrets.TEST_DATABASE_URL_MIGRATION }}
+
+      - name: Données fictives de test
+        run: npx tsx prisma/seed.ts
+        env:
+          APP_ENV: test
+          DATABASE_URL_MIGRATION: ${{ secrets.TEST_DATABASE_URL_MIGRATION }}
+
+      - name: Déploiement Vercel
+        id: vercel
+        run: |
+          npx vercel@latest pull --yes --environment=production --token="$VERCEL_TOKEN"
+          npx vercel@latest build --prod --token="$VERCEL_TOKEN"
+          url=$(npx vercel@latest deploy --prebuilt --prod --token="$VERCEL_TOKEN")
+          echo "url=$url" >> "$GITHUB_OUTPUT"
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          APP_VERSION: ${{ github.sha }}
+
+      - name: Vérification après déploiement
+        run: |
+          url="${{ steps.vercel.outputs.url }}"
+          curl -fsS "$url/api/health"
+          echo
+          curl -fsS -H "Authorization: Bearer $INTEGRATION_SERVICE_TOKEN" "$url/api/integration/health"
+          echo
+        env:
+          INTEGRATION_SERVICE_TOKEN: ${{ secrets.TEST_INTEGRATION_SERVICE_TOKEN }}
