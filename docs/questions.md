@@ -68,7 +68,7 @@ Réponse :
 
 Le brief demande un envoi « pour signature électronique ». Un consentement nLPD n'exige pas de signature qualifiée : une acceptation par lien e-mail à usage unique, avec preuve (horodatage, IP, version du texte), suffit juridiquement pour ce type d'acte. Une signature avancée ou qualifiée (Skribble, DeepSign, prestataires suisses) n'a de sens que pour des contrats.
 **Recommandation :** acceptation par lien en phase 1, derrière une interface qui permettra d'ajouter un prestataire suisse plus tard. Si vous voulez un prestataire dès maintenant : lequel, et avez-vous un compte ?
-Réponse : 08.12.2026 : question en suspens, le besoin (acceptation par lien ou signature par prestataire) est à préciser ; voir l'explication dans l'échange.
+Réponse : 08.12.2026 : pas de signature électronique pour l'instant. Le consentement est imprimé (PDF généré à partir du texte en vigueur), signé sur papier ; le collaborateur enregistre le statut (signé, refusé, révoqué) et peut joindre le scan. Un prestataire pourra être ajouté plus tard.
 
 ### Q12 — Stockage des documents
 
@@ -80,7 +80,7 @@ Réponse : 08.12.2026 : validé. Vercel + Supabase (Storage à Zurich) pour dém
 
 Il faut un serveur SMTP pour envoyer les liens de consentement. Options : le Microsoft 365 du groupe (compte applicatif, données en Suisse ou UE selon le tenant), un service suisse (Infomaniak). Quelle adresse d'expédition (ex. `noreply@groupe-z.ch`) ?
 **Recommandation :** SMTP Microsoft 365 du groupe avec un compte dédié ; en développement, un serveur fictif (Mailpit) dans Docker.
-Réponse : 08.12.2026 : SMTP / messagerie Microsoft 365 du groupe. Éléments à fournir listés dans l'échange (boîte dédiée, enregistrement d'application avec permission d'envoi).
+Réponse : 08.12.2026 : messagerie Microsoft 365 à terme. Aucun envoi d'e-mail n'est nécessaire en phase 1 (consentement papier) ; la web-app livre un module courriel prêt à configurer (interface, variables d'environnement, implémentation fictive), documenté dans le README, section « Envoi d'e-mails ».
 
 ### Q14 — Qui voit les données sensibles (santé, salaire, fiscal) ?
 
@@ -97,7 +97,7 @@ Réponse : 08.12.2026 : validé (durées par défaut et pseudonymisation du jour
 ### Q16 — Esquisses « Ouverture d'un client » et « Fiche client groupe »
 
 Le brief nomme deux écrans. Pouvez-vous déposer leurs esquisses dans `docs/esquisses/` avant les étapes 3 et 4 ? Sans elles, je suis les descriptions du plan (§4).
-Réponse : 08.12.2026 : les esquisses seront déposées dans docs/esquisses/ ; elles ne sont pas encore dans le dépôt ni dans la session.
+Réponse : 08.12.2026 : les esquisses seront déposées dans docs/esquisses/ par le client.
 
 ### Q17 — Listes métier à figer
 
@@ -108,4 +108,4 @@ Réponse : 08.12.2026 : listes validées pour l'instant.
 ### Q18 — Qui peut déclencher un export et un effacement nLPD ?
 
 Proposition : export par le back-office et la direction (limité aux entités de l'exportateur, sauf direction) ; effacement par la direction seulement, avec aperçu avant exécution. Faut-il une validation à deux personnes pour l'effacement ?
-Réponse : 08.12.2026 : question reformulée dans l'échange, en attente.
+Réponse : 08.12.2026 : export et effacement nLPD réservés au « super-admin », c'est-à-dire au rôle administrateur, et à personne d'autre ; pas de double validation. Écart assumé avec Q2 (l'administrateur accède alors aux données d'un client le temps de l'export, chaque export étant journalisé) ; voir docs/decisions.md.

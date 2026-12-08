@@ -1,6 +1,6 @@
 # Phase 1 — Socle V1 : la fiche client groupe — plan
 
-Statut : **proposé, en attente de validation**. Aucun code n'est écrit avant votre accord.
+Statut : **validé le 08.12.2026** (réponses Q11 à Q18 dans `docs/questions.md`).
 
 Objectif : chaque collaborateur trouve et gère ses clients dans une fiche unique pour le groupe. Hors périmètre : synchronisation Abacus et Brokinsoft, règles automatiques, portail client.
 
@@ -43,7 +43,7 @@ Politiques ajoutées, dans la lignée de la phase 0 :
 
 - `client_entite`, `client_lien`, `identifiant_externe`, `consentement`, `texte_consentement` : données groupe, lecture pour tout rôle métier, écriture avec `client.ecrire` (fonction SQL `app_peut_ecrire_client()`), direction et back-office compris, administrateur exclu.
 - `activite`, `tache`, `document` : lecture si `entite_id` est nul **ou** `app_entite_autorisee(entite_id)` ; écriture idem ; un document à sensibilité `sante` / `salaire` / `fiscal` exige en plus `app_a_permission('sensibilite.<x>.lire')`, nouvelle fonction SQL qui lit un paramètre de session `app.permissions` (liste des permissions calculées par `authz`, posée avec le contexte). Ainsi la base refuse elle-même un `SELECT` sur un document salaire sans permission, même via une requête mal écrite.
-- `effacement_client`, `duree_conservation` : lecture direction et back-office, écriture direction.
+- `effacement_client`, `duree_conservation` : lecture et écriture pour les détenteurs de `nlpd.effacer` (administrateur) ; `duree_conservation` lisible par la direction.
 
 Permissions nouvelles dans `src/lib/authz/permissions.ts` :
 
@@ -79,16 +79,18 @@ Tous sous `src/app/(app)/`, protégés par `exiger()`, accessibles au clavier, t
 
 Composants shadcn/ui ajoutés : form, input, select, textarea, checkbox, radio-group, table, tabs, dialog, command (recherche), popover, calendar, toast (sonner), skeleton, pagination. Formulaires avec `react-hook-form` + zod côté client **et** côté serveur (même schéma).
 
-## 5. Consentements et signature électronique
+## 5. Consentements (papier, PDF imprimable)
 
-Le brief demande « envoi pour signature électronique ». Deux niveaux existent :
+Décision du 08.12.2026 (Q11) : **pas de signature électronique en phase 1**. Le parcours :
 
-- **(a) Acceptation électronique simple** : la web-app envoie un e-mail avec un lien signé à usage unique (jeton aléatoire, haché en base, validité 30 jours) vers `/consentement/[jeton]`. Le client lit le texte (version figée), accepte ou refuse ; la preuve enregistre horodatage, adresse IP, agent, empreinte SHA-256 du texte. Suffisant pour un consentement nLPD / partage intra-groupe.
-- **(b) Signature qualifiée ou avancée par un prestataire suisse** (Skribble, DeepSign) : nécessaire seulement si un document contractuel doit avoir valeur de signature manuscrite.
+1. Le collaborateur choisit le texte en vigueur (`texte_consentement`, versionné) depuis la fiche ou l'ouverture du client.
+2. La web-app génère un **PDF imprimable** (en-tête du groupe, identité du client, texte, date, zones de signature) via `GET /api/clients/[id]/consentements/[consentementId].pdf` (protégé, journalisé), ouvert dans un nouvel onglet ou imprimé.
+3. Le client signe sur papier. Le collaborateur enregistre le résultat : **signé le JJ.MM.AAAA**, **refusé**, ou plus tard **révoqué** (motif obligatoire), et peut joindre le scan comme document (catégorie `consentement`, sensibilité normale). La version du texte signée est figée dans la ligne de consentement.
+4. Le statut (accepté le…, version n ; refusé ; révoqué ; en attente) s'affiche dans l'en-tête de la fiche. Une nouvelle version du texte signale « à renouveler » sans invalider l'ancien consentement.
 
-**Proposition :** (a) en phase 1, derrière une interface `FournisseurSignature` (`envoyer`, `verifierRetour`, `revoquer`) avec deux implémentations : `lien-interne` et `fictif` (tests). Un adaptateur Skribble ou DeepSign pourra être ajouté sans toucher aux écrans (Q11). Révocation : depuis la fiche, par un collaborateur, motif obligatoire, journalisée, ou par le client via le même type de lien. Le statut (accepté le JJ.MM.AAAA, version 2 du texte ; révoqué ; en attente) s'affiche dans l'en-tête de la fiche.
+Statuts : `a_signer`, `signe`, `refuse`, `revoque`. Les colonnes d'envoi électronique (`jeton_hash`, `destinataire_email`, `expire_le`) sont retirées du schéma ; une interface `FournisseurSignature` n'est pas créée tant qu'aucun prestataire n'est choisi (`docs/idees.md`).
 
-Envoi d'e-mails : `nodemailer` sur SMTP (variables `SMTP_*`), en développement un conteneur Mailpit (`docker/compose.dev.yml`) qui affiche les messages dans un navigateur ; en test et production le SMTP du groupe (Q13). Les e-mails contiennent le minimum (nom du groupe, lien), jamais de donnée du client.
+**Module courriel (Q13).** Aucun e-mail n'est envoyé en phase 1, mais la web-app livre l'emplacement : `src/lib/courriel/` avec une interface `Courriel` (`envoyer({ a, sujet, texte, html })`), une implémentation `journal` (écrit dans les logs, développement et tests) et une implémentation `microsoft-graph` prête à configurer (variables `COURRIEL_FOURNISSEUR`, `COURRIEL_EXPEDITEUR`, `GRAPH_TENANT_ID`, `GRAPH_CLIENT_ID`, `GRAPH_CLIENT_SECRET`), documentées dans le README, section « Envoi d'e-mails ». Elle sera activée quand la boîte dédiée et l'enregistrement d'application existeront.
 
 ## 6. Documents
 
@@ -100,8 +102,10 @@ Envoi d'e-mails : `nodemailer` sur SMTP (variables `SMTP_*`), en développement 
 
 ## 7. nLPD : export et effacement
 
-- **Export** (`nlpd.exporter`) : un fichier ZIP contenant `client.json` (toutes les tables liées au client : fiche, entités, liens, identifiants, consentements et preuves, activités, tâches, documents (métadonnées) et, pour les documents, les fichiers eux-mêmes, et les entrées du journal d'audit qui le concernent) et `client.pdf` (lecture humaine, généré avec `@react-pdf/renderer`). L'export est **limité aux entités de l'exportateur** sauf pour la direction, et il est lui-même journalisé. Le test de recette vérifie que l'export contient toutes les lignes du client et aucune ligne d'un autre client.
-- **Effacement** (`nlpd.effacer`, direction) : la demande produit d'abord un **aperçu** : pour chaque donnée, « effacée » ou « conservée jusqu'au JJ.MM.AAAA (base légale) » selon `duree_conservation`. À l'exécution : la fiche est anonymisée (nom → « Client effacé Z-000123 », coordonnées et dates supprimées, statut `efface`), les activités, tâches et consentements effacés, les documents hors conservation supprimés physiquement, les documents sous conservation gardés mais détachés de l'identité ; les entrées du journal d'audit du client sont **pseudonymisées** (`avant` / `apres` remplacés par leur empreinte) tout en gardant la trace de l'événement. Un rapport est conservé dans `effacement_client`. Quand une conservation court encore, l'effacement est `partiel` et une tâche d'échéance est créée pour la direction. Ce traitement du journal d'audit est une question juridique à trancher (Q15).
+Décision du 08.12.2026 (Q18) : export et effacement sont réservés au rôle **administrateur** (« super-admin »), sans double validation. C'est un écart assumé avec Q2 : l'administrateur voit les données d'un client le temps de l'export ; chaque export et chaque effacement sont journalisés avec le motif. Le menu « Administration » gagne une entrée « nLPD ».
+
+- **Export** (`nlpd.exporter`) : un fichier ZIP contenant `client.json` (toutes les tables liées au client : fiche, entités, liens, identifiants, consentements et preuves, activités, tâches, documents (métadonnées) et, pour les documents, les fichiers eux-mêmes, et les entrées du journal d'audit qui le concernent) et `client.pdf` (lecture humaine, généré avec `@react-pdf/renderer`). L'export couvre toutes les entités (l'administrateur n'en a aucune : la politique RLS accorde la lecture complète aux détenteurs de `nlpd.exporter`, via `app.permissions`), et il est lui-même journalisé. Le test de recette vérifie que l'export contient toutes les lignes du client et aucune ligne d'un autre client.
+- **Effacement** (`nlpd.effacer`, administrateur) : la demande produit d'abord un **aperçu** : pour chaque donnée, « effacée » ou « conservée jusqu'au JJ.MM.AAAA (base légale) » selon `duree_conservation`. À l'exécution : la fiche est anonymisée (nom → « Client effacé Z-000123 », coordonnées et dates supprimées, statut `efface`), les activités, tâches et consentements effacés, les documents hors conservation supprimés physiquement, les documents sous conservation gardés mais détachés de l'identité ; les entrées du journal d'audit du client sont **pseudonymisées** (`avant` / `apres` remplacés par leur empreinte) tout en gardant la trace de l'événement. Un rapport est conservé dans `effacement_client`. Quand une conservation court encore, l'effacement est `partiel` et une tâche d'échéance est créée pour l'administrateur. Ce traitement du journal d'audit est une question juridique à trancher (Q15).
 
 ## 8. Recherche et doublons
 
@@ -140,10 +144,9 @@ Chaque étape : branche, commits clairs, tests, fusion dans `main` après CI ver
 - **Esquisses absentes** : les écrans sont décrits d'après le brief ; un écart avec vos esquisses coûtera des retouches, surtout sur la fiche (Q16).
 - **Effacement nLPD et journal d'audit** : effacer un client sans toucher au journal viole la nLPD, pseudonymiser le journal affaiblit la preuve. La proposition (empreintes) doit être validée par la direction ou un juriste (Q15).
 - **Stockage des documents sur Vercel** : pas de disque persistant ; l'environnement de test dépend de Supabase Storage (Zurich). La production suisse définitive reste à choisir (Q6, Q12).
-- **Envoi d'e-mails** : nécessite un SMTP ; sans réponse à Q13, seuls les tests avec Mailpit sont possibles.
 - **Volume** : la fiche groupe, les listes et la recherche doivent rester rapides avec quelques milliers de clients ; les index trigram et la pagination y pourvoient ; une mesure sera notée dans `decisions.md`.
 - **Taille de la phase** : onze étapes et huit tables ; j'avancerai dans l'ordre du tableau et livrerai un point après les étapes 4, 7 et 10.
 
 ## 12. Hors périmètre, noté dans `docs/idees.md`
 
-Chiffrement applicatif des documents, analyse antivirus, adaptateur de signature qualifiée (Skribble / DeepSign), fusion de doublons existants, import en masse de clients, rappels automatiques des tâches par e-mail.
+Signature électronique des consentements (lien d'acceptation ou prestataire suisse), envoi effectif d'e-mails, chiffrement applicatif des documents, analyse antivirus, fusion de doublons existants, import en masse de clients, rappels automatiques des tâches par e-mail.
