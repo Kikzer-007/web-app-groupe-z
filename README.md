@@ -117,6 +117,12 @@ Module unique `src/lib/authz` :
 
 L'accès aux entités (`entite.<code>.acceder`) découle des entités du rôle en base (`role_entite`) ; les autres permissions viennent de la matrice `MATRICE` (`src/lib/authz/permissions.ts`). Chaque refus est journalisé. Une règle ESLint locale impose `withAuthz` ou `withServiceToken` sur toute route API (liste blanche : `/api/auth`, `/api/health`).
 
+## Mise en page et navigation
+
+Toutes les pages connectées vivent sous `src/app/(app)/` et partagent `layout.tsx` : menu latéral (`src/components/layout/menu-lateral.tsx`, version mobile dans un panneau), en-tête avec badges d'entités, nom, rôle et déconnexion. Le menu est **dérivé des permissions** (`src/components/layout/navigation.ts`) : une entrée par entité accessible, puis « Journal d'audit » et « Administration » selon le rôle. Les pages d'erreur (`not-found.tsx`, `error.tsx`, `global-error.tsx`, `/acces-refuse`) sont en français.
+
+Accessibilité : lien d'évitement, `aria-current`, menu mobile au clavier, analyse axe-core (WCAG 2.1 AA) dans `tests/e2e/accessibilite.spec.ts`.
+
 ## Tests
 
 ```bash

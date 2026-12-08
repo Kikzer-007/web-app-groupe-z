@@ -1,0 +1,41 @@
+import { describe, expect, it } from "vitest";
+import { construireMenu } from "@/components/layout/navigation";
+
+const libelles = (sections: ReturnType<typeof construireMenu>) =>
+  sections.flatMap((s) => s.elements.map((e) => e.libelle));
+
+describe("construireMenu", () => {
+  it("un courtier voit l'accueil et le courtage seulement", () => {
+    expect(
+      libelles(construireMenu({ actif: true, role: "courtier", entites: ["courtage"] })),
+    ).toEqual(["Accueil", "Courtage"]);
+  });
+  it("un informaticien voit l'informatique", () => {
+    expect(
+      libelles(construireMenu({ actif: true, role: "informaticien", entites: ["informatique"] })),
+    ).toEqual(["Accueil", "Informatique"]);
+  });
+  it("la direction voit les trois entités et le journal, pas l'administration", () => {
+    expect(
+      libelles(
+        construireMenu({
+          actif: true,
+          role: "direction",
+          entites: ["courtage", "fiduciaire", "informatique"],
+        }),
+      ),
+    ).toEqual(["Accueil", "Courtage", "Fiduciaire", "Informatique", "Journal d'audit"]);
+  });
+  it("l'administrateur voit le journal et l'administration, aucune entité", () => {
+    expect(libelles(construireMenu({ actif: true, role: "administrateur", entites: [] }))).toEqual([
+      "Accueil",
+      "Journal d'audit",
+      "Administration",
+    ]);
+  });
+  it("un compte inactif ne voit que l'accueil", () => {
+    expect(
+      libelles(construireMenu({ actif: false, role: "direction", entites: ["courtage"] })),
+    ).toEqual(["Accueil"]);
+  });
+});

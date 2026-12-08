@@ -106,3 +106,13 @@ Chaque entrée : date, décision, raison, alternatives écartées.
 
 **Décision :** `src/proxy.ts` pose une CSP par requête : `script-src 'self' 'nonce-…' 'strict-dynamic'`, `style-src 'self' 'unsafe-inline'`, `frame-ancestors 'none'`, `form-action 'self' https://login.microsoftonline.com`.
 **Raison :** les attributs `style` rendus côté serveur par React et Radix seraient bloqués par un `style-src` strict ; autoriser les styles inline n'ouvre pas d'exécution de code, contrairement aux scripts, qui restent strictement nonce-és.
+
+## 08.12.2026 — Mise en page commune : menu construit depuis la matrice d'autorisation
+
+**Décision :** `src/components/layout/navigation.ts` construit le menu latéral à partir du décideur `authz` (une entrée par entité accessible, « Journal d'audit » si `audit.lire_tout`, « Administration » si `utilisateur.gerer`). Le menu n'est jamais écrit à la main par rôle. Chaque entité porte sa couleur (bleu courtage, orange fiduciaire, violet informatique) en bordure et en badge dans l'en-tête, jamais la couleur seule : le libellé est toujours présent.
+**Raison :** un menu dérivé des permissions ne peut pas diverger de ce que le serveur autorise ; un écran caché mais accessible (ou l'inverse) devient impossible. Les volets d'entité sont de simples pages protégées par `exiger()` : le menu est un confort, pas une sécurité.
+
+## 08.12.2026 — Accessibilité WCAG 2.1 AA vérifiée automatiquement
+
+**Décision :** `@axe-core/playwright` analyse les écrans de la phase 0 (connexion, accueil, volet d'entité, 403) avec les règles WCAG 2 A/AA et 2.1 A/AA ; toute violation fait échouer la suite e2e. Lien d'évitement « Aller au contenu » premier élément focalisable, `aria-current="page"` sur l'entrée active, menu mobile dans un `dialog` Radix utilisable au clavier, règles `jsx-a11y` en erreur au lint.
+**Raison :** l'exigence AA de l'instruction permanente se vérifie à chaque commit plutôt qu'à la recette ; l'analyse automatique ne couvre pas tout (contraste des couleurs d'entité vérifié à la main, ordre de lecture), elle fixe un plancher.

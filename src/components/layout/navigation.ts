@@ -1,0 +1,52 @@
+import type { EntiteCode } from "@/generated/prisma/enums";
+import { decider, type Acteur } from "@/lib/authz/decider";
+import { permissionEntite } from "@/lib/authz/permissions";
+import { ENTITES_UI, ORDRE_ENTITES } from "@/lib/auth/libelles";
+
+/** Élément de menu sérialisable (passé d'un composant serveur au client). */
+export type ElementMenu = {
+  href: string;
+  libelle: string;
+  description?: string;
+  /** Code d'entité pour la couleur d'accent, sinon menu général. */
+  entite?: EntiteCode;
+  icone: "accueil" | "courtage" | "fiduciaire" | "informatique" | "administration" | "journal";
+};
+
+export type SectionMenu = { titre?: string; elements: ElementMenu[] };
+
+/**
+ * Menu latéral calculé côté serveur à partir des permissions de l'acteur.
+ * Fonction pure : testée unitairement. Le menu n'est qu'un confort ; chaque
+ * page revérifie la permission (src/lib/authz).
+ */
+export function construireMenu(acteur: Acteur): SectionMenu[] {
+  const sections: SectionMenu[] = [
+    { elements: [{ href: "/", libelle: "Accueil", icone: "accueil" }] },
+  ];
+
+  const volets: ElementMenu[] = ORDRE_ENTITES.filter(
+    (code) => decider(acteur, permissionEntite(code)).ok,
+  ).map((code) => ({
+    href: `/${code}`,
+    libelle: ENTITES_UI[code].libelle,
+    description: ENTITES_UI[code].description,
+    entite: code,
+    icone: code,
+  }));
+  if (volets.length > 0) {
+    sections.push({ titre: "Entités", elements: volets });
+  }
+
+  const gestion: ElementMenu[] = [];
+  if (decider(acteur, "audit.lire_tout").ok) {
+    gestion.push({ href: "/journal", libelle: "Journal d'audit", icone: "journal" });
+  }
+  if (decider(acteur, "utilisateur.gerer").ok) {
+    gestion.push({ href: "/administration", libelle: "Administration", icone: "administration" });
+  }
+  if (gestion.length > 0) {
+    sections.push({ titre: "Gestion", elements: gestion });
+  }
+  return sections;
+}
