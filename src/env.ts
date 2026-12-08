@@ -54,6 +54,17 @@ const schema = z.object({
   INTEGRATION_SERVICE_TOKEN_PRECEDENT: optionnelle(z.string().min(32)),
   /** Requêtes par minute et par adresse IP sur /api/integration/*. */
   INTEGRATION_LIMITE_PAR_MINUTE: z.coerce.number().int().min(1).max(10_000).default(120),
+
+  /**
+   * Envoi d'e-mails (src/lib/courriel) : `journal` (rien n'est envoyé, une ligne
+   * de log) ou `microsoft-graph` (boîte Microsoft 365 dédiée, variables GRAPH_*).
+   */
+  COURRIEL_FOURNISSEUR: z.enum(["journal", "microsoft-graph"]).default("journal"),
+  /** Adresse de la boîte d'envoi (expéditeur), ex. notifications@groupe-z.ch. */
+  COURRIEL_EXPEDITEUR: optionnelle(z.email()),
+  GRAPH_TENANT_ID: optionnelle(z.string().min(1)),
+  GRAPH_CLIENT_ID: optionnelle(z.string().min(1)),
+  GRAPH_CLIENT_SECRET: optionnelle(z.string().min(1)),
 });
 
 const schemaVerifie = schema.superRefine((e, ctx) => {
@@ -64,6 +75,22 @@ const schemaVerifie = schema.superRefine((e, ctx) => {
           code: "custom",
           path: [cle],
           message: "requis avec AUTH_OIDC_FOURNISSEUR=entra",
+        });
+      }
+    }
+  }
+  if (e.COURRIEL_FOURNISSEUR === "microsoft-graph") {
+    for (const cle of [
+      "COURRIEL_EXPEDITEUR",
+      "GRAPH_TENANT_ID",
+      "GRAPH_CLIENT_ID",
+      "GRAPH_CLIENT_SECRET",
+    ] as const) {
+      if (!e[cle]) {
+        ctx.addIssue({
+          code: "custom",
+          path: [cle],
+          message: "requis avec COURRIEL_FOURNISSEUR=microsoft-graph",
         });
       }
     }

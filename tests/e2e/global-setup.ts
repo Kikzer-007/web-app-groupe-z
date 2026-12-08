@@ -23,6 +23,9 @@ export default async function globalSetup(): Promise<void> {
     await bd.query("DELETE FROM client WHERE email LIKE '%@ouverture-e2e.test'");
     await bd.query("DELETE FROM client_lien WHERE libelle = 'Mandat e2e'");
     await bd.query("DELETE FROM identifiant_externe WHERE identifiant LIKE 'E2E-%'");
+    // Consentements créés depuis la fiche par les tests e2e (le seed n'en crée aucun).
+    await bd.query("DELETE FROM consentement");
+    await bd.query("DELETE FROM activite WHERE titre LIKE 'Consentement %'");
   } finally {
     await bd.end();
   }
