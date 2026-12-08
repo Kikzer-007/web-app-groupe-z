@@ -20,7 +20,11 @@ export function EnTete({
       <MenuMobile sections={sections} />
       <p className="text-base font-semibold lg:hidden">Groupe Z</p>
       <div className="ml-auto flex items-center gap-3">
-        <div className="hidden items-center gap-1 sm:flex" aria-label="Entités accessibles">
+        <div
+          role="group"
+          className="hidden items-center gap-1 sm:flex"
+          aria-label="Entités accessibles"
+        >
           {utilisateur.entites.map((code) => (
             <Badge key={code} className={`${ENTITES_UI[code].couleurFond} text-white`}>
               {ENTITES_UI[code].libelle}

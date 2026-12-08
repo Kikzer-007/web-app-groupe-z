@@ -8,7 +8,15 @@ import { decider, type Decision } from "./decider";
 import type { Permission } from "./permissions";
 
 export { decider, deciderToutes, type Acteur, type Decision } from "./decider";
-export { MATRICE, permissionEntite, type Permission, type PermissionEntite } from "./permissions";
+export {
+  estPermission,
+  LIBELLES_PERMISSIONS,
+  MATRICE,
+  PERMISSIONS_INDIVIDUELLES,
+  permissionEntite,
+  type Permission,
+  type PermissionEntite,
+} from "./permissions";
 export { getSession, requireUser, type UtilisateurConnecte } from "@/lib/auth/session";
 
 /** Levée par `exiger()` et `avecAutorisation()` quand l'accès est refusé. */

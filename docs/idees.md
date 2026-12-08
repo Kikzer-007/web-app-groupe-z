@@ -10,3 +10,5 @@ Fonctionnalités jugées utiles mais hors du périmètre de la phase en cours. �
 - Journal d'audit : purge ou archivage au-delà d'une durée de conservation à définir avec la direction (données personnelles dans `avant` / `apres`).
 - Sonde `/api/health` enrichie (base, version) réservée au réseau interne, si l'hébergement suisse le permet.
 - Phase 1, écartés du périmètre : chiffrement applicatif des documents, analyse antivirus des dépôts, adaptateur de signature qualifiée (Skribble, DeepSign), fusion de fiches en doublon, import en masse de clients, rappels de tâches par e-mail.
+- Permission individuelle à durée limitée (colonne `jusqua` sur `permission_utilisateur`, filtrée dans `getSession()`, rappel à l'administrateur avant échéance).
+- Administration : historique des changements de rôle et d'activation lisible depuis la fiche collaborateur (vue sur le journal d'audit filtré).
