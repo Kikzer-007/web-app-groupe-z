@@ -45,6 +45,14 @@ Chaque création, modification et suppression est journalisée par un trigger Po
 
 Le code applicatif n'utilise jamais le client Prisma brut : il passe par `dbPour(contexte)` ou `transactionPour(contexte, fn)` (`src/lib/db`), qui posent le contexte d'accès (`SET LOCAL app.*`) sur chaque transaction. Une règle ESLint interdit l'import direct ailleurs.
 
+### Modèle de la fiche client (phase 1)
+
+La fiche client est **unique pour le groupe** : `client` (identité, IDE, adresse, langue) et ses tables satellites `client_entite` (services souhaités ou actifs par entité), `client_lien` (liens entre clients), `identifiant_externe` (Brokinsoft, Abacus, Odoo, Zammad), `consentement` + `texte_consentement` (versions du texte), `duree_conservation` et `effacement_client` (nLPD). Elles sont visibles par tout collaborateur ayant accès à au moins une entité, et par l'administrateur pour l'export et l'effacement nLPD.
+
+Les données **d'entité** restent cloisonnées : `activite`, `tache` et `document` portent un `entite_id` et ne sont visibles que par les collaborateurs de cette entité (une tâche est aussi visible par son responsable et son auteur). Un document porte en plus une `sensibilite` (`normale`, `sante`, `salaire`, `fiscal`) : la base exige la permission `sensibilite.<x>.lire` correspondante, posée dans le contexte `app.permissions`.
+
+La recherche s'appuie sur les extensions `pg_trgm` et `unaccent` (fonction `app_normaliser`, index trigramme sur le nom). Les numéros IDE sont validés avec leur chiffre de contrôle (`src/lib/clients/ide.ts`).
+
 | Commande             | Rôle                                            |
 | -------------------- | ----------------------------------------------- |
 | `npm run db:migrate` | crée et applique une migration en développement |
@@ -132,7 +140,7 @@ Module unique `src/lib/authz` :
 | Server Action            | `avecAutorisation("client.ecrire", async ({ db }) => …)`    | exception `AccesRefuse`     |
 | Route Handler            | `export const GET = withAuthz("utilisateur.lire", handler)` | 401 sans session, 403 sinon |
 
-L'accès aux entités (`entite.<code>.acceder`) découle des entités du rôle en base (`role_entite`) ; les autres permissions viennent de la matrice `MATRICE` (`src/lib/authz/permissions.ts`). Chaque refus est journalisé. Une règle ESLint locale impose `withAuthz` ou `withServiceToken` sur toute route API (liste blanche : `/api/auth`, `/api/health`).
+L'accès aux entités (`entite.<code>.acceder`) découle des entités du rôle en base (`role_entite`) ; les autres permissions viennent de la matrice `MATRICE` (`src/lib/authz/permissions.ts`), complétée par des permissions individuelles (`permissionsSupplementaires`, administration à venir). `permissionsEffectives()` calcule la liste résultante, qui est posée dans la session PostgreSQL (`app.permissions`) : les politiques RLS de sensibilité et nLPD l'appliquent elles-mêmes, en plus du décideur applicatif. Chaque refus est journalisé. Une règle ESLint locale impose `withAuthz` ou `withServiceToken` sur toute route API (liste blanche : `/api/auth`, `/api/health`).
 
 ## Mise en page et navigation
 

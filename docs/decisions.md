@@ -149,3 +149,34 @@ Chaque entrée : date, décision, raison, alternatives écartées.
 
 **Décision :** `docker/Dockerfile` en trois étapes (dépendances, build `standalone`, exécution `node:22-alpine` sous l'utilisateur `node`, `HEALTHCHECK` sur `/api/health`), plus une étape `migrateur` pour `prisma migrate deploy`. Le build reçoit des variables factices (base inexistante, secret sans usage) parce que `next build` évalue la validation zod de `src/env.ts` pour chaque route ; aucune n'entre dans le bundle, et toutes sont écrasées à l'exécution. `compose.test.yml` et `compose.prod.yml` décrivent un hébergement suisse auto-hébergé ; en production le conteneur est en lecture seule, sans nouveaux privilèges.
 **Raison :** l'hébergement cible est suisse (instruction permanente) ; Vercel + Supabase ne sont que la solution provisoire validée pour la phase 0. L'image Docker est construite et démarrée à chaque CI pour rester prête.
+
+## 08.12.2026 — Fiche client unique pour le groupe, données d'entité cloisonnées
+
+**Décision :** la fiche `client` et ses satellites (affectations par entité, liens, identifiants externes, consentements, durées de conservation, effacements) sont des **données groupe** : lisibles par tout collaborateur ayant accès à au moins une entité (`app_peut_lire_client()`), modifiables avec `client.ecrire`. Les activités, tâches et documents sont des **données d'entité** : chaque ligne porte un `entite_id` et n'est visible que depuis cette entité (`app_ligne_entite_visible()`), une tâche l'étant aussi pour son responsable et son auteur.
+**Raison :** la phase 1 vise « une fiche unique pour le groupe » tout en gardant le cloisonnement de la phase 0 : ce que la fiduciaire écrit sur un client (activités, documents comptables) ne doit pas apparaître au courtage. La frontière se lit dans le schéma : si une table a un `entite_id` obligatoire ou nullable, elle est cloisonnée.
+**Écarté :** une fiche par entité fusionnée à l'affichage (doublons, synchronisation), un cloisonnement par affectation nominative (un collègue absent rendrait le client invisible).
+
+## 08.12.2026 — Les permissions effectives descendent dans la base (`app.permissions`)
+
+**Décision :** `permissionsEffectives()` (rôle + permissions individuelles) est posée sur chaque transaction dans `app.permissions`. Les politiques RLS appellent `app_a_permission('sensibilite.salaire.lire')`, `app_est_nlpd()` etc. : un document `salaire` est invisible en base pour qui n'a pas la permission, même via SQL direct. Si le contexte ne porte pas de permissions (tâches internes, hook de session), la matrice du rôle seule s'applique.
+**Raison :** recette phase 1 : « un document salaire n'est visible que par un utilisateur qui a la permission dédiée ». Le contrôle applicatif seul ne suffit pas à la démontrer ; la base doit refuser. La répartition validée (Q14) : santé pour les courtiers, salaire et fiscal pour la fiduciaire, rien pour direction, back-office et administration sans permission individuelle.
+
+## 08.12.2026 — Consentement signé sur papier, statut tenu dans l'application
+
+**Décision :** pas de signature électronique en phase 1 (Q11). Le texte de consentement est versionné (`texte_consentement`, code + version, empreinte stockée sur chaque `consentement`), imprimable en PDF ; le collaborateur enregistre le statut (`a_signer`, `signe`, `refuse`, `revoque`) avec dates et motif, et peut rattacher le document scanné.
+**Raison :** demande du client ; l'empreinte du texte garantit qu'on sait toujours quelle version a été signée, condition de la révocation et du droit d'accès nLPD. Le point d'intégration d'un prestataire de signature (phase ultérieure) est la transition `a_signer → signe`.
+
+## 08.12.2026 — Export et effacement nLPD réservés au rôle administrateur
+
+**Décision :** `nlpd.exporter` et `nlpd.effacer` ne sont portées que par le rôle `administrateur` (Q18), qui, pour cela, peut lire les fiches clients et leurs satellites mais ni les affectations ni les données d'entité, hors procédure d'effacement. Les durées de conservation (`duree_conservation`, par catégorie de document, point de départ fin de relation ou date du document) sont contrôlées avant tout effacement ; un rapport est conservé dans `effacement_client`.
+**Raison :** opération rare, irréversible, soumise à des délais légaux (comptabilité 10 ans) : la concentrer sur un rôle technique évite les effacements par erreur, et le rapport prouve ce qui a été fait et ce qui a été retenu pour obligation légale.
+
+## 08.12.2026 — Numéro IDE validé par chiffre de contrôle, recherche sans accents
+
+**Décision :** `src/lib/clients/ide.ts` valide le format `CHE-123.456.789` et son chiffre de contrôle (modulo 11, pondérations 5-4-3-2-7-6-5-4) ; les données fictives produisent des IDE valides. Les extensions PostgreSQL `pg_trgm` et `unaccent` et la fonction immuable `app_normaliser()` permettent une recherche par nom tolérante aux accents et aux fautes, indexée (GIN trigramme).
+**Raison :** le contrôle des doublons à la saisie (recette) exige qu'un IDE faux soit refusé avant la recherche, et qu'un « Muller » trouve « Müller ». Les deux extensions sont disponibles sur Supabase et sur un PostgreSQL auto-hébergé.
+
+## 08.12.2026 — Migrations écrites par `prisma migrate diff`, puis complétées à la main
+
+**Décision :** en environnement non interactif, `prisma migrate dev` refuse de créer une migration ; on génère le script avec `prisma migrate diff --from-config-datasource --to-schema prisma/schema.prisma --script`, on y ajoute la partie SQL que Prisma ne décrit pas (politiques RLS, fonctions, triggers, extensions, index fonctionnels), puis `prisma migrate deploy`. Une migration qui ne change qu'une fonction (`20261208171500_audit_client_lien`) reste séparée plutôt que de réécrire une migration déjà appliquée.
+**Raison :** la source de vérité du schéma reste `schema.prisma` ; le SQL manuel est relu dans le même fichier et testé par les tests d'intégration. Réécrire une migration appliquée casserait les bases de développement existantes.
