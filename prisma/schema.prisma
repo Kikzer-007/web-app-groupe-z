@@ -110,16 +110,36 @@ model Utilisateur {
   affectations Affectation[]
   journal      JournalAudit[]
 
-  clientsCrees             Client[]           @relation("ClientCreePar")
+  clientsCrees             Client[]                @relation("ClientCreePar")
   activites                Activite[]
-  tachesResponsable        Tache[]            @relation("TacheResponsable")
-  tachesCreees             Tache[]            @relation("TacheCreePar")
+  tachesResponsable        Tache[]                 @relation("TacheResponsable")
+  tachesCreees             Tache[]                 @relation("TacheCreePar")
   documentsDeposes         Document[]
   consentementsEnregistres Consentement[]
   effacementsDemandes      EffacementClient[]
+  permissions              PermissionUtilisateur[] @relation("PermissionDe")
+  permissionsAccordees     PermissionUtilisateur[] @relation("PermissionAccordeePar")
 
   @@index([roleId])
   @@map("utilisateur")
+}
+
+/// Permission accordée individuellement, en plus du rôle (module d'autorisation
+/// par collaborateur, docs/questions.md Q14). Le code est validé par
+/// l'application (src/lib/authz/permissions.ts) ; le motif est obligatoire.
+model PermissionUtilisateur {
+  id            String   @id @default(uuid(7))
+  utilisateurId String   @map("utilisateur_id")
+  permission    String
+  motif         String
+  accordeeParId String?  @map("accordee_par_id")
+  createdAt     DateTime @default(now()) @map("created_at")
+
+  utilisateur Utilisateur  @relation("PermissionDe", fields: [utilisateurId], references: [id], onDelete: Cascade)
+  accordeePar Utilisateur? @relation("PermissionAccordeePar", fields: [accordeeParId], references: [id], onDelete: SetNull)
+
+  @@unique([utilisateurId, permission])
+  @@map("permission_utilisateur")
 }
 
 // ---------------------------------------------------------------------------

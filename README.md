@@ -140,7 +140,11 @@ Module unique `src/lib/authz` :
 | Server Action            | `avecAutorisation("client.ecrire", async ({ db }) => …)`    | exception `AccesRefuse`     |
 | Route Handler            | `export const GET = withAuthz("utilisateur.lire", handler)` | 401 sans session, 403 sinon |
 
-L'accès aux entités (`entite.<code>.acceder`) découle des entités du rôle en base (`role_entite`) ; les autres permissions viennent de la matrice `MATRICE` (`src/lib/authz/permissions.ts`), complétée par des permissions individuelles (`permissionsSupplementaires`, administration à venir). `permissionsEffectives()` calcule la liste résultante, qui est posée dans la session PostgreSQL (`app.permissions`) : les politiques RLS de sensibilité et nLPD l'appliquent elles-mêmes, en plus du décideur applicatif. Chaque refus est journalisé. Une règle ESLint locale impose `withAuthz` ou `withServiceToken` sur toute route API (liste blanche : `/api/auth`, `/api/health`).
+L'accès aux entités (`entite.<code>.acceder`) découle des entités du rôle en base (`role_entite`) ; les autres permissions viennent de la matrice `MATRICE` (`src/lib/authz/permissions.ts`), complétée par des permissions individuelles (`permissionsSupplementaires`, administration à venir). `permissionsEffectives()` calcule la liste résultante, qui est posée dans la session PostgreSQL (`app.permissions`) : les politiques RLS de sensibilité et nLPD l'appliquent elles-mêmes, en plus du décideur applicatif. Chaque refus est journalisé.
+
+### Administration des collaborateurs
+
+`/administration/utilisateurs` (permission `utilisateur.gerer`, rôle administrateur) liste les comptes et ouvre la fiche d'un collaborateur : rôle, activation, et **permissions individuelles** (table `permission_utilisateur`, motif obligatoire, auteur et date conservés). Un administrateur ne peut ni se désactiver ni se retirer son rôle ; les permissions nLPD ne s'accordent pas individuellement (Q18) ; une permission déjà portée par le rôle est refusée. Les règles sont dans `src/lib/administration/regles.ts` (testées unitairement) ; chaque octroi et retrait est journalisé par trigger. Une règle ESLint locale impose `withAuthz` ou `withServiceToken` sur toute route API (liste blanche : `/api/auth`, `/api/health`).
 
 ## Mise en page et navigation
 

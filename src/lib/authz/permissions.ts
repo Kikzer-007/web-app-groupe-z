@@ -53,6 +53,44 @@ export const PERMISSIONS: readonly Exclude<Permission, PermissionEntite>[] = [
   "nlpd.effacer",
 ];
 
+/** Vrai si `valeur` est une permission connue hors entités (validation des saisies et de la base). */
+export function estPermission(valeur: string): valeur is Exclude<Permission, PermissionEntite> {
+  return (PERMISSIONS as readonly string[]).includes(valeur);
+}
+
+/**
+ * Permissions qu'un administrateur peut accorder individuellement à un
+ * collaborateur, en plus de son rôle (Q14, « comme Odoo »). Les permissions
+ * nLPD restent réservées au rôle administrateur (Q18) et ne s'accordent pas
+ * à l'unité ; l'accès aux entités découle toujours du rôle.
+ */
+export const PERMISSIONS_INDIVIDUELLES: readonly Exclude<Permission, PermissionEntite>[] =
+  PERMISSIONS.filter((p) => !p.startsWith("nlpd."));
+
+/** Libellés français des permissions, pour l'administration et le journal. */
+export const LIBELLES_PERMISSIONS: Readonly<Record<Exclude<Permission, PermissionEntite>, string>> =
+  {
+    "client.lire": "Consulter les fiches clients",
+    "client.ecrire": "Créer et modifier les fiches clients",
+    "client.supprimer": "Supprimer des fiches clients",
+    "utilisateur.lire": "Consulter les collaborateurs",
+    "utilisateur.gerer": "Gérer les collaborateurs (rôles, activation, permissions)",
+    "role.gerer": "Gérer les rôles",
+    "audit.lire": "Consulter son propre journal d'audit",
+    "audit.lire_tout": "Consulter tout le journal d'audit",
+    "activite.gerer": "Gérer les activités",
+    "tache.gerer": "Gérer les tâches",
+    "document.lire": "Consulter les documents",
+    "document.ecrire": "Déposer des documents",
+    "document.supprimer": "Supprimer des documents",
+    "consentement.gerer": "Gérer les consentements",
+    "sensibilite.sante.lire": "Données sensibles : santé",
+    "sensibilite.salaire.lire": "Données sensibles : salaires",
+    "sensibilite.fiscal.lire": "Données sensibles : fiscal",
+    "nlpd.exporter": "nLPD : exporter les données d'un client",
+    "nlpd.effacer": "nLPD : effacer un client",
+  };
+
 /** Sensibilité d'un document → permission requise (normale : aucune). */
 export const PERMISSION_PAR_SENSIBILITE = {
   normale: null,
