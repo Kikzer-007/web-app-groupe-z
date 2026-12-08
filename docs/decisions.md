@@ -55,3 +55,8 @@ Chaque entrée : date, décision, raison, alternatives écartées.
 
 **Décision :** les entités accessibles à un utilisateur sont celles de son rôle (`role_entite`), chargées à l'ouverture de session et posées dans `app.entites`. `Affectation` reste le lien collaborateur × client × entité prévu par le modèle.
 **Raison :** une seule source pour le cloisonnement, lisible en SQL comme en TypeScript ; pas de table d'appartenance redondante.
+
+## 08.12.2026 — Politiques RLS en fonctions SQL `STABLE`, une `SECURITY DEFINER`
+**Décision :** les politiques appellent des fonctions `app_*()` qui lisent `current_setting('app.*')`. `app_partage_entite_avec()` est `SECURITY DEFINER` avec `search_path` fixé.
+**Raison :** lisibilité et réutilisation des politiques ; la fonction qui lit `utilisateur` depuis la politique de `utilisateur` déclencherait sinon une récursion infinie (erreur `stack depth limit exceeded`, constatée en test).
+**Écarté :** dupliquer la logique dans chaque politique.
