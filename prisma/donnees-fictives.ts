@@ -10,9 +10,17 @@ import type {
   ClientStatut,
   ClientType,
   EntiteCode,
+  FormeJuridique,
+  Langue,
   RoleAffectation,
   RoleCode,
+  Sexe,
+  SystemeExterne,
+  TypeLien,
 } from "../src/generated/prisma/enums";
+import { fabriquerIde } from "../src/lib/clients/ide";
+import { nomAffichage, normaliserTelephone } from "../src/lib/clients/normaliser";
+import { SERVICES_PAR_ENTITE } from "../src/lib/clients/referentiels";
 
 export const GRAINE_PAR_DEFAUT = 20_261_208;
 
@@ -29,6 +37,41 @@ export type ClientFictif = {
   type: ClientType;
   nom: string;
   statut: ClientStatut;
+  prenom: string | null;
+  nomFamille: string | null;
+  dateNaissance: Date | null;
+  sexe: Sexe | null;
+  raisonSociale: string | null;
+  ide: string | null;
+  formeJuridique: FormeJuridique | null;
+  email: string | null;
+  telephone: string | null;
+  adresseRue: string | null;
+  adresseNumero: string | null;
+  npa: string | null;
+  localite: string | null;
+  pays: string;
+  langue: Langue;
+};
+
+export type LienFictif = {
+  numeroSource: string;
+  numeroCible: string;
+  type: TypeLien;
+};
+
+export type IdentifiantFictif = {
+  numeroGroupe: string;
+  systeme: SystemeExterne;
+  identifiant: string;
+  entite: EntiteCode | null;
+};
+
+export type ClientEntiteFictif = {
+  numeroGroupe: string;
+  entite: EntiteCode;
+  statut: "souhaite" | "actif" | "termine";
+  services: string[];
 };
 
 export type AffectationFictive = {
@@ -42,6 +85,9 @@ export type JeuFictif = {
   collaborateurs: CollaborateurFictif[];
   clients: ClientFictif[];
   affectations: AffectationFictive[];
+  clientEntites: ClientEntiteFictif[];
+  liens: LienFictif[];
+  identifiants: IdentifiantFictif[];
 };
 
 /** Entités visibles par chaque rôle (copie locale de la matrice du seed, sans la base). */
@@ -99,20 +145,205 @@ export function genererCollaborateurs(
 
 export function genererClients(nombre: number): ClientFictif[] {
   const clients: ClientFictif[] = [];
+  const ides = new Set<string>();
+  const emails = new Set<string>();
   for (let i = 0; i < nombre; i++) {
     const type: ClientType = faker.number.int({ min: 1, max: 10 }) <= 6 ? "societe" : "personne";
-    const nom =
-      type === "societe"
-        ? `${faker.company.name()} ${faker.helpers.arrayElement(["SA", "Sàrl", "SA", "Sàrl", "SNC", ""])}`.trim()
-        : `${faker.person.firstName()} ${faker.person.lastName()}`;
     const statut = faker.helpers.weightedArrayElement<ClientStatut>([
       { value: "actif", weight: 7 },
       { value: "prospect", weight: 2 },
       { value: "inactif", weight: 1 },
     ]);
-    clients.push({ numeroGroupe: `Z-${String(i + 1).padStart(6, "0")}`, type, nom, statut });
+    const commun = {
+      numeroGroupe: `Z-${String(i + 1).padStart(6, "0")}`,
+      type,
+      statut,
+      telephone: normaliserTelephone(faker.phone.number({ style: "national" })),
+      adresseRue: faker.location.street(),
+      adresseNumero: String(faker.number.int({ min: 1, max: 120 })),
+      npa: faker.location.zipCode(),
+      localite: faker.location.city(),
+      pays: "CH",
+      langue: faker.helpers.weightedArrayElement<Langue>([
+        { value: "fr", weight: 8 },
+        { value: "de", weight: 1 },
+        { value: "it", weight: 0.5 },
+        { value: "en", weight: 0.5 },
+      ]),
+    };
+    if (type === "societe") {
+      const formeJuridique = faker.helpers.arrayElement<FormeJuridique>([
+        "sa",
+        "sarl",
+        "sa",
+        "sarl",
+        "snc",
+        "entreprise_individuelle",
+        "association",
+      ]);
+      const suffixe = { sa: " SA", sarl: " Sàrl", snc: " SNC" }[formeJuridique as string] ?? "";
+      const raisonSociale = `${faker.company.name()}${suffixe}`;
+      let ide: string | null = null;
+      while (!ide || ides.has(ide)) {
+        ide = fabriquerIde(String(faker.number.int({ min: 10_000_000, max: 49_999_999 })));
+      }
+      ides.add(ide);
+      const domaine = `${
+        raisonSociale
+          .split(" ")[0]
+          ?.toLowerCase()
+          .replace(/[^a-z]/g, "") || "societe"
+      }-fictif.test`;
+      const email = `info@${domaine}`;
+      clients.push({
+        ...commun,
+        nom: nomAffichage({ type, raisonSociale }),
+        prenom: null,
+        nomFamille: null,
+        dateNaissance: null,
+        sexe: null,
+        raisonSociale,
+        ide,
+        formeJuridique,
+        // Quelques sociétés sans e-mail, pour les écrans et les tests de doublons.
+        email: emails.has(email) || faker.number.int({ min: 1, max: 8 }) === 1 ? null : email,
+      });
+      if (email) emails.add(email);
+    } else {
+      const sexe = faker.helpers.arrayElement<Sexe>(["femme", "homme"]);
+      const prenom = faker.person.firstName(sexe === "femme" ? "female" : "male");
+      const nomFamille = faker.person.lastName();
+      const base = `${prenom}.${nomFamille}`
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "")
+        .toLowerCase()
+        .replace(/[^a-z.]/g, "");
+      let email = `${base}@exemple-fictif.test`;
+      let n = 1;
+      while (emails.has(email)) email = `${base}${++n}@exemple-fictif.test`;
+      emails.add(email);
+      clients.push({
+        ...commun,
+        nom: nomAffichage({ type, prenom, nomFamille }),
+        prenom,
+        nomFamille,
+        dateNaissance: faker.date.birthdate({
+          mode: "age",
+          min: 20,
+          max: 80,
+          refDate: new Date("2026-12-08"),
+        }),
+        sexe,
+        raisonSociale: null,
+        ide: null,
+        formeJuridique: null,
+        email,
+      });
+    }
   }
   return clients;
+}
+
+/** Entités servant chaque client, déduites des affectations ; services tirés dans la liste de l'entité. */
+export function genererClientEntites(
+  clients: ReadonlyArray<ClientFictif>,
+  affectations: ReadonlyArray<AffectationFictive>,
+): ClientEntiteFictif[] {
+  const resultat: ClientEntiteFictif[] = [];
+  for (const client of clients) {
+    const entites = [
+      ...new Set(
+        affectations.filter((a) => a.numeroGroupe === client.numeroGroupe).map((a) => a.entite),
+      ),
+    ];
+    for (const entite of entites) {
+      const catalogue = SERVICES_PAR_ENTITE[entite].map((s) => s.code);
+      resultat.push({
+        numeroGroupe: client.numeroGroupe,
+        entite,
+        statut:
+          client.statut === "prospect"
+            ? "souhaite"
+            : client.statut === "inactif"
+              ? "termine"
+              : "actif",
+        services: faker.helpers.arrayElements(catalogue, { min: 1, max: 2 }).sort(),
+      });
+    }
+  }
+  return resultat;
+}
+
+/** Liens : des personnes dirigent des sociétés, quelques couples, quelques filiales. */
+export function genererLiens(clients: ReadonlyArray<ClientFictif>): LienFictif[] {
+  const personnes = clients.filter((c) => c.type === "personne");
+  const societes = clients.filter((c) => c.type === "societe");
+  const liens: LienFictif[] = [];
+  const cles = new Set<string>();
+  const ajouter = (l: LienFictif) => {
+    const cle = `${l.numeroSource}/${l.numeroCible}/${l.type}`;
+    if (l.numeroSource !== l.numeroCible && !cles.has(cle)) {
+      cles.add(cle);
+      liens.push(l);
+    }
+  };
+  for (const societe of societes) {
+    if (faker.number.int({ min: 1, max: 3 }) !== 1) continue;
+    const dirigeant = faker.helpers.arrayElement(personnes);
+    if (dirigeant)
+      ajouter({
+        numeroSource: dirigeant.numeroGroupe,
+        numeroCible: societe.numeroGroupe,
+        type: "dirigeant",
+      });
+  }
+  for (let i = 0; i + 1 < personnes.length; i += 7) {
+    ajouter({
+      numeroSource: personnes[i]!.numeroGroupe,
+      numeroCible: personnes[i + 1]!.numeroGroupe,
+      type: "conjoint",
+    });
+  }
+  for (let i = 0; i + 1 < societes.length; i += 9) {
+    ajouter({
+      numeroSource: societes[i]!.numeroGroupe,
+      numeroCible: societes[i + 1]!.numeroGroupe,
+      type: "societe_mere",
+    });
+  }
+  return liens;
+}
+
+/** Identifiants externes fictifs : la moitié des clients en ont un ou deux (saisie manuelle en phase 1). */
+export function genererIdentifiants(
+  clients: ReadonlyArray<ClientFictif>,
+  clientEntites: ReadonlyArray<ClientEntiteFictif>,
+): IdentifiantFictif[] {
+  const systemeParEntite: Record<EntiteCode, SystemeExterne> = {
+    courtage: "brokinsoft",
+    fiduciaire: "abacus",
+    informatique: "odoo",
+  };
+  const resultat: IdentifiantFictif[] = [];
+  for (const client of clients) {
+    if (faker.number.int({ min: 1, max: 2 }) === 1) continue;
+    for (const ce of clientEntites.filter((c) => c.numeroGroupe === client.numeroGroupe)) {
+      resultat.push({
+        numeroGroupe: client.numeroGroupe,
+        systeme: systemeParEntite[ce.entite],
+        identifiant: String(faker.number.int({ min: 1000, max: 99999 })),
+        entite: ce.entite,
+      });
+    }
+  }
+  // Unicité (systeme, identifiant).
+  const vus = new Set<string>();
+  return resultat.filter((i) => {
+    const cle = `${i.systeme}/${i.identifiant}`;
+    if (vus.has(cle)) return false;
+    vus.add(cle);
+    return true;
+  });
 }
 
 export function genererAffectations(
@@ -170,5 +401,8 @@ export function genererJeuFictif(
   const collaborateurs = genererCollaborateurs(fixes);
   const clients = genererClients(options.nombreClients ?? 60);
   const affectations = genererAffectations(collaborateurs, clients);
-  return { collaborateurs, clients, affectations };
+  const clientEntites = genererClientEntites(clients, affectations);
+  const liens = genererLiens(clients);
+  const identifiants = genererIdentifiants(clients, clientEntites);
+  return { collaborateurs, clients, affectations, clientEntites, liens, identifiants };
 }

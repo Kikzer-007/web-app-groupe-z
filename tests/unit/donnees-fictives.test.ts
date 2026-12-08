@@ -81,4 +81,39 @@ describe("genererJeuFictif", () => {
       expect(entitesParRole[c.role]).toContain(a.entite);
     }
   });
+
+  it("produit des sociétés avec IDE valide et unique, des personnes avec date de naissance", () => {
+    const jeu = genererJeuFictif(FIXES);
+    const societes = jeu.clients.filter((c) => c.type === "societe");
+    const personnes = jeu.clients.filter((c) => c.type === "personne");
+    expect(societes.length).toBeGreaterThan(10);
+    expect(personnes.length).toBeGreaterThan(10);
+    const ides = societes.map((c) => c.ide);
+    expect(ides.every((i) => i && /^CHE-\d{3}\.\d{3}\.\d{3}$/.test(i))).toBe(true);
+    expect(new Set(ides).size).toBe(ides.length);
+    expect(
+      personnes.every((c) => c.dateNaissance instanceof Date && c.prenom && c.nomFamille),
+    ).toBe(true);
+    const emails = jeu.clients.map((c) => c.email).filter(Boolean);
+    expect(new Set(emails).size).toBe(emails.length);
+    expect(emails.every((e) => e!.endsWith(".test"))).toBe(true);
+  });
+
+  it("génère entités servies, liens et identifiants cohérents avec les clients", () => {
+    const jeu = genererJeuFictif(FIXES);
+    const numeros = new Set(jeu.clients.map((c) => c.numeroGroupe));
+    const entitesAffectees = new Set(jeu.affectations.map((a) => `${a.numeroGroupe}/${a.entite}`));
+    expect(jeu.clientEntites.length).toBe(entitesAffectees.size);
+    for (const ce of jeu.clientEntites) {
+      expect(entitesAffectees.has(`${ce.numeroGroupe}/${ce.entite}`)).toBe(true);
+      expect(ce.services.length).toBeGreaterThan(0);
+    }
+    expect(jeu.liens.length).toBeGreaterThan(0);
+    for (const l of jeu.liens) {
+      expect(numeros.has(l.numeroSource) && numeros.has(l.numeroCible)).toBe(true);
+      expect(l.numeroSource).not.toBe(l.numeroCible);
+    }
+    const clesId = jeu.identifiants.map((i) => `${i.systeme}/${i.identifiant}`);
+    expect(new Set(clesId).size).toBe(clesId.length);
+  });
 });

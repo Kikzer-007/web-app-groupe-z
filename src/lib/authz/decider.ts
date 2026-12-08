@@ -6,6 +6,8 @@ export type Acteur = {
   actif: boolean;
   role: RoleCode | null;
   entites: readonly EntiteCode[];
+  /** Permissions accordées individuellement, en plus du rôle (table permission_utilisateur). */
+  permissionsSupplementaires?: readonly Permission[];
 };
 
 export type Decision =
@@ -31,9 +33,24 @@ export function decider(acteur: Acteur, permission: Permission): Decision {
       ? { ok: true }
       : { ok: false, raison: "entite_non_autorisee" };
   }
-  return MATRICE[acteur.role].includes(permission)
+  return MATRICE[acteur.role].includes(permission) ||
+    (acteur.permissionsSupplementaires?.includes(permission) ?? false)
     ? { ok: true }
     : { ok: false, raison: "permission_absente" };
+}
+
+/**
+ * Toutes les permissions effectives d'un acteur (rôle + individuelles), hors
+ * entités. Posées dans le contexte RLS (`app.permissions`) pour que la base
+ * applique elle-même les règles de sensibilité et nLPD.
+ */
+export function permissionsEffectives(acteur: Acteur): Permission[] {
+  if (!acteur.actif || !acteur.role) {
+    return [];
+  }
+  return [
+    ...new Set([...MATRICE[acteur.role], ...(acteur.permissionsSupplementaires ?? [])]),
+  ].sort();
 }
 
 /** Vrai si toutes les permissions sont accordées. */

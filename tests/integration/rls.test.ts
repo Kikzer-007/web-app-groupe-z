@@ -192,10 +192,10 @@ describe("Row Level Security", () => {
   });
 
   describe("l'administrateur", () => {
-    it("voit les utilisateurs mais ni les clients ni les affectations", async () => {
+    it("voit les utilisateurs et les fiches clients (nLPD, Q18), mais aucune affectation", async () => {
       const db = dbPour(jeu.ctxAdmin);
       expect(await db.utilisateur.count()).toBe(5);
-      expect(await db.client.count()).toBe(0);
+      expect(await db.client.count()).toBe(1);
       expect(await db.affectation.count()).toBe(0);
     });
     it("peut gérer les rôles", async () => {

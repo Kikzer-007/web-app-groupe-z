@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { RoleCode } from "@/generated/prisma/enums";
-import { decider, deciderToutes, type Acteur } from "@/lib/authz/decider";
+import { decider, deciderToutes, permissionsEffectives, type Acteur } from "@/lib/authz/decider";
 import { MATRICE, permissionEntite, type Permission } from "@/lib/authz/permissions";
 
 const acteur = (role: RoleCode | null, entites: Acteur["entites"] = [], actif = true): Acteur => ({
@@ -95,13 +95,18 @@ describe("decider — matrice", () => {
     expect(decider(courtier, "audit.lire_tout").ok).toBe(false);
     expect(decider(courtier, "audit.lire").ok).toBe(true);
   });
-  it("aucun rôle ne détient de permission sensible en phase 0", () => {
+  it("les permissions sensibles sont limitées aux rôles validés (Q14)", () => {
     const sensibles: Permission[] = [
       "sensibilite.sante.lire",
       "sensibilite.salaire.lire",
       "sensibilite.fiscal.lire",
     ];
-    for (const role of Object.keys(MATRICE) as RoleCode[]) {
+    for (const role of [
+      "informaticien",
+      "back_office",
+      "direction",
+      "administrateur",
+    ] as RoleCode[]) {
       for (const p of sensibles) {
         expect(MATRICE[role]).not.toContain(p);
       }
@@ -118,5 +123,40 @@ describe("deciderToutes", () => {
       raison: "entite_non_autorisee",
     });
     expect(deciderToutes(courtier, ["client.lire", "entite.courtage.acceder"]).ok).toBe(true);
+  });
+});
+
+describe("decider — phase 1 : sensibilité, nLPD, permissions individuelles", () => {
+  it("santé pour les courtiers, salaire et fiscal pour la fiduciaire, rien pour la direction", () => {
+    expect(decider(courtier, "sensibilite.sante.lire").ok).toBe(true);
+    expect(decider(courtier, "sensibilite.salaire.lire").ok).toBe(false);
+    expect(decider(fiduciaire, "sensibilite.salaire.lire").ok).toBe(true);
+    expect(decider(fiduciaire, "sensibilite.fiscal.lire").ok).toBe(true);
+    expect(decider(direction, "sensibilite.salaire.lire")).toEqual({
+      ok: false,
+      raison: "permission_absente",
+    });
+    expect(decider(backOffice, "sensibilite.fiscal.lire").ok).toBe(false);
+  });
+  it("nLPD : administrateur seulement (Q18)", () => {
+    expect(decider(admin, "nlpd.exporter").ok).toBe(true);
+    expect(decider(admin, "nlpd.effacer").ok).toBe(true);
+    expect(decider(direction, "nlpd.effacer").ok).toBe(false);
+    expect(decider(admin, "client.lire").ok).toBe(false);
+  });
+  it("une permission individuelle s'ajoute au rôle et apparaît dans les permissions effectives", () => {
+    const directionFiscal: Acteur = {
+      ...direction,
+      permissionsSupplementaires: ["sensibilite.fiscal.lire"],
+    };
+    expect(decider(directionFiscal, "sensibilite.fiscal.lire").ok).toBe(true);
+    expect(permissionsEffectives(directionFiscal)).toContain("sensibilite.fiscal.lire");
+    expect(permissionsEffectives(directionFiscal)).toContain("client.supprimer");
+    expect(permissionsEffectives({ ...directionFiscal, actif: false })).toEqual([]);
+    // Jamais de doublon, toujours trié : la base reçoit une liste stable.
+    const avecDoublon: Acteur = { ...courtier, permissionsSupplementaires: ["client.lire"] };
+    const liste = permissionsEffectives(avecDoublon);
+    expect(new Set(liste).size).toBe(liste.length);
+    expect([...liste].sort()).toEqual(liste);
   });
 });

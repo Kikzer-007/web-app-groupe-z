@@ -1,4 +1,4 @@
-// Schéma de la web-app groupe Z — phase 0.
+// Schéma de la web-app groupe Z — phases 0 et 1.
 //
 // Conventions : modèles et champs en français (camelCase), tables et colonnes
 // en snake_case via @@map / @map. Les tables `ext_*` (copies Brokinsoft,
@@ -49,6 +49,12 @@ model Entite {
   affectations Affectation[]
   journal      JournalAudit[]
 
+  clientEntites        ClientEntite[]
+  identifiantsExternes IdentifiantExterne[]
+  activites            Activite[]
+  taches               Tache[]
+  documents            Document[]
+
   @@map("entite")
 }
 
@@ -86,30 +92,40 @@ model RoleEntite {
 // ---------------------------------------------------------------------------
 
 model Utilisateur {
-  id                 String    @id @default(uuid(7))
-  email              String    @unique
-  nom                String
-  prenom             String
+  id                String    @id @default(uuid(7))
+  email             String    @unique
+  nom               String
+  prenom            String
   /// Identifiant `oid` fourni par Microsoft Entra ID.
-  entraObjectId      String?   @unique @map("entra_object_id")
-  roleId             String?   @map("role_id")
+  entraObjectId     String?   @unique @map("entra_object_id")
+  roleId            String?   @map("role_id")
   /// Un compte créé au premier SSO reste inactif jusqu'à activation par un
   /// administrateur.
-  actif              Boolean   @default(false)
-  derniereConnexion  DateTime? @map("derniere_connexion")
-  createdAt          DateTime  @default(now()) @map("created_at")
-  updatedAt          DateTime  @updatedAt @map("updated_at")
+  actif             Boolean   @default(false)
+  derniereConnexion DateTime? @map("derniere_connexion")
+  createdAt         DateTime  @default(now()) @map("created_at")
+  updatedAt         DateTime  @updatedAt @map("updated_at")
 
   role         Role?          @relation(fields: [roleId], references: [id], onDelete: SetNull)
   affectations Affectation[]
   journal      JournalAudit[]
+
+  clientsCrees             Client[]           @relation("ClientCreePar")
+  activites                Activite[]
+  tachesResponsable        Tache[]            @relation("TacheResponsable")
+  tachesCreees             Tache[]            @relation("TacheCreePar")
+  documentsDeposes         Document[]
+  consentementsEnregistres Consentement[]
+  effacementsDemandes      EffacementClient[]
 
   @@index([roleId])
   @@map("utilisateur")
 }
 
 // ---------------------------------------------------------------------------
-// Clients (squelette minimal, validé Q1 ; aucun écran en phase 0)
+// Clients : fiche unique du groupe (donnée groupe, visible par tous les rôles
+// métier). Les données d'entité (activités, tâches, documents) portent une
+// entité et sont cloisonnées par RLS.
 // ---------------------------------------------------------------------------
 
 enum ClientType {
@@ -121,25 +137,411 @@ enum ClientStatut {
   prospect
   actif
   inactif
+  /// Effacé au sens nLPD : fiche anonymisée, conservée pour les obligations légales.
+  efface
 }
 
-/// Fiche client unique du groupe. Les coordonnées, l'IDE, les liens et les
-/// identifiants externes arrivent en phase 1.
+enum Sexe {
+  femme
+  homme
+  autre
+}
+
+enum FormeJuridique {
+  entreprise_individuelle
+  sarl
+  sa
+  snc
+  association
+  fondation
+  autre
+}
+
+enum Langue {
+  fr
+  de
+  it
+  en
+}
+
 model Client {
   id           String       @id @default(uuid(7))
   /// Numéro groupe lisible, attribué par l'application (ex. Z-000123).
   numeroGroupe String       @unique @map("numero_groupe")
   type         ClientType
-  /// Raison sociale (société) ou nom complet (personne).
+  /// Nom d'affichage : raison sociale, ou « Prénom Nom ». Calculé par l'application.
   nom          String
   statut       ClientStatut @default(prospect)
-  createdAt    DateTime     @default(now()) @map("created_at")
-  updatedAt    DateTime     @updatedAt @map("updated_at")
 
-  affectations Affectation[]
-  journal      JournalAudit[]
+  // Personne physique
+  prenom        String?
+  nomFamille    String?   @map("nom_famille")
+  dateNaissance DateTime? @map("date_naissance") @db.Date
+  sexe          Sexe?
 
+  // Personne morale
+  raisonSociale  String?         @map("raison_sociale")
+  /// Numéro IDE normalisé « CHE-123.456.789 », chiffre de contrôle vérifié par l'application.
+  ide            String?         @unique
+  formeJuridique FormeJuridique? @map("forme_juridique")
+
+  // Coordonnées
+  email             String?
+  telephone         String?
+  adresseRue        String? @map("adresse_rue")
+  adresseNumero     String? @map("adresse_numero")
+  adresseComplement String? @map("adresse_complement")
+  npa               String?
+  localite          String?
+  pays              String  @default("CH")
+  langue            Langue  @default(fr)
+  remarques         String?
+
+  creeParId String?  @map("cree_par_id")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  creePar              Utilisateur?         @relation("ClientCreePar", fields: [creeParId], references: [id], onDelete: SetNull)
+  affectations         Affectation[]
+  entites              ClientEntite[]
+  liensSource          ClientLien[]         @relation("LienSource")
+  liensCible           ClientLien[]         @relation("LienCible")
+  identifiantsExternes IdentifiantExterne[]
+  consentements        Consentement[]
+  activites            Activite[]
+  taches               Tache[]
+  documents            Document[]
+  effacements          EffacementClient[]
+  journal              JournalAudit[]
+
+  @@index([email])
+  @@index([nomFamille, dateNaissance])
+  @@index([statut])
   @@map("client")
+}
+
+enum ClientEntiteStatut {
+  souhaite
+  actif
+  termine
+}
+
+/// Le client est (ou souhaite être) servi par une entité, pour des services donnés.
+/// Donnée groupe : dit « ce client est suivi par la fiduciaire », sans détail métier.
+model ClientEntite {
+  id        String             @id @default(uuid(7))
+  clientId  String             @map("client_id")
+  entiteId  String             @map("entite_id")
+  statut    ClientEntiteStatut @default(souhaite)
+  /// Codes de services (liste fermée par entité, src/lib/clients/referentiels.ts).
+  services  String[]
+  depuis    DateTime?          @db.Date
+  jusqua    DateTime?          @db.Date
+  createdAt DateTime           @default(now()) @map("created_at")
+  updatedAt DateTime           @updatedAt @map("updated_at")
+
+  client Client @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  entite Entite @relation(fields: [entiteId], references: [id], onDelete: Restrict)
+
+  @@unique([clientId, entiteId])
+  @@index([entiteId])
+  @@map("client_entite")
+}
+
+enum TypeLien {
+  dirigeant
+  associe
+  conjoint
+  parent
+  enfant
+  societe_mere
+  filiale
+  representant
+  autre
+}
+
+/// Lien entre deux clients (donnée groupe), lu de la source vers la cible :
+/// « source est dirigeant de cible ».
+model ClientLien {
+  id             String    @id @default(uuid(7))
+  clientSourceId String    @map("client_source_id")
+  clientCibleId  String    @map("client_cible_id")
+  type           TypeLien
+  libelle        String?
+  depuis         DateTime? @db.Date
+  jusqua         DateTime? @db.Date
+  createdAt      DateTime  @default(now()) @map("created_at")
+
+  source Client @relation("LienSource", fields: [clientSourceId], references: [id], onDelete: Cascade)
+  cible  Client @relation("LienCible", fields: [clientCibleId], references: [id], onDelete: Cascade)
+
+  @@unique([clientSourceId, clientCibleId, type])
+  @@index([clientCibleId])
+  @@map("client_lien")
+}
+
+enum SystemeExterne {
+  brokinsoft
+  abacus
+  odoo
+  zammad
+}
+
+enum SourceIdentifiant {
+  saisie
+  synchronisation
+}
+
+/// Identifiant du client dans un logiciel maître (saisi en phase 1, synchronisé ensuite).
+model IdentifiantExterne {
+  id          String            @id @default(uuid(7))
+  clientId    String            @map("client_id")
+  systeme     SystemeExterne
+  identifiant String
+  entiteId    String?           @map("entite_id")
+  source      SourceIdentifiant @default(saisie)
+  createdAt   DateTime          @default(now()) @map("created_at")
+  updatedAt   DateTime          @updatedAt @map("updated_at")
+
+  client Client  @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  entite Entite? @relation(fields: [entiteId], references: [id], onDelete: SetNull)
+
+  @@unique([systeme, identifiant])
+  @@index([clientId])
+  @@map("identifiant_externe")
+}
+
+// ---------------------------------------------------------------------------
+// Consentements (papier : PDF imprimé, signé, statut enregistré ; Q11)
+// ---------------------------------------------------------------------------
+
+enum CodeConsentement {
+  traitement_donnees
+  partage_intra_groupe
+  communication
+}
+
+/// Texte de consentement versionné. Un texte signé n'est jamais modifié : on publie une version.
+model TexteConsentement {
+  id        String           @id @default(uuid(7))
+  code      CodeConsentement
+  version   Int
+  titre     String
+  /// Markdown.
+  contenu   String
+  publieLe  DateTime         @map("publie_le") @db.Date
+  actif     Boolean          @default(true)
+  createdAt DateTime         @default(now()) @map("created_at")
+
+  consentements Consentement[]
+
+  @@unique([code, version])
+  @@map("texte_consentement")
+}
+
+enum ConsentementStatut {
+  a_signer
+  signe
+  refuse
+  revoque
+}
+
+model Consentement {
+  id              String             @id @default(uuid(7))
+  clientId        String             @map("client_id")
+  texteId         String             @map("texte_id")
+  statut          ConsentementStatut @default(a_signer)
+  /// SHA-256 du contenu du texte au moment de l'impression : preuve de la version signée.
+  empreinteTexte  String             @map("empreinte_texte")
+  imprimeLe       DateTime?          @map("imprime_le")
+  signeLe         DateTime?          @map("signe_le") @db.Date
+  refuseLe        DateTime?          @map("refuse_le") @db.Date
+  revoqueLe       DateTime?          @map("revoque_le") @db.Date
+  motifRevocation String?            @map("motif_revocation")
+  enregistreParId String?            @map("enregistre_par_id")
+  /// Scan du document signé (document de catégorie `consentement`).
+  documentId      String?            @unique @map("document_id")
+  createdAt       DateTime           @default(now()) @map("created_at")
+  updatedAt       DateTime           @updatedAt @map("updated_at")
+
+  client        Client            @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  texte         TexteConsentement @relation(fields: [texteId], references: [id], onDelete: Restrict)
+  enregistrePar Utilisateur?      @relation(fields: [enregistreParId], references: [id], onDelete: SetNull)
+  document      Document?         @relation(fields: [documentId], references: [id], onDelete: SetNull)
+
+  @@index([clientId])
+  @@map("consentement")
+}
+
+// ---------------------------------------------------------------------------
+// Activités, tâches, documents : données d'entité (entite_id) ou groupe (nul)
+// ---------------------------------------------------------------------------
+
+enum ActiviteType {
+  note
+  appel
+  courriel
+  rendez_vous
+  courrier
+  autre
+}
+
+model Activite {
+  id        String       @id @default(uuid(7))
+  clientId  String       @map("client_id")
+  /// Nul : activité groupe, visible par tout collaborateur ayant accès au client.
+  entiteId  String?      @map("entite_id")
+  type      ActiviteType
+  titre     String
+  contenu   String?
+  date      DateTime
+  auteurId  String       @map("auteur_id")
+  createdAt DateTime     @default(now()) @map("created_at")
+  updatedAt DateTime     @updatedAt @map("updated_at")
+
+  client Client      @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  entite Entite?     @relation(fields: [entiteId], references: [id], onDelete: Restrict)
+  auteur Utilisateur @relation(fields: [auteurId], references: [id], onDelete: Restrict)
+
+  @@index([clientId, date])
+  @@index([entiteId])
+  @@map("activite")
+}
+
+enum Priorite {
+  basse
+  normale
+  haute
+}
+
+enum TacheStatut {
+  a_faire
+  en_cours
+  terminee
+  annulee
+}
+
+model Tache {
+  id            String      @id @default(uuid(7))
+  clientId      String?     @map("client_id")
+  entiteId      String?     @map("entite_id")
+  titre         String
+  description   String?
+  echeance      DateTime?   @db.Date
+  priorite      Priorite    @default(normale)
+  statut        TacheStatut @default(a_faire)
+  responsableId String      @map("responsable_id")
+  creeParId     String      @map("cree_par_id")
+  termineeLe    DateTime?   @map("terminee_le")
+  createdAt     DateTime    @default(now()) @map("created_at")
+  updatedAt     DateTime    @updatedAt @map("updated_at")
+
+  client      Client?     @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  entite      Entite?     @relation(fields: [entiteId], references: [id], onDelete: Restrict)
+  responsable Utilisateur @relation("TacheResponsable", fields: [responsableId], references: [id], onDelete: Restrict)
+  creePar     Utilisateur @relation("TacheCreePar", fields: [creeParId], references: [id], onDelete: Restrict)
+
+  @@index([responsableId, statut, echeance])
+  @@index([clientId])
+  @@index([entiteId])
+  @@map("tache")
+}
+
+enum DocumentCategorie {
+  identite
+  contrat
+  police
+  correspondance
+  comptable
+  fiscal
+  salaire
+  sante
+  consentement
+  autre
+}
+
+enum Sensibilite {
+  normale
+  sante
+  salaire
+  fiscal
+}
+
+model Document {
+  id                 String            @id @default(uuid(7))
+  clientId           String            @map("client_id")
+  entiteId           String?           @map("entite_id")
+  nom                String
+  categorie          DocumentCategorie
+  /// Sensibilité : exige la permission sensibilite.<x>.lire en plus de l'accès à l'entité (RLS).
+  sensibilite        Sensibilite       @default(normale)
+  mimeType           String            @map("mime_type")
+  taille             Int
+  sha256             String
+  /// Clé opaque dans le stockage (src/lib/documents/stockage), jamais le nom d'origine.
+  cleStockage        String            @unique @map("cle_stockage")
+  deposeParId        String            @map("depose_par_id")
+  /// Suppression logique ; purge physique par la procédure nLPD ou à l'échéance de conservation.
+  supprimeLe         DateTime?         @map("supprime_le")
+  conservationJusqua DateTime?         @map("conservation_jusqua") @db.Date
+  createdAt          DateTime          @default(now()) @map("created_at")
+  updatedAt          DateTime          @updatedAt @map("updated_at")
+
+  client       Client        @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  entite       Entite?       @relation(fields: [entiteId], references: [id], onDelete: Restrict)
+  deposePar    Utilisateur   @relation(fields: [deposeParId], references: [id], onDelete: Restrict)
+  consentement Consentement?
+
+  @@index([clientId, categorie])
+  @@index([entiteId])
+  @@map("document")
+}
+
+// ---------------------------------------------------------------------------
+// nLPD : durées de conservation et procédure d'effacement (administrateur, Q18)
+// ---------------------------------------------------------------------------
+
+enum PointDepartConservation {
+  fin_relation
+  date_document
+}
+
+model DureeConservation {
+  id          String                  @id @default(uuid(7))
+  categorie   DocumentCategorie       @unique
+  dureeMois   Int                     @map("duree_mois")
+  baseLegale  String                  @map("base_legale")
+  pointDepart PointDepartConservation @map("point_depart")
+  updatedAt   DateTime                @updatedAt @map("updated_at")
+
+  @@map("duree_conservation")
+}
+
+enum EffacementStatut {
+  planifie
+  partiel
+  termine
+  refuse
+}
+
+model EffacementClient {
+  id           String           @id @default(uuid(7))
+  clientId     String           @map("client_id")
+  demandeLe    DateTime         @default(now()) @map("demande_le")
+  demandeParId String?          @map("demande_par_id")
+  motif        String
+  statut       EffacementStatut @default(planifie)
+  executeLe    DateTime?        @map("execute_le")
+  /// Ce qui a été effacé, ce qui est conservé et jusqu'à quand, pourquoi.
+  rapport      Json?
+  createdAt    DateTime         @default(now()) @map("created_at")
+  updatedAt    DateTime         @updatedAt @map("updated_at")
+
+  client     Client       @relation(fields: [clientId], references: [id], onDelete: Restrict)
+  demandePar Utilisateur? @relation(fields: [demandeParId], references: [id], onDelete: SetNull)
+
+  @@index([clientId])
+  @@map("effacement_client")
 }
 
 enum RoleAffectation {
@@ -213,7 +615,7 @@ model JournalAudit {
   entite      Entite?      @relation(fields: [entiteId], references: [id], onDelete: SetNull)
 
   @@index([horodatage])
-  @@index([utilisateurId])
+  @@index([utilisateurId, horodatage])
   @@index([ressource, ressourceId])
   @@index([clientId])
   @@map("journal_audit")

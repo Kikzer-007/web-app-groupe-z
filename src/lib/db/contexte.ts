@@ -1,4 +1,5 @@
 import type { EntiteCode, RoleCode } from "@/generated/prisma/enums";
+import { MATRICE } from "@/lib/authz/permissions";
 
 /**
  * Contexte d'accès posé sur chaque transaction PostgreSQL.
@@ -13,6 +14,11 @@ export type ContexteAcces =
       utilisateurId: string;
       role: RoleCode;
       entites: readonly EntiteCode[];
+      /**
+       * Permissions effectives (src/lib/authz : rôle + individuelles), lues par les
+       * politiques RLS de sensibilité et nLPD. Absentes : celles du rôle seul.
+       */
+      permissions?: readonly string[];
       requete?: ContexteRequete;
     }
   | {
@@ -41,6 +47,7 @@ export type ParametresSession = {
   "app.utilisateur_id": string;
   "app.role": string;
   "app.entites": string;
+  "app.permissions": string;
   "app.requete_id": string;
   "app.ip": string;
   "app.user_agent": string;
@@ -61,6 +68,7 @@ export function parametresPour(ctx: ContexteAcces): ParametresSession {
         "app.utilisateur_id": ctx.utilisateurId,
         "app.role": ctx.role,
         "app.entites": [...new Set(ctx.entites)].sort().join(","),
+        "app.permissions": [...new Set(ctx.permissions ?? MATRICE[ctx.role])].sort().join(","),
         ...communs,
       };
     case "service":
@@ -70,6 +78,7 @@ export function parametresPour(ctx: ContexteAcces): ParametresSession {
         "app.utilisateur_id": "",
         "app.role": "service",
         "app.entites": "courtage,fiduciaire,informatique",
+        "app.permissions": "",
         ...communs,
       };
     case "systeme":
@@ -79,6 +88,7 @@ export function parametresPour(ctx: ContexteAcces): ParametresSession {
         "app.utilisateur_id": "",
         "app.role": "systeme",
         "app.entites": "courtage,fiduciaire,informatique",
+        "app.permissions": "",
         ...communs,
       };
   }

@@ -19,7 +19,13 @@
 import { Pool } from "pg";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "../src/generated/prisma/client";
-import type { EntiteCode, RoleCode } from "../src/generated/prisma/enums";
+import type {
+  CodeConsentement,
+  DocumentCategorie,
+  EntiteCode,
+  PointDepartConservation,
+  RoleCode,
+} from "../src/generated/prisma/enums";
 import { genererJeuFictif, type JeuFictif } from "./donnees-fictives";
 
 if (process.env["NODE_ENV"] === "production" || process.env["APP_ENV"] === "production") {
@@ -104,6 +110,125 @@ export const COLLABORATEURS: ReadonlyArray<{
   { email: "admin@groupe-z.test", prenom: "Alex", nom: "Admin", role: "administrateur" },
 ];
 
+/** Textes de consentement, version 1. Contenu de travail, à faire valider par la direction avant mise en production. */
+export const TEXTES_CONSENTEMENT: ReadonlyArray<{
+  code: CodeConsentement;
+  version: number;
+  titre: string;
+  contenu: string;
+}> = [
+  {
+    code: "traitement_donnees",
+    version: 1,
+    titre: "Traitement des données personnelles",
+    contenu:
+      "## Traitement des données personnelles\n\nJe consens à ce que le groupe Z traite mes données personnelles " +
+      "dans le cadre de la relation d'affaires, conformément à la loi fédérale sur la protection des données (nLPD). " +
+      "Les données sont hébergées en Suisse et ne sont transmises à aucun tiers hors Suisse ou Union européenne sans mon accord écrit.",
+  },
+  {
+    code: "partage_intra_groupe",
+    version: 1,
+    titre: "Partage des données entre les entités du groupe",
+    contenu:
+      "## Partage intra-groupe\n\nJ'autorise les entités du groupe Z (courtage, fiduciaire, informatique) à partager entre elles " +
+      "les données nécessaires à la coordination de leurs services, dans la limite des besoins de chaque entité.",
+  },
+  {
+    code: "communication",
+    version: 1,
+    titre: "Communications et informations",
+    contenu:
+      "## Communications\n\nJ'accepte de recevoir des informations du groupe Z sur ses services. Je peux retirer ce consentement à tout moment.",
+  },
+];
+
+/** Durées de conservation par défaut (docs/questions.md Q15), modifiables par l'administrateur. */
+export const DUREES_CONSERVATION: ReadonlyArray<{
+  categorie: DocumentCategorie;
+  dureeMois: number;
+  baseLegale: string;
+  pointDepart: PointDepartConservation;
+}> = [
+  {
+    categorie: "comptable",
+    dureeMois: 120,
+    baseLegale: "CO art. 958f (10 ans dès la fin de l'exercice)",
+    pointDepart: "date_document",
+  },
+  {
+    categorie: "fiscal",
+    dureeMois: 120,
+    baseLegale: "CO art. 958f ; LIFD art. 126 (10 ans)",
+    pointDepart: "date_document",
+  },
+  {
+    categorie: "salaire",
+    dureeMois: 120,
+    baseLegale: "CO art. 958f ; RAVS art. 7 (10 ans)",
+    pointDepart: "date_document",
+  },
+  {
+    categorie: "contrat",
+    dureeMois: 120,
+    baseLegale: "CO art. 127 (prescription 10 ans après la fin du contrat)",
+    pointDepart: "fin_relation",
+  },
+  {
+    categorie: "police",
+    dureeMois: 120,
+    baseLegale: "LCA art. 46 ; CO art. 127 (10 ans après la fin de la police)",
+    pointDepart: "fin_relation",
+  },
+  {
+    categorie: "sante",
+    dureeMois: 120,
+    baseLegale: "LCA (prescription) ; nLPD art. 6 (10 ans après la fin de la relation)",
+    pointDepart: "fin_relation",
+  },
+  {
+    categorie: "identite",
+    dureeMois: 12,
+    baseLegale: "nLPD art. 6 (fin de la relation + 1 an)",
+    pointDepart: "fin_relation",
+  },
+  {
+    categorie: "correspondance",
+    dureeMois: 12,
+    baseLegale: "nLPD art. 6 (fin de la relation + 1 an)",
+    pointDepart: "fin_relation",
+  },
+  {
+    categorie: "consentement",
+    dureeMois: 120,
+    baseLegale: "nLPD (preuve du consentement, 10 ans)",
+    pointDepart: "fin_relation",
+  },
+  {
+    categorie: "autre",
+    dureeMois: 12,
+    baseLegale: "nLPD art. 6 (fin de la relation + 1 an)",
+    pointDepart: "fin_relation",
+  },
+];
+
+export async function chargerReferentielsPhase1() {
+  for (const t of TEXTES_CONSENTEMENT) {
+    await prisma.texteConsentement.upsert({
+      where: { code_version: { code: t.code, version: t.version } },
+      update: { titre: t.titre, contenu: t.contenu },
+      create: { ...t, publieLe: new Date("2026-12-08"), actif: true },
+    });
+  }
+  for (const d of DUREES_CONSERVATION) {
+    await prisma.dureeConservation.upsert({
+      where: { categorie: d.categorie },
+      update: {},
+      create: d,
+    });
+  }
+}
+
 async function contexteSeed() {
   await prisma.$executeRaw`SELECT set_config('app.acteur_type', 'systeme', false), set_config('app.acteur_libelle', 'seed', false)`;
 }
@@ -174,13 +299,61 @@ export async function chargerDonneesFictives(
   }
   const clients = new Map<string, string>();
   for (const c of jeu.clients) {
+    const { numeroGroupe, ...champs } = c;
     const ligne = await prisma.client.upsert({
-      where: { numeroGroupe: c.numeroGroupe },
-      update: { type: c.type, nom: c.nom, statut: c.statut },
+      where: { numeroGroupe },
+      update: champs,
       create: c,
       select: { id: true, numeroGroupe: true },
     });
     clients.set(ligne.numeroGroupe, ligne.id);
+  }
+  for (const ce of jeu.clientEntites) {
+    await prisma.clientEntite.upsert({
+      where: {
+        clientId_entiteId: {
+          clientId: clients.get(ce.numeroGroupe)!,
+          entiteId: entites.get(ce.entite)!,
+        },
+      },
+      update: { statut: ce.statut, services: ce.services },
+      create: {
+        clientId: clients.get(ce.numeroGroupe)!,
+        entiteId: entites.get(ce.entite)!,
+        statut: ce.statut,
+        services: ce.services,
+        depuis: new Date("2025-01-01"),
+      },
+    });
+  }
+  for (const l of jeu.liens) {
+    await prisma.clientLien.upsert({
+      where: {
+        clientSourceId_clientCibleId_type: {
+          clientSourceId: clients.get(l.numeroSource)!,
+          clientCibleId: clients.get(l.numeroCible)!,
+          type: l.type,
+        },
+      },
+      update: {},
+      create: {
+        clientSourceId: clients.get(l.numeroSource)!,
+        clientCibleId: clients.get(l.numeroCible)!,
+        type: l.type,
+      },
+    });
+  }
+  for (const i of jeu.identifiants) {
+    await prisma.identifiantExterne.upsert({
+      where: { systeme_identifiant: { systeme: i.systeme, identifiant: i.identifiant } },
+      update: { clientId: clients.get(i.numeroGroupe)! },
+      create: {
+        clientId: clients.get(i.numeroGroupe)!,
+        systeme: i.systeme,
+        identifiant: i.identifiant,
+        entiteId: i.entite ? entites.get(i.entite) : null,
+      },
+    });
   }
   // Les affectations des clients fictifs sont recalculées en bloc : jeu de référence, pas historique.
   await prisma.affectation.deleteMany({ where: { clientId: { in: [...clients.values()] } } });
@@ -197,6 +370,7 @@ export async function chargerDonneesFictives(
 export async function seed() {
   await contexteSeed();
   const { entites, roles } = await chargerReferentiels();
+  await chargerReferentielsPhase1();
   await chargerCollaborateurs(roles);
   const jeu = genererJeuFictif(COLLABORATEURS);
   await chargerDonneesFictives(jeu, roles, entites);
@@ -209,7 +383,7 @@ if (lanceDirectement) {
   seed()
     .then(async (jeu) => {
       console.warn(
-        `Seed terminé : ${ENTITES.length} entités, ${ROLES.length} rôles, ${jeu.collaborateurs.length} collaborateurs, ${jeu.clients.length} clients, ${jeu.affectations.length} affectations.`,
+        `Seed terminé : ${ENTITES.length} entités, ${ROLES.length} rôles, ${jeu.collaborateurs.length} collaborateurs, ${jeu.clients.length} clients, ${jeu.affectations.length} affectations, ${jeu.liens.length} liens, ${jeu.identifiants.length} identifiants externes.`,
       );
     })
     .catch((e) => {

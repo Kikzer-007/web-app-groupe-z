@@ -5,6 +5,8 @@ import { redirect } from "next/navigation";
 import type { EntiteCode, RoleCode } from "@/generated/prisma/enums";
 import { dbPour, type ContexteAcces } from "@/lib/db";
 import { contexteDepuisEntetes } from "@/lib/requete/contexte";
+import { permissionsEffectives } from "@/lib/authz/decider";
+import type { Permission } from "@/lib/authz/permissions";
 import { auth, SESSION_DUREE_ABSOLUE_MS } from "./serveur";
 
 /** Collaborateur connecté, tel que le reste de l'application le voit. */
@@ -16,6 +18,9 @@ export type UtilisateurConnecte = {
   actif: boolean;
   role: RoleCode | null;
   entites: EntiteCode[];
+  /** Permissions effectives : rôle + permissions individuelles. */
+  permissions: Permission[];
+  permissionsSupplementaires: Permission[];
   sessionId: string;
   /** Contexte d'accès à passer à dbPour() / transactionPour(). */
   contexte: ContexteAcces;
@@ -59,9 +64,17 @@ export const getSession = cache(async (): Promise<UtilisateurConnecte | null> =>
   }
   const role = fiche.role?.code ?? null;
   const entites = fiche.role?.entites.map((e) => e.entite.code) ?? [];
+  // Permissions individuelles : table permission_utilisateur (étape 1b de la phase 1).
+  const permissionsSupplementaires: Permission[] = [];
+  const permissions = permissionsEffectives({
+    actif: fiche.actif,
+    role,
+    entites,
+    permissionsSupplementaires,
+  });
   const contexte: ContexteAcces =
     fiche.actif && role
-      ? { type: "utilisateur", utilisateurId: fiche.id, role, entites, requete }
+      ? { type: "utilisateur", utilisateurId: fiche.id, role, entites, permissions, requete }
       : // Compte inactif ou sans rôle : contexte sans droits (RLS refuse tout).
         {
           type: "utilisateur",
@@ -78,6 +91,8 @@ export const getSession = cache(async (): Promise<UtilisateurConnecte | null> =>
     actif: fiche.actif,
     role,
     entites,
+    permissions,
+    permissionsSupplementaires,
     sessionId: session.id,
     contexte,
   };
