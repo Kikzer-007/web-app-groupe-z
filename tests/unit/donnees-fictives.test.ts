@@ -117,3 +117,34 @@ describe("genererJeuFictif", () => {
     expect(new Set(clesId).size).toBe(clesId.length);
   });
 });
+
+describe("données fictives de la phase 3", () => {
+  it("ne donne des consentements qu'aux clients actifs, un par client et par texte", () => {
+    const jeu = genererJeuFictif(FIXES);
+    const actifs = new Set(
+      jeu.clients.filter((c) => c.statut === "actif").map((c) => c.numeroGroupe),
+    );
+    const cles = jeu.consentements.map((c) => `${c.numeroGroupe}/${c.code}`);
+    expect(new Set(cles).size).toBe(cles.length);
+    expect(jeu.consentements.every((c) => actifs.has(c.numeroGroupe))).toBe(true);
+    expect(
+      jeu.consentements.some((c) => c.code === "partage_intra_groupe" && c.statut === "signe"),
+    ).toBe(true);
+    expect(jeu.consentements.some((c) => c.statut === "refuse")).toBe(true);
+  });
+
+  it("produit des événements valides, uniques par source et clé, pour des sociétés actives", () => {
+    const jeu = genererJeuFictif(FIXES);
+    expect(jeu.evenements.length).toBeGreaterThan(5);
+    const cles = jeu.evenements.map((e) => `${e.source}/${e.cleExterne}`);
+    expect(new Set(cles).size).toBe(cles.length);
+    const societes = new Map(jeu.clients.map((c) => [c.numeroGroupe, c]));
+    for (const e of jeu.evenements) {
+      const client = societes.get(e.numeroGroupe);
+      expect(client?.type).toBe("societe");
+      expect(client?.statut).toBe("actif");
+      expect(e.survenuLe).toMatch(/^2026-\d{2}-\d{2}$/);
+      expect(Object.keys(e.donnees).length).toBeGreaterThan(0);
+    }
+  });
+});

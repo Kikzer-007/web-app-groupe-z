@@ -1,6 +1,6 @@
 # Phase 3 — Valeur groupe : vente croisée, échéances, espace client, bons et rabais, écriture Abacus — plan
 
-Statut : **proposé le 09.12.2026, en attente de validation**. Questions Q29 à Q39 dans `docs/questions.md`.
+Statut : **validé le 09.12.2026** (réponses Q29 à Q39 dans `docs/questions.md` ; Q30, boîte d'envoi d'e-mails, encore ouverte : elle conditionne le lot 3B, pas le lot 3A).
 
 Objectif : les événements d'une entité créent automatiquement du travail utile pour les deux autres, et le client a son espace avec ses bons et rabais. Hors périmètre : tableaux de bord de direction, assistant IA, commissions.
 

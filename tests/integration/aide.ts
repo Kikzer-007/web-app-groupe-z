@@ -24,7 +24,7 @@ export const migrator = new PrismaClient({ adapter: new PrismaPg(poolMigrator) }
  */
 export async function viderTables(): Promise<void> {
   await migrator.$executeRawUnsafe(
-    'TRUNCATE TABLE "journal_audit", "effacement_client", "duree_conservation", "document", "tache", "activite", "consentement", "texte_consentement", "identifiant_externe", "client_lien", "client_entite", "affectation", "client", "permission_utilisateur", "utilisateur", "role_entite", "role", "entite", "auth_session", "auth_account", "auth_verification", "auth_user" CASCADE',
+    'TRUNCATE TABLE "journal_audit", "opportunite", "declenchement_regle", "evenement_metier", "regle", "effacement_client", "duree_conservation", "document", "tache", "activite", "consentement", "texte_consentement", "identifiant_externe", "client_lien", "client_entite", "affectation", "client", "permission_utilisateur", "utilisateur", "role_entite", "role", "entite", "auth_session", "auth_account", "auth_verification", "auth_user" CASCADE',
   );
 }
 

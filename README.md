@@ -53,6 +53,10 @@ Les données **d'entité** restent cloisonnées : `activite`, `tache` et `docume
 
 La recherche s'appuie sur les extensions `pg_trgm` et `unaccent` (fonction `app_normaliser`, index trigramme sur le nom). Les numéros IDE sont validés avec leur chiffre de contrôle (`src/lib/clients/ide.ts`).
 
+### Événements, règles et opportunités (phase 3)
+
+`evenement_metier` reçoit les événements qui font travailler une autre entité (entrée d'un salarié, sinistre, prime facturée, société créée…) : chaque type a son schéma zod (`src/lib/regles/evenements.ts`) et une clé d'idempotence par source (`webapp`, `saisie`, `abacus`, `brokinsoft`, `odoo`, `zammad`). `regle` porte les règles d'automatisation (code stable, type d'événement, entité source, entité cible, action, seuils dans `parametres`, activation) ; les règles de départ sont dans `src/lib/regles/catalogue.ts` et chargées par le seed sans écraser les réglages faits en production. `declenchement_regle` consigne chaque évaluation (créé, ignoré et pourquoi, erreur) ; seul le moteur (acteur `systeme`) y écrit. `opportunite` est une donnée d'entité (pipeline) ; le collaborateur d'une autre entité qui l'a recommandée n'en lit que le statut. Un événement n'est visible que par son entité source, puis par l'entité cible d'une règle qui s'est déclenchée. `entite.responsable_defaut_id` désigne qui reçoit les tâches et opportunités automatiques quand le client n'a pas d'affectation dans l'entité cible.
+
 | Commande             | Rôle                                            |
 | -------------------- | ----------------------------------------------- |
 | `npm run db:migrate` | crée et applique une migration en développement |
@@ -109,7 +113,7 @@ Validées au démarrage par `src/env.ts` (zod). L'application refuse de démarre
 
 ## Données fictives
 
-`npm run db:seed` charge les référentiels (entités, rôles), les six comptes alignés sur le serveur OIDC fictif, puis un jeu généré par `prisma/donnees-fictives.ts` : faker (locale `fr_CH`) avec **graine fixe**, douze collaborateurs supplémentaires couvrant tous les rôles (dont quelques inactifs), soixante clients (sociétés et personnes, numéros `Z-000001`…) et leurs affectations par entité. Le seed est idempotent (mise à jour par e-mail ou numéro groupe) et refuse de tourner en production. Aucune donnée réelle n'est jamais utilisée en développement ni en test.
+`npm run db:seed` charge les référentiels (entités, rôles), les six comptes alignés sur le serveur OIDC fictif, puis un jeu généré par `prisma/donnees-fictives.ts` : faker (locale `fr_CH`) avec **graine fixe**, douze collaborateurs supplémentaires couvrant tous les rôles (dont quelques inactifs), soixante clients (sociétés et personnes, numéros `Z-000001`…), leurs affectations par entité, des consentements (la plupart des clients actifs ont signé le partage intra-groupe, quelques-uns l'ont refusé) et une vingtaine d'événements métier fictifs tels qu'Abacus, Brokinsoft, Odoo ou Zammad les enverraient, ainsi que les dix-sept règles d'automatisation de départ. Le seed est idempotent (mise à jour par e-mail ou numéro groupe) et refuse de tourner en production. Aucune donnée réelle n'est jamais utilisée en développement ni en test.
 
 ## Authentification des collaborateurs
 

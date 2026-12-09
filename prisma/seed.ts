@@ -26,6 +26,8 @@ import type {
   PointDepartConservation,
   RoleCode,
 } from "../src/generated/prisma/enums";
+import { CATALOGUE_REGLES } from "../src/lib/regles/catalogue";
+import { empreinteTexte } from "../src/lib/consentements/regles";
 import { genererJeuFictif, type JeuFictif } from "./donnees-fictives";
 
 if (process.env["NODE_ENV"] === "production" || process.env["APP_ENV"] === "production") {
@@ -229,6 +231,43 @@ export async function chargerReferentielsPhase1() {
   }
 }
 
+/**
+ * Phase 3 : règles d'automatisation de départ (upsert par code : la
+ * définition est mise à jour, l'activation et les seuils réglés par la
+ * direction sont conservés) et responsable par défaut de chaque entité (les
+ * comptes fixes, Q31).
+ */
+export async function chargerReferentielsPhase3(entites: Map<EntiteCode, string>) {
+  for (const r of CATALOGUE_REGLES) {
+    const definition = {
+      libelle: r.libelle,
+      description: r.description,
+      typeEvenement: r.typeEvenement,
+      entiteSourceId: entites.get(r.entiteSource)!,
+      entiteCibleId: entites.get(r.entiteCible)!,
+      action: r.action,
+      ordre: r.ordre,
+    };
+    await prisma.regle.upsert({
+      where: { code: r.code },
+      update: definition,
+      create: { code: r.code, ...definition, parametres: r.parametres, active: true },
+    });
+  }
+  const responsables: Record<EntiteCode, string> = {
+    courtage: "courtier@groupe-z.test",
+    fiduciaire: "fiduciaire@groupe-z.test",
+    informatique: "informaticien@groupe-z.test",
+  };
+  for (const [code, email] of Object.entries(responsables) as [EntiteCode, string][]) {
+    const u = await prisma.utilisateur.findUnique({ where: { email }, select: { id: true } });
+    await prisma.entite.update({
+      where: { code },
+      data: { responsableDefautId: u?.id ?? null },
+    });
+  }
+}
+
 async function contexteSeed() {
   await prisma.$executeRaw`SELECT set_config('app.acteur_type', 'systeme', false), set_config('app.acteur_libelle', 'seed', false)`;
 }
@@ -359,6 +398,51 @@ export async function chargerDonneesFictives(
       },
     });
   }
+  // Consentements fictifs (phase 3 : condition des règles). Un seul par client et texte.
+  const textes = await prisma.texteConsentement.findMany({
+    where: { actif: true },
+    select: { id: true, code: true, contenu: true },
+  });
+  for (const c of jeu.consentements) {
+    const texte = textes.find((t) => t.code === c.code);
+    const clientId = clients.get(c.numeroGroupe);
+    if (!texte || !clientId) continue;
+    const existant = await prisma.consentement.findFirst({
+      where: { clientId, texteId: texte.id },
+      select: { id: true },
+    });
+    const date = new Date(`${c.date}T00:00:00Z`);
+    const champs = {
+      statut: c.statut,
+      empreinteTexte: empreinteTexte(texte.contenu),
+      imprimeLe: date,
+      signeLe: c.statut === "signe" ? date : null,
+      refuseLe: c.statut === "refuse" ? date : null,
+    };
+    if (existant) {
+      await prisma.consentement.update({ where: { id: existant.id }, data: champs });
+    } else {
+      await prisma.consentement.create({ data: { clientId, texteId: texte.id, ...champs } });
+    }
+  }
+  // Événements métier fictifs (phase 3), à traiter par le moteur de règles.
+  for (const e of jeu.evenements) {
+    const clientId = clients.get(e.numeroGroupe);
+    if (!clientId) continue;
+    await prisma.evenementMetier.upsert({
+      where: { source_cleExterne: { source: e.source, cleExterne: e.cleExterne } },
+      update: { donnees: e.donnees as object, survenuLe: new Date(`${e.survenuLe}T00:00:00Z`) },
+      create: {
+        clientId,
+        type: e.type,
+        entiteSourceId: entites.get(e.entiteSource)!,
+        source: e.source,
+        cleExterne: e.cleExterne,
+        donnees: e.donnees as object,
+        survenuLe: new Date(`${e.survenuLe}T00:00:00Z`),
+      },
+    });
+  }
   // Les affectations des clients fictifs sont recalculées en bloc : jeu de référence, pas historique.
   await prisma.affectation.deleteMany({ where: { clientId: { in: [...clients.values()] } } });
   await prisma.affectation.createMany({
@@ -376,6 +460,7 @@ export async function seed() {
   const { entites, roles } = await chargerReferentiels();
   await chargerReferentielsPhase1();
   await chargerCollaborateurs(roles);
+  await chargerReferentielsPhase3(entites);
   const jeu = genererJeuFictif(COLLABORATEURS);
   await chargerDonneesFictives(jeu, roles, entites);
   return jeu;
@@ -387,7 +472,7 @@ if (lanceDirectement) {
   seed()
     .then(async (jeu) => {
       console.warn(
-        `Seed terminé : ${ENTITES.length} entités, ${ROLES.length} rôles, ${jeu.collaborateurs.length} collaborateurs, ${jeu.clients.length} clients, ${jeu.affectations.length} affectations, ${jeu.liens.length} liens, ${jeu.identifiants.length} identifiants externes.`,
+        `Seed terminé : ${ENTITES.length} entités, ${ROLES.length} rôles, ${jeu.collaborateurs.length} collaborateurs, ${jeu.clients.length} clients, ${jeu.affectations.length} affectations, ${jeu.liens.length} liens, ${jeu.identifiants.length} identifiants externes, ${jeu.consentements.length} consentements, ${jeu.evenements.length} événements métier, ${CATALOGUE_REGLES.length} règles.`,
       );
     })
     .catch((e) => {

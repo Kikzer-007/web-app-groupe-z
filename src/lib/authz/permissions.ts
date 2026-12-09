@@ -28,7 +28,11 @@ export type Permission =
   | "sensibilite.salaire.lire"
   | "sensibilite.fiscal.lire"
   | "nlpd.exporter"
-  | "nlpd.effacer";
+  | "nlpd.effacer"
+  | "evenement.saisir"
+  | "regle.lire"
+  | "regle.gerer"
+  | "opportunite.gerer";
 
 /** Toutes les permissions hors entités, pour les écrans d'administration et la validation. */
 export const PERMISSIONS: readonly Exclude<Permission, PermissionEntite>[] = [
@@ -51,6 +55,10 @@ export const PERMISSIONS: readonly Exclude<Permission, PermissionEntite>[] = [
   "sensibilite.fiscal.lire",
   "nlpd.exporter",
   "nlpd.effacer",
+  "evenement.saisir",
+  "regle.lire",
+  "regle.gerer",
+  "opportunite.gerer",
 ];
 
 /** Vrai si `valeur` est une permission connue hors entités (validation des saisies et de la base). */
@@ -89,6 +97,10 @@ export const LIBELLES_PERMISSIONS: Readonly<Record<Exclude<Permission, Permissio
     "sensibilite.fiscal.lire": "Données sensibles : fiscal",
     "nlpd.exporter": "nLPD : exporter les données d'un client",
     "nlpd.effacer": "nLPD : effacer un client",
+    "evenement.saisir": "Signaler un événement métier sur une fiche",
+    "regle.lire": "Consulter les règles d'automatisation et leurs déclenchements",
+    "regle.gerer": "Activer les règles d'automatisation et régler leurs seuils",
+    "opportunite.gerer": "Gérer les opportunités (pipeline) et recommander",
   };
 
 /** Sensibilité d'un document → permission requise (normale : aucune). */
@@ -124,6 +136,10 @@ export function entiteDePermission(p: PermissionEntite): EntiteCode {
  * - direction : lecture transversale, journal d'audit complet, suppression de clients,
  *   pas de données sensibles sans permission individuelle ;
  * - administrateur : technique, plus l'export et l'effacement nLPD (« super-admin »).
+ *
+ * Phase 3 (docs/plans/phase-3.md §10) : les rôles métier signalent des
+ * événements et gèrent les opportunités ; le back-office lit les règles ; la
+ * direction et l'administrateur les règlent.
  */
 const METIER: readonly Permission[] = [
   "client.lire",
@@ -135,14 +151,23 @@ const METIER: readonly Permission[] = [
   "document.lire",
   "document.ecrire",
   "consentement.gerer",
+  "evenement.saisir",
+  "opportunite.gerer",
 ];
 
 export const MATRICE: Readonly<Record<RoleCode, readonly Permission[]>> = {
   courtier: [...METIER, "sensibilite.sante.lire"],
   fiduciaire: [...METIER, "sensibilite.salaire.lire", "sensibilite.fiscal.lire"],
   informaticien: [...METIER],
-  back_office: [...METIER, "document.supprimer"],
-  direction: [...METIER, "document.supprimer", "client.supprimer", "audit.lire_tout"],
+  back_office: [...METIER, "document.supprimer", "regle.lire"],
+  direction: [
+    ...METIER,
+    "document.supprimer",
+    "client.supprimer",
+    "audit.lire_tout",
+    "regle.lire",
+    "regle.gerer",
+  ],
   administrateur: [
     "utilisateur.lire",
     "utilisateur.gerer",
@@ -151,5 +176,7 @@ export const MATRICE: Readonly<Record<RoleCode, readonly Permission[]>> = {
     "audit.lire_tout",
     "nlpd.exporter",
     "nlpd.effacer",
+    "regle.lire",
+    "regle.gerer",
   ],
 };
