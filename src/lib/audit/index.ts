@@ -20,6 +20,8 @@ export type LectureAuditee = {
   ressourceId: string;
   clientId?: string;
   entiteId?: string;
+  /** Détails non sensibles (ex. motif d'un export nLPD). */
+  details?: Prisma.InputJsonValue;
 };
 
 export type EvenementAudite = {
@@ -66,6 +68,7 @@ export async function journaliserLecture(
       ressourceId: lecture.ressourceId,
       clientId: lecture.clientId,
       entiteId: lecture.entiteId,
+      apres: lecture.details,
     },
   });
 }

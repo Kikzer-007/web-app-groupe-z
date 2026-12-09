@@ -192,11 +192,23 @@ describe("Row Level Security", () => {
   });
 
   describe("l'administrateur", () => {
-    it("voit les utilisateurs et les fiches clients (nLPD, Q18), mais aucune affectation", async () => {
+    it("voit les utilisateurs, les fiches clients et leurs affectations (nLPD, Q18), sans pouvoir affecter", async () => {
+      // Étape 8 : l'export nLPD doit lister les conseillers du client ; le titulaire de
+      // nlpd.exporter lit donc les affectations, mais ne peut toujours pas en créer.
       const db = dbPour(jeu.ctxAdmin);
       expect(await db.utilisateur.count()).toBe(5);
       expect(await db.client.count()).toBe(1);
-      expect(await db.affectation.count()).toBe(0);
+      expect(await db.affectation.count()).toBe(3);
+      await expect(
+        db.affectation.create({
+          data: {
+            utilisateurId: jeu.utilisateurs.admin.id,
+            clientId: jeu.client.id,
+            entiteId: jeu.entites.courtage.id,
+            role: "conseiller",
+          },
+        }),
+      ).rejects.toThrow(/row-level security/i);
     });
     it("peut gérer les rôles", async () => {
       const db = dbPour(jeu.ctxAdmin);

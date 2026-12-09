@@ -1,13 +1,15 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Users } from "lucide-react";
+import { CalendarClock, ShieldCheck, Users } from "lucide-react";
 import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { exiger } from "@/lib/authz";
 
 export const metadata: Metadata = { title: "Administration" };
 
 export default async function PageAdministration() {
-  const { db } = await exiger("utilisateur.gerer", "/administration");
+  const { db, utilisateur } = await exiger("utilisateur.gerer", "/administration");
+  const peutExporter = utilisateur.permissions.includes("nlpd.exporter");
+  const peutEffacer = utilisateur.permissions.includes("nlpd.effacer");
   const [total, enAttente] = await Promise.all([
     db.utilisateur.count(),
     db.utilisateur.count({ where: { OR: [{ actif: false }, { roleId: null }] } }),
@@ -18,8 +20,8 @@ export default async function PageAdministration() {
         Administration
       </h1>
       <p className="text-muted-foreground mt-2 text-sm">
-        Collaborateurs, rôles et permissions individuelles. Les durées de conservation et le journal
-        arrivent dans les étapes suivantes de la phase 1.
+        Collaborateurs, rôles et permissions individuelles ; nLPD (export et effacement) et durées
+        de conservation. La consultation du journal d&apos;audit arrive en phase 2.
       </p>
       <ul className="mt-6 grid gap-4 sm:grid-cols-2" aria-label="Modules d'administration">
         <li>
@@ -41,6 +43,47 @@ export default async function PageAdministration() {
             </Card>
           </Link>
         </li>
+        {peutExporter ? (
+          <li>
+            <Link
+              href="/administration/nlpd"
+              className="focus-visible:ring-ring block rounded-xl focus-visible:ring-2 focus-visible:outline-none"
+            >
+              <Card className="hover:bg-muted/50 h-full transition-colors">
+                <CardHeader>
+                  <CardTitle className="flex items-center gap-2">
+                    <ShieldCheck className="size-4" aria-hidden="true" />
+                    nLPD
+                  </CardTitle>
+                  <CardDescription>
+                    Export des données d&apos;un client (droit d&apos;accès) et effacement avec
+                    aperçu de ce qui est effacé ou conservé.
+                  </CardDescription>
+                </CardHeader>
+              </Card>
+            </Link>
+          </li>
+        ) : null}
+        {peutEffacer ? (
+          <li>
+            <Link
+              href="/administration/conservation"
+              className="focus-visible:ring-ring block rounded-xl focus-visible:ring-2 focus-visible:outline-none"
+            >
+              <Card className="hover:bg-muted/50 h-full transition-colors">
+                <CardHeader>
+                  <CardTitle className="flex items-center gap-2">
+                    <CalendarClock className="size-4" aria-hidden="true" />
+                    Durées de conservation
+                  </CardTitle>
+                  <CardDescription>
+                    Durée, base légale et point de départ par catégorie de document.
+                  </CardDescription>
+                </CardHeader>
+              </Card>
+            </Link>
+          </li>
+        ) : null}
       </ul>
     </section>
   );
