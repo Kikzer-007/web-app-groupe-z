@@ -323,4 +323,5 @@ Un commit sur `main` se déploie seul une fois la variable de dépôt `DEPLOIEME
 - `docs/decisions.md` : choix techniques et leurs raisons
 - `docs/questions.md` : questions ouvertes et réponses
 - `docs/idees.md` : idées hors périmètre
+- `evolutions/` : idées d'évolution détaillées, une fiche par idée, pas encore décidées
 - `docs/esquisses/` : esquisses d'écrans
