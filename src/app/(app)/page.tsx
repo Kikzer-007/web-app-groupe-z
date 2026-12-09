@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Search, UserPlus } from "lucide-react";
 import { BadgesEntites } from "@/components/clients/badges-entites";
+import { MesRecommandations } from "@/components/opportunites/mes-recommandations";
 import { ListeTaches } from "@/components/taches/liste-taches";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -11,6 +12,7 @@ import { LIMITE_TACHES_ACCUEIL, phraseResume, resumerTaches } from "@/lib/accuei
 import { chargerDerniersClients } from "@/lib/accueil/service";
 import { requireUser } from "@/lib/auth/session";
 import { dbPour } from "@/lib/db";
+import { chargerMesRecommandations } from "@/lib/opportunites/service";
 import { aujourdhuiUtc, trierTaches } from "@/lib/taches/regles";
 import { chargerMesTaches } from "@/lib/taches/service";
 import { changerStatutTacheAction } from "./taches/actions";
@@ -34,10 +36,12 @@ export default async function Accueil({ searchParams }: Props) {
   const peutLire = utilisateur.permissions.includes("client.lire");
   const peutCreer = utilisateur.permissions.includes("client.ecrire");
   const peutTaches = utilisateur.permissions.includes("tache.gerer");
+  const peutOpportunites = utilisateur.permissions.includes("opportunite.gerer");
 
-  const [derniers, taches] = await Promise.all([
+  const [derniers, taches, recommandations] = await Promise.all([
     peutLire ? chargerDerniersClients(db, utilisateur.id) : Promise.resolve([]),
     peutTaches ? chargerMesTaches(db, utilisateur.id).then((t) => t.miennes) : Promise.resolve([]),
+    peutOpportunites ? chargerMesRecommandations(db, utilisateur.id) : Promise.resolve([]),
   ]);
   const aujourdhui = aujourdhuiUtc();
   const resume = resumerTaches(taches, aujourdhui);
@@ -167,6 +171,22 @@ export default async function Accueil({ searchParams }: Props) {
                   ))}
                 </ul>
               )}
+            </CardContent>
+          </Card>
+        ) : null}
+        {peutOpportunites ? (
+          <Card>
+            <CardHeader>
+              <CardTitle>Mes recommandations</CardTitle>
+              <CardDescription>
+                Les services que vous avez recommandés à d&apos;autres entités.{" "}
+                <Link href="/pipeline" className="underline">
+                  Ouvrir le pipeline
+                </Link>
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <MesRecommandations recommandations={recommandations} />
             </CardContent>
           </Card>
         ) : null}

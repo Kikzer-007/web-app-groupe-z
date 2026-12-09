@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import {
   Calculator,
   Home,
+  KanbanSquare,
   ListTodo,
   Monitor,
   ScrollText,
@@ -26,6 +27,7 @@ const ICONES = {
   administration: Shield,
   journal: ScrollText,
   regles: Workflow,
+  pipeline: KanbanSquare,
 } as const;
 
 const ACCENTS: Record<NonNullable<ElementMenu["entite"]>, string> = {
