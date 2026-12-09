@@ -8,12 +8,17 @@ import type { NextConfig } from "next";
  * - Cache Components désactivé : l'application est entièrement authentifiée,
  *   chaque page dépend de la session et chaque lecture est auditée ; un
  *   rendu dynamique classique est plus simple et plus sûr (docs/decisions.md).
+ * - Limite du corps des Server Actions relevée pour le dépôt de documents (25 Mo).
  * - En-têtes de sécurité statiques ici ; la CSP avec nonce est posée par
  *   `src/proxy.ts` car elle change à chaque requête.
  */
 const nextConfig: NextConfig = {
   output: process.env["BUILD_STANDALONE"] === "1" ? "standalone" : undefined,
   cacheComponents: false,
+  experimental: {
+    // Dépôt de documents par Server Action : 25 Mo de fichier plus les champs du formulaire.
+    serverActions: { bodySizeLimit: "26mb" },
+  },
   poweredByHeader: false,
   reactStrictMode: true,
   turbopack: {

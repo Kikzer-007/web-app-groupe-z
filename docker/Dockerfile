@@ -55,6 +55,8 @@ ENV NODE_ENV=production \
 COPY --from=build --chown=node:node /app/.next/standalone ./
 COPY --from=build --chown=node:node /app/.next/static ./.next/static
 COPY --from=build --chown=node:node /app/public ./public
+# Stockage local des documents (volume monté ici ; DOCUMENTS_RACINE=/app/stockage-documents).
+RUN mkdir -p /app/stockage-documents && chown node:node /app/stockage-documents
 USER node
 EXPOSE 3000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \

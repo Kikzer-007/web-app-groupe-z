@@ -56,3 +56,7 @@ AGENTS.md
 
 # e2e
 /.auth/
+
+# documents déposés (stockage local)
+/stockage-documents/
+/.stockage-test/
