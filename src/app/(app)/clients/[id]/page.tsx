@@ -7,6 +7,7 @@ import { ApercuFiche } from "@/components/clients/apercu-fiche";
 import { ConsentementsFiche } from "@/components/clients/consentements-fiche";
 import { FormulaireActivite } from "@/components/clients/formulaire-activite";
 import { DocumentsFiche } from "@/components/documents/documents-fiche";
+import { DemandesPieces } from "@/components/echeances/demandes-pieces";
 import { EnTeteFiche } from "@/components/clients/en-tete-fiche";
 import { HistoriqueFiche } from "@/components/clients/historique-fiche";
 import { OngletsFiche } from "@/components/clients/onglets-fiche";
@@ -21,6 +22,7 @@ import { chargerFiche, chargerHistorique } from "@/lib/clients/fiche";
 import { schemaOnglet } from "@/lib/clients/schema-fiche";
 import { chargerTextesEnVigueur } from "@/lib/consentements/service";
 import { chargerConsentementsSansScan, chargerDocumentsClient } from "@/lib/documents/service";
+import { chargerDemandesClient, chargerEcheancesClient } from "@/lib/echeances/service";
 import { TYPES_EVENEMENT } from "@/lib/regles/evenements";
 import { typesSaisissablesPour } from "@/lib/regles/saisie";
 import { chargerEvenementsClient } from "@/lib/regles/service";
@@ -40,6 +42,7 @@ import {
 import { ajouterActiviteAction } from "./activites/actions";
 import { signalerEvenementAction } from "./evenements/actions";
 import { deposerDocumentAction, supprimerDocumentAction } from "./documents/actions";
+import { demanderPieceAction, traiterDemandeAction } from "./pieces/actions";
 import { changerStatutTacheAction, creerTacheAction } from "../../taches/actions";
 
 const schemaParams = z.object({ id: z.uuid() });
@@ -109,6 +112,8 @@ export default async function PageClient({ params, searchParams }: Props) {
     utilisateur.permissions.includes("consentement.gerer") && client.statut !== "efface";
   const peutSignaler =
     utilisateur.permissions.includes("evenement.saisir") && client.statut !== "efface";
+  const peutDemanderPieces =
+    utilisateur.permissions.includes("piece.demander") && client.statut !== "efface";
 
   return (
     <section aria-labelledby="titre" className="space-y-6">
@@ -207,6 +212,14 @@ export default async function PageClient({ params, searchParams }: Props) {
               apercu={recherche.apercu}
               peutDeposer={peutDeposer}
               peutSupprimer={peutSupprimerDocuments}
+            />
+          ) : null}
+          {onglet === "pieces" ? (
+            <Pieces
+              clientId={client.id}
+              db={db}
+              entites={utilisateur.entites}
+              peutDemander={peutDemanderPieces}
             />
           ) : null}
           {onglet === "consentements" ? (
@@ -359,6 +372,35 @@ async function Documents({
       peutDeposer={peutDeposer}
       peutSupprimer={peutSupprimer}
       actions={{ deposer: deposerDocumentAction, supprimer: supprimerDocumentAction }}
+    />
+  );
+}
+
+async function Pieces({
+  clientId,
+  db,
+  entites,
+  peutDemander,
+}: {
+  clientId: string;
+  db: Parameters<typeof chargerDemandesClient>[0];
+  entites: readonly EntiteCode[];
+  peutDemander: boolean;
+}) {
+  const [demandes, documents, echeances] = await Promise.all([
+    chargerDemandesClient(db, clientId),
+    chargerDocumentsClient(db, clientId),
+    chargerEcheancesClient(db, clientId),
+  ]);
+  return (
+    <DemandesPieces
+      clientId={clientId}
+      demandes={demandes}
+      documents={documents}
+      echeances={echeances}
+      entites={entites}
+      peutDemander={peutDemander}
+      actions={{ demander: demanderPieceAction, traiter: traiterDemandeAction }}
     />
   );
 }

@@ -28,6 +28,7 @@ import type {
 } from "../src/generated/prisma/enums";
 import { CATALOGUE_REGLES } from "../src/lib/regles/catalogue";
 import { empreinteTexte } from "../src/lib/consentements/regles";
+import { planifierRelances } from "../src/lib/echeances/regles";
 import { genererJeuFictif, type JeuFictif } from "./donnees-fictives";
 
 if (process.env["NODE_ENV"] === "production" || process.env["APP_ENV"] === "production") {
@@ -448,6 +449,43 @@ export async function chargerDonneesFictives(
       },
     });
   }
+  // Échéances fictives (phase 3, étape 5) avec leurs relances, idempotentes par référence.
+  const aujourdhui = new Date();
+  for (const e of jeu.echeances) {
+    const clientId = clients.get(e.numeroGroupe);
+    const responsableId = utilisateurs.get(e.emailResponsable);
+    if (!clientId || !responsableId) continue;
+    const date = new Date(`${e.date}T00:00:00Z`);
+    const existante = await prisma.echeance.findFirst({
+      where: { referenceExterne: e.reference },
+      select: { id: true },
+    });
+    if (existante) {
+      await prisma.echeance.update({
+        where: { id: existante.id },
+        data: { libelle: e.libelle, type: e.type, date, responsableId },
+      });
+      continue;
+    }
+    await prisma.echeance.create({
+      data: {
+        clientId,
+        entiteId: entites.get(e.entite)!,
+        type: e.type,
+        libelle: e.libelle,
+        date,
+        source: "manuelle",
+        referenceExterne: e.reference,
+        responsableId,
+        relances: {
+          create: planifierRelances(
+            { date, relancesClient: true, relancesCollaborateur: true },
+            aujourdhui,
+          ),
+        },
+      },
+    });
+  }
   // Les affectations des clients fictifs sont recalculées en bloc : jeu de référence, pas historique.
   await prisma.affectation.deleteMany({ where: { clientId: { in: [...clients.values()] } } });
   await prisma.affectation.createMany({
@@ -477,7 +515,7 @@ if (lanceDirectement) {
   seed()
     .then(async (jeu) => {
       console.warn(
-        `Seed terminé : ${ENTITES.length} entités, ${ROLES.length} rôles, ${jeu.collaborateurs.length} collaborateurs, ${jeu.clients.length} clients, ${jeu.affectations.length} affectations, ${jeu.liens.length} liens, ${jeu.identifiants.length} identifiants externes, ${jeu.consentements.length} consentements, ${jeu.evenements.length} événements métier, ${CATALOGUE_REGLES.length} règles.`,
+        `Seed terminé : ${ENTITES.length} entités, ${ROLES.length} rôles, ${jeu.collaborateurs.length} collaborateurs, ${jeu.clients.length} clients, ${jeu.affectations.length} affectations, ${jeu.liens.length} liens, ${jeu.identifiants.length} identifiants externes, ${jeu.consentements.length} consentements, ${jeu.evenements.length} événements métier, ${jeu.echeances.length} échéances, ${CATALOGUE_REGLES.length} règles.`,
       );
     })
     .catch((e) => {

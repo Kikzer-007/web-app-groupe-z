@@ -19,6 +19,7 @@ import type {
   Sexe,
   SourceEvenement,
   SystemeExterne,
+  TypeEcheance,
   TypeEvenement,
   TypeLien,
 } from "../src/generated/prisma/enums";
@@ -110,6 +111,19 @@ export type EvenementFictif = {
   survenuLe: string;
 };
 
+/** Échéance fictive d'une entité pour un client (phase 3, étape 5). */
+export type EcheanceFictive = {
+  numeroGroupe: string;
+  entite: EntiteCode;
+  type: TypeEcheance;
+  libelle: string;
+  /** « AAAA-MM-JJ ». */
+  date: string;
+  emailResponsable: string;
+  /** Clé stable pour un seed idempotent. */
+  reference: string;
+};
+
 export type JeuFictif = {
   collaborateurs: CollaborateurFictif[];
   clients: ClientFictif[];
@@ -119,6 +133,7 @@ export type JeuFictif = {
   identifiants: IdentifiantFictif[];
   consentements: ConsentementFictif[];
   evenements: EvenementFictif[];
+  echeances: EcheanceFictive[];
 };
 
 /** Entités visibles par chaque rôle (copie locale de la matrice du seed, sans la base). */
@@ -608,6 +623,68 @@ function donneesFictives(type: TypeEvenement, jour: string): Record<string, unkn
   }
 }
 
+/**
+ * Échéances fictives : une à deux par relation active, dans les quatre mois
+ * qui suivent le 09.12.2026, confiées au conseiller principal de l'entité.
+ */
+export function genererEcheances(
+  clients: ReadonlyArray<ClientFictif>,
+  clientEntites: ReadonlyArray<ClientEntiteFictif>,
+  affectations: ReadonlyArray<AffectationFictive>,
+): EcheanceFictive[] {
+  const resultat: EcheanceFictive[] = [];
+  const modeles: Record<EntiteCode, ReadonlyArray<[TypeEcheance, string]>> = {
+    courtage: [
+      ["echeance_police", "Échéance de la police ménage"],
+      ["delai_resiliation", "Délai de résiliation LAMal complémentaire"],
+      ["echeance_police", "Renouvellement de la police véhicule"],
+    ],
+    fiduciaire: [
+      ["tva", "Décompte TVA du trimestre"],
+      ["bouclement", "Bouclement de l'exercice"],
+      ["declaration_fiscale", "Déclaration fiscale"],
+    ],
+    informatique: [
+      ["renouvellement_contrat", "Renouvellement du contrat d'infogérance"],
+      ["fin_contrat", "Fin du contrat Microsoft 365"],
+    ],
+  };
+  let compteur = 0;
+  for (const client of clients) {
+    if (client.statut !== "actif") continue;
+    for (const ce of clientEntites) {
+      if (ce.numeroGroupe !== client.numeroGroupe || ce.statut !== "actif") continue;
+      if (faker.number.int({ min: 1, max: 3 }) === 3) continue;
+      const responsable = affectations.find(
+        (a) =>
+          a.numeroGroupe === client.numeroGroupe &&
+          a.entite === ce.entite &&
+          a.role === "conseiller_principal",
+      );
+      if (!responsable) continue;
+      const nombre = faker.number.int({ min: 1, max: 2 });
+      for (let i = 0; i < nombre; i++) {
+        const [type, libelle] = faker.helpers.arrayElement(modeles[ce.entite]);
+        const date = faker.date.between({
+          from: "2026-12-10T00:00:00Z",
+          to: "2027-04-10T00:00:00Z",
+        });
+        compteur += 1;
+        resultat.push({
+          numeroGroupe: client.numeroGroupe,
+          entite: ce.entite,
+          type,
+          libelle,
+          date: jourIso(date),
+          emailResponsable: responsable.emailCollaborateur,
+          reference: `seed:echeance:${compteur}`,
+        });
+      }
+    }
+  }
+  return resultat;
+}
+
 /** Jeu complet, identique à chaque appel pour une même graine. */
 export function genererJeuFictif(
   fixes: ReadonlyArray<Pick<CollaborateurFictif, "email" | "prenom" | "nom" | "role">>,
@@ -622,6 +699,7 @@ export function genererJeuFictif(
   const identifiants = genererIdentifiants(clients, clientEntites);
   const consentements = genererConsentements(clients);
   const evenements = genererEvenements(clients, clientEntites);
+  const echeances = genererEcheances(clients, clientEntites, affectations);
   return {
     collaborateurs,
     clients,
@@ -631,5 +709,6 @@ export function genererJeuFictif(
     identifiants,
     consentements,
     evenements,
+    echeances,
   };
 }

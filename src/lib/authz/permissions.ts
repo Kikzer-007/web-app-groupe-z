@@ -32,7 +32,9 @@ export type Permission =
   | "evenement.saisir"
   | "regle.lire"
   | "regle.gerer"
-  | "opportunite.gerer";
+  | "opportunite.gerer"
+  | "echeance.gerer"
+  | "piece.demander";
 
 /** Toutes les permissions hors entités, pour les écrans d'administration et la validation. */
 export const PERMISSIONS: readonly Exclude<Permission, PermissionEntite>[] = [
@@ -59,6 +61,8 @@ export const PERMISSIONS: readonly Exclude<Permission, PermissionEntite>[] = [
   "regle.lire",
   "regle.gerer",
   "opportunite.gerer",
+  "echeance.gerer",
+  "piece.demander",
 ];
 
 /** Vrai si `valeur` est une permission connue hors entités (validation des saisies et de la base). */
@@ -101,6 +105,8 @@ export const LIBELLES_PERMISSIONS: Readonly<Record<Exclude<Permission, Permissio
     "regle.lire": "Consulter les règles d'automatisation et leurs déclenchements",
     "regle.gerer": "Activer les règles d'automatisation et régler leurs seuils",
     "opportunite.gerer": "Gérer les opportunités (pipeline) et recommander",
+    "echeance.gerer": "Gérer les échéances et leurs relances",
+    "piece.demander": "Demander des pièces au client et les valider",
   };
 
 /** Sensibilité d'un document → permission requise (normale : aucune). */
@@ -138,8 +144,9 @@ export function entiteDePermission(p: PermissionEntite): EntiteCode {
  * - administrateur : technique, plus l'export et l'effacement nLPD (« super-admin »).
  *
  * Phase 3 (docs/plans/phase-3.md §10) : les rôles métier signalent des
- * événements et gèrent les opportunités ; le back-office lit les règles ; la
- * direction et l'administrateur les règlent.
+ * événements, gèrent les opportunités, les échéances et les demandes de
+ * pièces ; le back-office lit les règles ; la direction et l'administrateur
+ * les règlent.
  */
 const METIER: readonly Permission[] = [
   "client.lire",
@@ -153,6 +160,8 @@ const METIER: readonly Permission[] = [
   "consentement.gerer",
   "evenement.saisir",
   "opportunite.gerer",
+  "echeance.gerer",
+  "piece.demander",
 ];
 
 export const MATRICE: Readonly<Record<RoleCode, readonly Permission[]>> = {
