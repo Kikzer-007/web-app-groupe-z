@@ -56,6 +56,8 @@ const schema = z.object({
   INTEGRATION_SERVICE_TOKEN_PRECEDENT: optionnelle(z.string().min(32)),
   /** Requêtes par minute et par adresse IP sur /api/integration/*. */
   INTEGRATION_LIMITE_PAR_MINUTE: z.coerce.number().int().min(1).max(10_000).default(120),
+  /** Secret du cron Vercel (`GET /api/cron/regles`) ; absent : route en 503. */
+  CRON_SECRET: optionnelle(z.string().min(32)),
 
   /**
    * Envoi d'e-mails (src/lib/courriel) : `journal` (rien n'est envoyé, une ligne

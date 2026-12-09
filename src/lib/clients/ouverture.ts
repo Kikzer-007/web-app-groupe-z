@@ -10,6 +10,7 @@ import {
   type SaisieDoublons,
 } from "./doublons";
 import { normaliserIde } from "./ide";
+import { signalerSocieteCreee } from "@/lib/regles/internes";
 import { normaliserEmail, normaliserTexte } from "./normaliser";
 import { SERVICES_PAR_ENTITE } from "./referentiels";
 import { champsClient, type SaisieModification, type SaisieOuverture } from "./schema-ouverture";
@@ -115,7 +116,7 @@ export async function ouvrirClient(
     };
   }
 
-  return transactionPour(utilisateur.contexte, async (tx) => {
+  const resultat = await transactionPour(utilisateur.contexte, async (tx) => {
     const [numero] = await tx.$queryRaw<
       { numero: string }[]
     >`SELECT app_prochain_numero_groupe() AS numero`;
@@ -208,8 +209,17 @@ export async function ouvrirClient(
         },
       });
     }
-    return { ok: true, id: client.id, numeroGroupe: client.numeroGroupe };
+    return { ok: true as const, id: client.id, numeroGroupe: client.numeroGroupe };
   });
+  // Événement interne « société créée » (phase 3), hors de la transaction utilisateur :
+  // le moteur de règles tourne sous son propre acteur et n'empêche jamais l'ouverture.
+  if (saisie.type === "societe") {
+    await signalerSocieteCreee(
+      { id: resultat.id, raisonSociale: saisie.raisonSociale, formeJuridique: saisie.formeJuridique },
+      utilisateur.contexte.requete,
+    );
+  }
+  return resultat;
 }
 
 /** Modification de l'identité et des coordonnées, avec le même contrôle des doublons. */

@@ -95,3 +95,44 @@ export function withServiceToken<P = Record<string, never>>(handler: Handler<P>)
     return reponse;
   };
 }
+
+/**
+ * Enveloppe des routes `/api/cron/*` appelées par le planificateur Vercel
+ * (`vercel.json`), qui envoie `Authorization: Bearer <CRON_SECRET>`. Même
+ * vérification en temps constant que le jeton de service, sans rotation ; sans
+ * la variable la route répond 503. Le traitement tourne sous l'acteur
+ * `systeme` fourni par l'appelant (ex. « moteur-regles »).
+ */
+export function withCronSecret(
+  acteur: string,
+  handler: (
+    request: NextRequest,
+    contexte: ContexteAcces & { type: "systeme" },
+  ) => Promise<Response>,
+) {
+  return async (request: NextRequest): Promise<Response> => {
+    const requete = contexteDepuisEntetes(request.headers);
+    const contexte: ContexteAcces & { type: "systeme" } = {
+      type: "systeme",
+      libelle: acteur,
+      requete,
+    };
+    const verification = verifierJetonService(request.headers.get("authorization"), {
+      courant: env.CRON_SECRET,
+    });
+    if (!verification.ok) {
+      await journaliserEvenement(contexte, {
+        action: "acces_refuse",
+        ressource: new URL(request.url).pathname,
+        details: { raison: verification.raison },
+      });
+      return reponseErreur(
+        verification.raison === "service_desactive" ? 503 : 401,
+        verification.raison,
+      );
+    }
+    const reponse = await handler(request, contexte);
+    reponse.headers.set("Cache-Control", "no-store");
+    return reponse;
+  };
+}

@@ -28,7 +28,11 @@ export type ContexteAcces =
       requete?: ContexteRequete;
     }
   | {
-      /** Tâches internes (seed, maintenance). Jamais depuis une requête HTTP. */
+      /**
+       * Tâches internes : seed, maintenance, moteur de règles (« moteur-regles »).
+       * Jamais pour agir au nom d'un utilisateur : une requête HTTP n'obtient ce
+       * contexte qu'après son propre contrôle d'accès, pour un traitement à part.
+       */
       type: "systeme";
       libelle: string;
       requete?: ContexteRequete;

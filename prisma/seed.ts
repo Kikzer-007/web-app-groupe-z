@@ -251,7 +251,12 @@ export async function chargerReferentielsPhase3(entites: Map<EntiteCode, string>
     await prisma.regle.upsert({
       where: { code: r.code },
       update: definition,
-      create: { code: r.code, ...definition, parametres: r.parametres, active: true },
+      create: {
+        code: r.code,
+        ...definition,
+        parametres: r.parametres,
+        active: r.activeParDefaut ?? true,
+      },
     });
   }
   const responsables: Record<EntiteCode, string> = {

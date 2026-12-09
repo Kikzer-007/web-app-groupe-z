@@ -146,6 +146,7 @@ const INCLUSION_TACHE = {
   entite: { select: { code: true } },
   responsable: { select: { id: true, prenom: true, nom: true } },
   creePar: { select: { id: true, prenom: true, nom: true } },
+  declenchement: { select: { regle: { select: { code: true, libelle: true } } } },
 } as const;
 
 /** Tâches de « Mes tâches » : les miennes (ouvertes), celles que j'ai confiées, les closes récentes. */

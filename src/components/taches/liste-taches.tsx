@@ -66,6 +66,7 @@ export function ListeTaches({
                 {t.creePar && t.creePar.id !== t.responsable?.id
                   ? ` (confiée par ${nomCollaborateur(t.creePar)})`
                   : ""}
+                {t.declenchement ? ` (règle « ${t.declenchement.regle.libelle} »)` : ""}
                 {t.entite ? ` · ${ENTITES_UI[t.entite.code].libelle}` : " · groupe"}
                 {afficherClient && t.client ? (
                   <>

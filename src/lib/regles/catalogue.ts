@@ -22,6 +22,8 @@ export type DefinitionRegle = {
   /** Seuils et options : valeurs JSON simples, validées par le schéma de la règle (étape 2). */
   parametres: Record<string, string | number | boolean | string[]>;
   ordre: number;
+  /** Faux : la règle est chargée désactivée (action pas encore disponible). */
+  activeParDefaut?: boolean;
 };
 
 export const CATALOGUE_REGLES: readonly DefinitionRegle[] = [
@@ -116,6 +118,8 @@ export const CATALOGUE_REGLES: readonly DefinitionRegle[] = [
       exigerMandatComptabilite: true,
     },
     ordre: 60,
+    // La file de validation arrive à l'étape 6 : la règle existe, désactivée.
+    activeParDefaut: false,
   },
   {
     code: "nouvelle_societe_forfait_netzys",

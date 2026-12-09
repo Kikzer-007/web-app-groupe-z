@@ -57,6 +57,8 @@ La recherche s'appuie sur les extensions `pg_trgm` et `unaccent` (fonction `app_
 
 `evenement_metier` reçoit les événements qui font travailler une autre entité (entrée d'un salarié, sinistre, prime facturée, société créée…) : chaque type a son schéma zod (`src/lib/regles/evenements.ts`) et une clé d'idempotence par source (`webapp`, `saisie`, `abacus`, `brokinsoft`, `odoo`, `zammad`). `regle` porte les règles d'automatisation (code stable, type d'événement, entité source, entité cible, action, seuils dans `parametres`, activation) ; les règles de départ sont dans `src/lib/regles/catalogue.ts` et chargées par le seed sans écraser les réglages faits en production. `declenchement_regle` consigne chaque évaluation (créé, ignoré et pourquoi, erreur) ; seul le moteur (acteur `systeme`) y écrit. `opportunite` est une donnée d'entité (pipeline) ; le collaborateur d'une autre entité qui l'a recommandée n'en lit que le statut. Un événement n'est visible que par son entité source, puis par l'entité cible d'une règle qui s'est déclenchée. `entite.responsable_defaut_id` désigne qui reçoit les tâches et opportunités automatiques quand le client n'a pas d'affectation dans l'entité cible.
 
+**Moteur de règles** (`src/lib/regles`) : `moteur.ts` est pur (`evaluer(règle, événement, contexte) → décision`), une condition et une action par code de règle ; `parametres.ts` donne le schéma zod des seuils de chaque règle (CHF, %, jours, listes) ; `executer.ts` tourne sous l'acteur `systeme` « moteur-regles », évalue les règles actives du type de l'événement, écrit un déclenchement par règle (`cree`, `ignore_sans_consentement`, `ignore_condition`, `erreur`) et crée la tâche (`tache.declenchement_id`, sans auteur humain) ou les opportunités chez l'entité cible, pour le conseiller principal du client dans cette entité, sinon n'importe quelle affectation, sinon le responsable par défaut de l'entité, sinon le déclenchement est en erreur « aucun destinataire ». Une alerte est une tâche de priorité haute dont le titre commence par « Alerte », échue le jour même. Ordre fixe : règle connue et paramètres valides, consentement « partage intra-groupe » signé (sinon rien, quelle que soit la règle), puis condition. L'événement passe `traite`, ou `erreur` si une règle a échoué ; une reprise ne rejoue que les déclenchements en erreur (le couple règle-événement est unique). La règle « prime facturée → pièce comptable » est chargée désactivée jusqu'à la file de validation (étape 6). Les événements internes (`src/lib/regles/internes.ts`) : « société créée » est émis à l'ouverture d'un client société, hors de la transaction utilisateur ; « nouveau mandat fiduciaire » attend l'écran qui fera passer une relation d'entité à « actif ».
+
 | Commande             | Rôle                                            |
 | -------------------- | ----------------------------------------------- |
 | `npm run db:migrate` | crée et applique une migration en développement |
@@ -84,32 +86,33 @@ La recherche s'appuie sur les extensions `pg_trgm` et `unaccent` (fonction `app_
 
 Validées au démarrage par `src/env.ts` (zod). L'application refuse de démarrer si une variable obligatoire manque.
 
-| Variable                                                    | Obligatoire      | Description                                                                        |
-| ----------------------------------------------------------- | ---------------- | ---------------------------------------------------------------------------------- |
-| `NODE_ENV`                                                  | non              | `development`, `test` ou `production`                                              |
-| `APP_ENV`                                                   | non              | environnement logique, mêmes valeurs                                               |
-| `APP_URL`                                                   | non              | URL publique de l'application                                                      |
-| `NEXT_TELEMETRY_DISABLED`                                   | non              | `1` pour couper la télémétrie Next.js                                              |
-| `DATABASE_URL`                                              | oui              | connexion du rôle d'exécution `groupez_app` (soumis à RLS)                         |
-| `DATABASE_URL_MIGRATION`                                    | migrations, seed | connexion du rôle propriétaire `groupez_migrator`                                  |
-| `DATABASE_POOL_MAX`                                         | non              | taille du pool de connexions (10)                                                  |
-| `AUTH_SECRET`                                               | oui              | secret de signature et de chiffrement des sessions (≥ 32 caractères)               |
-| `AUTH_OIDC_FOURNISSEUR`                                     | non              | `entra` (défaut) ou `mock` (interdit si `APP_ENV=production`)                      |
-| `AUTH_MFA_EXIGER`                                           | non              | exiger la revendication `amr` forte (`true`)                                       |
-| `AUTH_LIMITE_PAR_MINUTE`                                    | non              | requêtes par minute et par IP sur `/api/auth/*` (30 ; 1000 dans `.env.test`)       |
-| `ENTRA_TENANT_ID`, `ENTRA_CLIENT_ID`, `ENTRA_CLIENT_SECRET` | avec `entra`     | application Entra ID                                                               |
-| `OIDC_MOCK_ISSUER`                                          | avec `mock`      | émetteur du serveur OIDC fictif (`http://localhost:9400`)                          |
-| `INTEGRATION_SERVICE_TOKEN`                                 | non              | jeton de service Windmill (≥ 32 caractères) ; absent : routes d'intégration en 503 |
-| `INTEGRATION_SERVICE_TOKEN_PRECEDENT`                       | non              | ancien jeton accepté pendant une rotation                                          |
-| `INTEGRATION_LIMITE_PAR_MINUTE`                             | non              | requêtes par minute et par IP sur `/api/integration/*` (120)                       |
-| `APP_VERSION`                                               | non              | version affichée par la sonde d'intégration (défaut : commit Vercel ou `dev`)      |
-| `COURRIEL_FOURNISSEUR`                                      | non              | `journal` (défaut, rien n'est envoyé) ou `microsoft-graph`                         |
-| `COURRIEL_EXPEDITEUR`                                       | avec Graph       | boîte Microsoft 365 dédiée à l'envoi                                               |
-| `GRAPH_TENANT_ID`, `GRAPH_CLIENT_ID`, `GRAPH_CLIENT_SECRET` | avec Graph       | application Entra ID autorisée à envoyer depuis cette boîte (`Mail.Send`)          |
-| `DOCUMENTS_STOCKAGE`                                        | non              | fichiers des documents : `local` (défaut, disque) ou `s3` (stockage objet)         |
-| `DOCUMENTS_RACINE`                                          | avec `local`     | dossier du stockage local (`./stockage-documents`, hors dépôt ; volume Docker)     |
-| `S3_ENDPOINT`, `S3_REGION`, `S3_BUCKET`                     | avec `s3`        | point d'accès S3 compatible (Supabase Storage en test, stockage suisse en prod.)   |
-| `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`                  | avec `s3`        | identifiants S3 du bucket (secrets, jamais dans le dépôt)                          |
+| Variable                                                    | Obligatoire      | Description                                                                                 |
+| ----------------------------------------------------------- | ---------------- | ------------------------------------------------------------------------------------------- |
+| `NODE_ENV`                                                  | non              | `development`, `test` ou `production`                                                       |
+| `APP_ENV`                                                   | non              | environnement logique, mêmes valeurs                                                        |
+| `APP_URL`                                                   | non              | URL publique de l'application                                                               |
+| `NEXT_TELEMETRY_DISABLED`                                   | non              | `1` pour couper la télémétrie Next.js                                                       |
+| `DATABASE_URL`                                              | oui              | connexion du rôle d'exécution `groupez_app` (soumis à RLS)                                  |
+| `DATABASE_URL_MIGRATION`                                    | migrations, seed | connexion du rôle propriétaire `groupez_migrator`                                           |
+| `DATABASE_POOL_MAX`                                         | non              | taille du pool de connexions (10)                                                           |
+| `AUTH_SECRET`                                               | oui              | secret de signature et de chiffrement des sessions (≥ 32 caractères)                        |
+| `AUTH_OIDC_FOURNISSEUR`                                     | non              | `entra` (défaut) ou `mock` (interdit si `APP_ENV=production`)                               |
+| `AUTH_MFA_EXIGER`                                           | non              | exiger la revendication `amr` forte (`true`)                                                |
+| `AUTH_LIMITE_PAR_MINUTE`                                    | non              | requêtes par minute et par IP sur `/api/auth/*` (30 ; 1000 dans `.env.test`)                |
+| `ENTRA_TENANT_ID`, `ENTRA_CLIENT_ID`, `ENTRA_CLIENT_SECRET` | avec `entra`     | application Entra ID                                                                        |
+| `OIDC_MOCK_ISSUER`                                          | avec `mock`      | émetteur du serveur OIDC fictif (`http://localhost:9400`)                                   |
+| `INTEGRATION_SERVICE_TOKEN`                                 | non              | jeton de service Windmill (≥ 32 caractères) ; absent : routes d'intégration en 503          |
+| `INTEGRATION_SERVICE_TOKEN_PRECEDENT`                       | non              | ancien jeton accepté pendant une rotation                                                   |
+| `INTEGRATION_LIMITE_PAR_MINUTE`                             | non              | requêtes par minute et par IP sur `/api/integration/*` (120)                                |
+| `CRON_SECRET`                                               | non              | secret du planificateur Vercel pour `GET /api/cron/regles` (≥ 32 caractères) ; absent : 503 |
+| `APP_VERSION`                                               | non              | version affichée par la sonde d'intégration (défaut : commit Vercel ou `dev`)               |
+| `COURRIEL_FOURNISSEUR`                                      | non              | `journal` (défaut, rien n'est envoyé) ou `microsoft-graph`                                  |
+| `COURRIEL_EXPEDITEUR`                                       | avec Graph       | boîte Microsoft 365 dédiée à l'envoi                                                        |
+| `GRAPH_TENANT_ID`, `GRAPH_CLIENT_ID`, `GRAPH_CLIENT_SECRET` | avec Graph       | application Entra ID autorisée à envoyer depuis cette boîte (`Mail.Send`)                   |
+| `DOCUMENTS_STOCKAGE`                                        | non              | fichiers des documents : `local` (défaut, disque) ou `s3` (stockage objet)                  |
+| `DOCUMENTS_RACINE`                                          | avec `local`     | dossier du stockage local (`./stockage-documents`, hors dépôt ; volume Docker)              |
+| `S3_ENDPOINT`, `S3_REGION`, `S3_BUCKET`                     | avec `s3`        | point d'accès S3 compatible (Supabase Storage en test, stockage suisse en prod.)            |
+| `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`                  | avec `s3`        | identifiants S3 du bucket (secrets, jamais dans le dépôt)                                   |
 
 ## Données fictives
 
@@ -226,6 +229,20 @@ Réponse : `{ "statut": "ok", "version": "…", "environnement": "development", 
 Rotation du jeton : copier l'ancien dans `INTEGRATION_SERVICE_TOKEN_PRECEDENT`, poser le nouveau dans `INTEGRATION_SERVICE_TOKEN`, redéployer, basculer Windmill, vérifier que `jeton` vaut `courant`, puis retirer la variable `…_PRECEDENT`.
 
 La sonde publique `/api/health` (sans jeton) ne révèle que `{ "statut": "ok" }`.
+
+### Événements métier et moteur de règles (phase 3)
+
+`POST /api/integration/evenements` reçoit un événement ou une liste (100 au plus) depuis un système maître. Le client est désigné par `numeroGroupe` ou par un identifiant externe de la fiche (`{ "systeme": "abacus", "identifiant": "…" }`) ; `source` vaut `abacus`, `brokinsoft`, `odoo` ou `zammad` ; `cleExterne` rend l'envoi idempotent (un événement déjà connu est renvoyé `doublon`, jamais rejoué) ; `donnees` suit le schéma du type (`src/lib/regles/evenements.ts`, dates `JJ.MM.AAAA` ou `AAAA-MM-JJ`). Chaque événement nouveau est traité tout de suite ; la réponse contient le bilan par règle.
+
+```bash
+curl -X POST -H "Authorization: Bearer $INTEGRATION_SERVICE_TOKEN" -H "Content-Type: application/json" \
+  -d '{"type":"salarie_entree","client":{"numeroGroupe":"Z-000012"},"source":"abacus","cleExterne":"paie:2026-11:42","donnees":{"nom":"Anna Exemple","dateEntree":"20.11.2026","nombreSalariesApres":1},"survenuLe":"2026-11-20"}' \
+  http://localhost:3000/api/integration/evenements
+```
+
+Réponse : `{ "recus": 1, "crees": 1, "doublons": 0, "clientsInconnus": 0, "resultats": [{ "cleExterne": "…", "statut": "cree", "evenementId": "…", "bilan": { "statut": "traite", "declenchements": [{ "regle": "premier_salarie_assurances", "statut": "cree" }, …] } }] }` ; 400 (`corps_invalide`, `donnees_invalides`, `cle_externe_dupliquee`, avec `details` par champ), 404 si aucun client n'est reconnu.
+
+`POST /api/integration/regles/executer` (corps facultatif `{ "limite": 100 }`) reprend les événements `a_traiter` et `erreur`, les plus anciens d'abord : c'est l'appel d'un planning Windmill. `GET /api/cron/regles` fait le même travail pour le planificateur Vercel (`vercel.json`, toutes les 10 minutes, en-tête `Authorization: Bearer <CRON_SECRET>` posé par Vercel ; sans la variable, 503 ; les refus sont journalisés sous l'acteur `systeme` « moteur-regles »). Le plan Hobby de Vercel limite les crons à une exécution par jour : en test, préférer le planning Windmill. Les événements du seed restent `a_traiter` jusqu'au premier passage.
 
 ## Tests
 
