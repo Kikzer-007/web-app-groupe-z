@@ -171,3 +171,69 @@ Réponse :
 Proposition : Abacus toutes les 5 minutes par abonnement (sinon lecture complète à 02:00) ; Brokinsoft à l'arrivée de l'export (ou 06:00) ; Odoo toutes les heures en incrémental, complet le dimanche ; Zammad en temps réel par webhook, complet chaque nuit. Ces fréquences conviennent-elles aux charges des serveurs maîtres ?
 **Recommandation :** partir de ces valeurs, ajustables sans code (plannings Windmill).
 Réponse :
+
+## Phase 3
+
+### Q29 — Signature des consentements en ligne dans l'espace client
+
+Q11 a retenu la signature papier. Le brief de la phase 3 demande la signature des consentements dans l'espace client. Proposition : les deux coexistent (`mode_signature` papier ou en ligne) ; en ligne, l'acceptation par le dirigeant connecté avec 2FA est enregistrée avec une preuve (utilisateur, horodatage, adresse IP tronquée, version du texte). Cette acceptation « par clic » après authentification forte vous suffit-elle juridiquement, ou faut-il un prestataire de signature (Q11) ?
+**Recommandation :** acceptation en ligne avec preuve pour les consentements nLPD (traitement, partage intra-groupe, communication) ; prestataire de signature seulement pour les mandats contractuels, hors périmètre.
+Réponse :
+
+### Q30 — Boîte d'envoi d'e-mails avant le lot 3B (bloquant)
+
+L'espace client envoie des invitations, des liens magiques, des réinitialisations de mot de passe, des codes de secours et des relances d'échéances. Sans boîte Microsoft Graph configurée (Q13), rien ne peut être testé par un vrai client. Pouvez-vous créer la boîte dédiée (ex. `espace@groupe-z.ch`) et l'enregistrement d'application Entra (droit `Mail.Send` limité à cette boîte) avant le début du lot 3B ?
+**Recommandation :** oui, et une adresse de réponse surveillée par le back-office.
+Réponse :
+
+### Q31 — Responsable par défaut par entité
+
+Quand une règle crée une tâche ou une opportunité pour une entité où le client n'a pas de collaborateur affecté, qui la reçoit ? Proposition : un responsable par défaut par entité, réglé dans l'administration (`entite.responsable_defaut_id`).
+**Recommandation :** le responsable de chaque entité, qui réaffecte ensuite.
+Réponse :
+
+### Q32 — Seuils et contenus de départ des règles
+
+Valeurs proposées : actif immobilisé ≥ CHF 5'000 ; hausse du chiffre d'affaires ≥ 20 % par rapport à la période comparable ; sinistre ≥ CHF 20'000 ; matériel facturé ≥ CHF 2'000 ; annonce LPP et LAA à J+10 ; poste de travail à J-3 avant l'entrée. Premier salarié : trois opportunités distinctes (LAA, LPP, perte de gain) ou une seule à trois lignes ? Comptes par défaut de la pièce comptable de prime (débit charges d'assurance, crédit créanciers) et code TVA ?
+**Recommandation :** partir de ces valeurs (toutes modifiables dans l'écran des règles) ; trois opportunités distinctes, suivies séparément dans le pipeline.
+Réponse :
+
+### Q33 — Moteur de règles dans la web-app, ordonnancé par Windmill plus tard
+
+Le brief dit « moteur exécuté par Windmill ». Comme les intégrations sont reportées, je propose que le moteur vive dans la web-app (fonction pure testée, RLS, journal) et s'exécute dès l'enregistrement d'un événement, avec une reprise toutes les 10 minutes par une route protégée (`/api/cron/regles`, planification Vercel) ; Windmill pourra appeler la même route (`/api/integration/regles/executer`) à la reprise de la phase 2. Est-ce acceptable ?
+**Recommandation :** oui ; cela évite d'écrire deux fois la logique et garde la règle au même endroit que la donnée.
+Réponse :
+
+### Q34 — Écriture Abacus : file complète maintenant, script Windmill à la reprise
+
+La file de validation (pièce comptable, adresse, débiteur, valeurs de salaire) et la file de sortie `ordre_externe` (charge figée, valideur, réponse d'Abacus) sont livrées en phase 3 ; le script Windmill qui écrit dans Abacus et renvoie la réponse appartient aux intégrations reportées. Le critère « une pièce validée arrive dans Abacus avec la trace de qui l'a validée » sera donc joué à la reprise. D'accord ? Un utilisateur de service Abacus **distinct** (droits d'écriture limités) sera demandé à ce moment.
+Réponse :
+
+### Q35 — Adresse et nom de l'espace client
+
+Même application, routes `/espace/*`. Souhaitez-vous un domaine dédié (ex. `espace.groupe-z.ch`) ou un chemin sur le domaine principal ? Nom affiché (« Espace client Groupe Z » ?), logo, couleur : les trois entités ou une identité groupe ?
+**Recommandation :** sous-domaine dédié avec identité groupe, pastilles de couleur par entité à l'intérieur.
+Réponse :
+
+### Q36 — Offres partenaires
+
+Qui crée et valide les offres de partenaires externes (texte, remise, quota, conditions légales du bon) ? Le partenaire doit-il pouvoir vérifier lui-même un bon (hors périmètre, noté en idée) ? Faut-il des conditions générales des bons à accepter dans l'espace client ?
+**Recommandation :** le back-office crée les offres, la direction les active ; conditions générales courtes affichées à l'obtention du bon.
+Réponse :
+
+### Q37 — Déclaration de sinistre et demande de support : champs
+
+Quels champs le courtier attend-il dans une déclaration de sinistre (police concernée, date, lieu, description, tiers impliqués, montant estimé, pièces) ? Quels champs et quel groupe Zammad pour une demande de support (titre, description, urgence, poste concerné) ?
+**Recommandation :** formulaire court avec pièces jointes ; le détail se traite ensuite par le conseiller.
+Réponse :
+
+### Q38 — Droits des rôles de l'espace client
+
+Proposition : dirigeant = tout (contrats, mandats, documents dont salaires, pièces, sinistres, support, consentements, gestion des utilisateurs de sa société) ; comptable = mandats, documents comptables et fiscaux, factures, pièces demandées, échéances fiduciaires ; collaborateur = support informatique et dépôt des pièces qui lui sont demandées. Confirmez-vous, et une personne peut-elle avoir des rôles différents dans deux sociétés ?
+Réponse :
+
+### Q39 — Deux lots pour la phase 3
+
+Lot 3A (règles, pipeline, échéances, file de validation, potentiel groupe) puis lot 3B (espace client, bons et rabais), avec un point de recette entre les deux. Préférez-vous cette découpe ou une livraison d'un bloc ?
+**Recommandation :** deux lots ; le 3B dépend de Q30.
+Réponse :
