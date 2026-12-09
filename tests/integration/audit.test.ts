@@ -186,6 +186,26 @@ describe("journal d'audit", () => {
     expect(e.acteurLibelle).toBe("utilisateur:fantome");
   });
 
+  it("garde aussi la trace applicative (lecture, événement) d'un utilisateur disparu", async () => {
+    const fantome = {
+      type: "utilisateur" as const,
+      utilisateurId: "fantome-session",
+      role: "administrateur" as const,
+      entites: [],
+      requete: { ip: "203.0.113.11" },
+    };
+    await journaliserEvenement(fantome, { action: "deconnexion", ressource: "sso" });
+    await journaliserLecture(fantome, { ressource: "utilisateur", ressourceId: "x" });
+    const lignes = await migrator.journalAudit.findMany({
+      where: { acteurLibelle: "utilisateur:fantome-session" },
+      orderBy: { horodatage: "asc" },
+    });
+    expect(lignes.map((l) => [l.action, l.utilisateurId, l.ip])).toEqual([
+      ["deconnexion", null, "203.0.113.11"],
+      ["lecture", null, "203.0.113.11"],
+    ]);
+  });
+
   it("le rôle applicatif ne peut pas désactiver le trigger ni appeler la fonction", async () => {
     await expect(
       prismaBase.$executeRawUnsafe('ALTER TABLE "client" DISABLE TRIGGER audit_client'),
