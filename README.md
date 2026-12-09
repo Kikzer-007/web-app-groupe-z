@@ -92,6 +92,7 @@ Validées au démarrage par `src/env.ts` (zod). L'application refuse de démarre
 | `AUTH_SECRET`                                               | oui              | secret de signature et de chiffrement des sessions (≥ 32 caractères)               |
 | `AUTH_OIDC_FOURNISSEUR`                                     | non              | `entra` (défaut) ou `mock` (interdit si `APP_ENV=production`)                      |
 | `AUTH_MFA_EXIGER`                                           | non              | exiger la revendication `amr` forte (`true`)                                       |
+| `AUTH_LIMITE_PAR_MINUTE`                                    | non              | requêtes par minute et par IP sur `/api/auth/*` (30 ; 1000 dans `.env.test`)       |
 | `ENTRA_TENANT_ID`, `ENTRA_CLIENT_ID`, `ENTRA_CLIENT_SECRET` | avec `entra`     | application Entra ID                                                               |
 | `OIDC_MOCK_ISSUER`                                          | avec `mock`      | émetteur du serveur OIDC fictif (`http://localhost:9400`)                          |
 | `INTEGRATION_SERVICE_TOKEN`                                 | non              | jeton de service Windmill (≥ 32 caractères) ; absent : routes d'intégration en 503 |
@@ -156,6 +157,10 @@ L'accès aux entités (`entite.<code>.acceder`) découle des entités du rôle e
 ### Fiche client groupe
 
 `/clients/[id]` (permission `client.lire`, lecture journalisée) : en-tête (numéro, statut, entités, identifiants externes, conseillers des entités visibles, état du consentement au traitement des données), puis onglets dans l'URL (`?onglet=`) : _Aperçu_ (coordonnées, services par entité, liens entre clients, identifiants externes, avec formulaires pour `client.ecrire`), _Courtage_ / _Fiduciaire_ / _Informatique_ (un onglet par entité accessible ; un onglet étranger tapé dans l'URL redirige vers « accès refusé » et journalise le refus ; contenu « données disponibles en phase 2 »), _Historique_ (activités visibles et modifications du journal d'audit), _Documents_, _Consentements_. `/clients/[id]/modifier` réutilise le formulaire d'ouverture, pré-rempli, avec le même contrôle des doublons (la fiche elle-même exclue).
+
+### Activités et tâches
+
+Les **activités** (note, appel, courriel, rendez-vous, courrier) se saisissent dans l'onglet _Historique_ de la fiche (permission `activite.gerer`) avec une visibilité **groupe** ou limitée à **une entité de l'utilisateur** ; la base refuse une entité étrangère même si l'application était contournée (RLS). Les **tâches** (titre, échéance, priorité, responsable, description) vivent dans l'onglet _Tâches_ d'une fiche ou dans `/taches` « Mes tâches » (permission `tache.gerer`, entrée de menu) : mes tâches ouvertes avec les **échues en premier**, celles confiées à d'autres collaborateurs, les closes récentes, et une création rapide (client par numéro groupe, responsable parmi les collaborateurs visibles). Statuts `a_faire → en_cours | terminee | annulee`, `en_cours → terminee | annulee | a_faire`, réouverture depuis `terminee` ou `annulee` ; chaque bouton est un formulaire (fonctionne sans JavaScript). Règles pures dans `src/lib/taches/regles.ts` (transitions, tri, conversion de l'heure de Zurich), écritures sous RLS dans `src/lib/taches/service.ts`. Une tâche sans client n'est visible que par son responsable et son auteur ; une tâche d'entité sur un client par les collaborateurs de cette entité.
 
 ### Consentements (signature sur papier)
 

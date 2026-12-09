@@ -112,7 +112,7 @@ export const auth = betterAuth({
   rateLimit: {
     enabled: true,
     window: 60,
-    max: 30,
+    max: env.AUTH_LIMITE_PAR_MINUTE,
   },
   onAPIError: {
     errorURL: "/connexion/erreur",

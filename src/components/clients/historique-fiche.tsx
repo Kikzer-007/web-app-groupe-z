@@ -1,18 +1,10 @@
 import { Badge } from "@/components/ui/badge";
 import { ENTITES_UI } from "@/lib/auth/libelles";
 import type { chargerHistorique } from "@/lib/clients/fiche";
-import { formaterDateHeure } from "@/lib/format";
+import { formaterDateHeure, nomCollaborateur } from "@/lib/format";
+import { LIBELLES_TYPE_ACTIVITE } from "@/lib/taches/regles";
 
 type Historique = Awaited<ReturnType<typeof chargerHistorique>>;
-
-const LIBELLES_TYPE_ACTIVITE = {
-  note: "Note",
-  appel: "Appel",
-  courriel: "Courriel",
-  rendez_vous: "Rendez-vous",
-  courrier: "Courrier",
-  autre: "Autre",
-} as const;
 
 const LIBELLES_ACTION = {
   creation: "création",
@@ -38,13 +30,21 @@ const LIBELLES_RESSOURCE: Record<string, string> = {
  * modifications issues du journal d'audit (chacun voit ses propres entrées ;
  * la direction et l'administration voient tout).
  */
-export function HistoriqueFiche({ historique }: { historique: Historique }) {
+export function HistoriqueFiche({
+  historique,
+  formulaireActivite,
+}: {
+  historique: Historique;
+  /** Formulaire d'ajout, rendu par la page quand l'utilisateur détient `activite.gerer`. */
+  formulaireActivite?: React.ReactNode;
+}) {
   return (
     <div className="grid gap-6 lg:grid-cols-2">
-      <section aria-labelledby="titre-activites">
+      <section aria-labelledby="titre-activites" className="space-y-3">
         <h2 id="titre-activites" className="text-lg font-semibold">
           Activités
         </h2>
+        {formulaireActivite}
         {historique.activites.length === 0 ? (
           <p className="text-muted-foreground mt-2 text-sm">Aucune activité visible.</p>
         ) : (
@@ -61,7 +61,7 @@ export function HistoriqueFiche({ historique }: { historique: Historique }) {
                   <span className="font-medium">{a.titre}</span>
                 </p>
                 <p className="text-muted-foreground text-xs">
-                  {formaterDateHeure(a.date)} · {a.auteur.prenom} {a.auteur.nom}
+                  {formaterDateHeure(a.date)} · {nomCollaborateur(a.auteur)}
                   {a.entite ? ` · ${ENTITES_UI[a.entite.code].libelle}` : " · groupe"}
                 </p>
                 {a.contenu ? <p className="mt-1 text-sm whitespace-pre-line">{a.contenu}</p> : null}

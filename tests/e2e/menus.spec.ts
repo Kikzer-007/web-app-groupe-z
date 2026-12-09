@@ -12,21 +12,21 @@ const CAS = [
   {
     email: "courtier@groupe-z.test",
     prenom: "Claire",
-    menu: ["Accueil", "Clients", "Courtage"],
+    menu: ["Accueil", "Clients", "Mes tâches", "Courtage"],
     badge: "Courtage",
     interdit: "/fiduciaire",
   },
   {
     email: "fiduciaire@groupe-z.test",
     prenom: "Fabien",
-    menu: ["Accueil", "Clients", "Fiduciaire"],
+    menu: ["Accueil", "Clients", "Mes tâches", "Fiduciaire"],
     badge: "Fiduciaire",
     interdit: "/informatique",
   },
   {
     email: "informaticien@groupe-z.test",
     prenom: "Inès",
-    menu: ["Accueil", "Clients", "Informatique"],
+    menu: ["Accueil", "Clients", "Mes tâches", "Informatique"],
     badge: "Informatique",
     interdit: "/courtage",
   },
@@ -44,10 +44,10 @@ for (const cas of CAS) {
     ).toBeVisible();
 
     // Le volet de son entité s'ouvre et porte aria-current.
-    await page.getByRole("link", { name: cas.menu[2] }).click();
-    await expect(page).toHaveURL(new RegExp(`/${cas.menu[2].toLowerCase()}$`));
-    await expect(page.getByRole("heading", { level: 1 })).toHaveText(cas.menu[2]);
-    await expect(page.getByRole("link", { name: cas.menu[2] })).toHaveAttribute(
+    await page.getByRole("link", { name: cas.badge }).click();
+    await expect(page).toHaveURL(new RegExp(`/${cas.badge.toLowerCase()}$`));
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(cas.badge);
+    await expect(page.getByRole("link", { name: cas.badge })).toHaveAttribute(
       "aria-current",
       "page",
     );
@@ -65,6 +65,7 @@ test("la direction voit les trois entités et le journal", async ({ page }) => {
   expect(await libellesMenu(page)).toEqual([
     "Accueil",
     "Clients",
+    "Mes tâches",
     "Courtage",
     "Fiduciaire",
     "Informatique",

@@ -14,3 +14,4 @@ Fonctionnalités jugées utiles mais hors du périmètre de la phase en cours. �
 - Administration : historique des changements de rôle et d'activation lisible depuis la fiche collaborateur (vue sur le journal d'audit filtré).
 - **Consentements : rappel automatique des « à renouveler »** — quand une nouvelle version d'un texte est publiée, lister les clients à faire re-signer et créer une tâche au conseiller principal (phase 1 étape 6 pour les tâches ; l'envoi par courriel attend l'activation de `src/lib/courriel`).
 - **Consentements : signature électronique** — interface `FournisseurSignature` et prestataire (Skribble, DeepSign, SwissSign) quand un prestataire suisse sera choisi (Q11).
+- **Tâches : modification et réassignation** après création (titre, échéance, responsable), vue Kanban, tâches récurrentes, rappel par e-mail la veille de l'échéance.

@@ -33,3 +33,12 @@ describe("formaterMontant", () => {
     expect(() => formaterMontant(Number.NaN)).toThrow(RangeError);
   });
 });
+
+describe("nomCollaborateur", () => {
+  it("affiche le nom, ou une mention neutre quand RLS cache le collaborateur", async () => {
+    const { nomCollaborateur } = await import("@/lib/format");
+    expect(nomCollaborateur({ prenom: "Claire", nom: "Courtier" })).toBe("Claire Courtier");
+    expect(nomCollaborateur(null)).toBe("Collaborateur d'une autre entité");
+    expect(nomCollaborateur(undefined)).toBe("Collaborateur d'une autre entité");
+  });
+});

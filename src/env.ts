@@ -33,6 +33,8 @@ const schema = z.object({
   AUTH_OIDC_FOURNISSEUR: z.enum(["entra", "mock"]).default("entra"),
   /** Exiger la revendication `amr` prouvant une authentification forte. */
   AUTH_MFA_EXIGER: booleen.default(true),
+  /** Requêtes par minute et par adresse IP sur /api/auth/* (better-auth). Relevée pour les tests e2e. */
+  AUTH_LIMITE_PAR_MINUTE: z.coerce.number().int().min(1).max(10_000).default(30),
   ENTRA_TENANT_ID: optionnelle(z.string().min(1)),
   ENTRA_CLIENT_ID: optionnelle(z.string().min(1)),
   ENTRA_CLIENT_SECRET: optionnelle(z.string().min(1)),
