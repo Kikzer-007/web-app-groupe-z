@@ -1,5 +1,7 @@
 # Idées hors périmètre
 
+Les évolutions plus importantes, avec leur fiche détaillée, sont dans [`evolutions/`](../evolutions/README.md).
+
 Fonctionnalités jugées utiles mais hors du périmètre de la phase en cours. À arbitrer plus tard.
 
 - Écran d'administration des utilisateurs, rôles et affectations : intégré à la phase 1 (étape 1b) pour les utilisateurs et permissions ; les affectations restent gérées depuis la fiche client.

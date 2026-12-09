@@ -1,0 +1,14 @@
+# Idées d'évolution
+
+Ce dossier rassemble les évolutions envisagées mais **pas encore décidées**. Une fiche par idée : le besoin, ce qui existe déjà, ce qui serait ajouté, et les questions à trancher. Rien de ce qui est décrit ici n'est codé.
+
+Pour lancer une idée, on la valide, puis elle devient un plan dans `docs/plans/` et suit le processus habituel (étapes, branches, tests, recette).
+
+| Idée                                                             | Statut                   | Résumé                                                                                                                       |
+| ---------------------------------------------------------------- | ------------------------ | ---------------------------------------------------------------------------------------------------------------------------- |
+| [Annonce de cas perte de gain maladie](perte-de-gain-maladie.md) | idée, plan détaillé prêt | Annonce saisie dans la web-app, validée par le courtier, transmise à Brokinsoft ; nouveaux événements et règles              |
+| [Module de gestion des utilisateurs](gestion-utilisateurs.md)    | idée                     | Créer un compte, gérer accès, entités et modules par utilisateur, page « Mon compte », mot de passe                          |
+| [Revoir les événements](revue-evenements.md)                     | idée                     | Inventaire des 13 événements et 17 règles, fusions possibles, démarche pour ne garder que l'utile                            |
+| [Séparer les prospects des clients](prospects-et-clients.md)     | idée                     | Un client a au moins un service, un prospect aucun ; prospects dans le pipeline sans fiche client, conversion à la signature |
+
+Les petites idées notées au fil des phases restent dans `docs/idees.md`.
