@@ -237,3 +237,45 @@ Réponse : 09.12.2026 : validé selon la proposition ; rôles différents possib
 Lot 3A (règles, pipeline, échéances, file de validation, potentiel groupe) puis lot 3B (espace client, bons et rabais), avec un point de recette entre les deux. Préférez-vous cette découpe ou une livraison d'un bloc ?
 **Recommandation :** deux lots ; le 3B dépend de Q30.
 Réponse : 09.12.2026 : validé (deux lots, 3A puis 3B).
+
+### Q40 — Brokinsoft : peut-on y créer un sinistre ?
+
+L'annonce de cas perte de gain doit être « poussée dans Brokinsoft ». Brokinsoft offre-t-il une écriture (API, import de fichier) pour créer un sinistre et en renvoyer le numéro ? Sans écriture, je propose un mode manuel : la web-app produit la fiche d'annonce en PDF et le courtier saisit le numéro de sinistre obtenu dans Brokinsoft, ce qui confirme l'ordre.
+**Recommandation :** livrer le mode manuel tout de suite, et l'écriture par Windmill dès qu'un accès existe (même mécanisme que l'écriture Abacus, Q34).
+Réponse :
+
+### Q41 — Champs de l'annonce de cas perte de gain
+
+Proposition : police (numéro, assureur, délai d'attente), salarié (nom, prénom, date de naissance, fonction, taux d'activité, salaire annuel AVS), début de l'incapacité, dernier jour travaillé, taux d'incapacité, cause (maladie, grossesse), médecin traitant, rapports de travail résiliés, certificat médical. Aucun diagnostic. Faut-il suivre le formulaire d'un assureur en particulier ?
+**Recommandation :** un formulaire commun au groupe, complété au besoin par le formulaire de l'assureur en pièce jointe.
+Réponse :
+
+### Q42 — Numéro AVS du salarié
+
+Les assureurs demandent souvent le numéro AVS. L'enregistrer dans la web-app étend son usage systématique (LAVS art. 153c) et ajoute une donnée à protéger. Faut-il le stocker ?
+**Recommandation :** ne pas le stocker ; nom, prénom et date de naissance suffisent à identifier le salarié, et le numéro est saisi directement dans Brokinsoft ou chez l'assureur.
+Réponse :
+
+### Q43 — Qui annonce un cas perte de gain ?
+
+Proposition : le courtier annonce et valide ; le fiduciaire (qui voit l'absence dans la paie) et, au lot 3B, le dirigeant du client proposent l'annonce, qui passe par la validation du courtier.
+**Recommandation :** cette répartition.
+Réponse :
+
+### Q44 — Partage avec la fiduciaire d'informations sur l'incapacité
+
+Une incapacité de travail pour maladie est une donnée sur la santé du salarié. Pour adapter la paie, la fiduciaire n'a besoin que du nom, de la date de début, du taux et du délai d'attente, puis des indemnités versées. Ce partage intra-groupe, sans aucune donnée médicale, vous convient-il, et l'employeur (client) en est-il informé dans le consentement intra-groupe ?
+**Recommandation :** ce partage minimal, à faire valider par votre juriste, avec une mention dans le texte de consentement.
+Réponse :
+
+### Q45 — Délais de l'annonce et du suivi
+
+Valeurs proposées, toutes réglables dans l'écran des règles : tâche d'annonce au courtier dès 14 jours d'absence maladie saisis dans la paie ; échéance « fin du délai d'attente » ; rappel d'annonce à l'AI à 30 jours d'incapacité (détection précoce) et au plus tard à 5 mois. Ces délais correspondent-ils aux conditions de vos assureurs ?
+**Recommandation :** partir de ces valeurs et les ajuster par règle.
+Réponse :
+
+### Q46 — Durée de conservation des dossiers perte de gain
+
+Combien de temps garder un dossier clos et ses certificats médicaux ?
+**Recommandation :** 5 ans après la clôture (prescription des prétentions LCA), puis effacement par la purge nLPD.
+Réponse :
