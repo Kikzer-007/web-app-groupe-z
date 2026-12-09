@@ -150,6 +150,10 @@ Module unique `src/lib/authz` :
 
 L'accès aux entités (`entite.<code>.acceder`) découle des entités du rôle en base (`role_entite`) ; les autres permissions viennent de la matrice `MATRICE` (`src/lib/authz/permissions.ts`), complétée par des permissions individuelles (`permissionsSupplementaires`, administration à venir). `permissionsEffectives()` calcule la liste résultante, qui est posée dans la session PostgreSQL (`app.permissions`) : les politiques RLS de sensibilité et nLPD l'appliquent elles-mêmes, en plus du décideur applicatif. Chaque refus est journalisé.
 
+### Accueil collaborateur
+
+`/` : « Bonjour Prénom » et le résumé des tâches (« 3 tâches ouvertes, dont 1 échue »), recherche rapide (formulaire GET vers `/clients?q=`), bouton « Ouvrir un client » (`client.ecrire`), **Mes tâches** (les 10 plus urgentes, échues en premier, boutons de transition qui ramènent sur l'accueil) et **Derniers clients consultés** (8 au plus). Les derniers consultés viennent du journal d'audit (lignes `lecture` / `client` de l'utilisateur), pas d'une table dédiée : RLS limite le journal à ses propres lignes et les fiches à celles qu'il peut encore voir ; une fiche effacée (nLPD) n'y figure plus. Règles pures dans `src/lib/accueil/regles.ts` (tests unitaires). Chaque bloc n'apparaît que si la permission correspondante est accordée ; l'administrateur n'y voit qu'un renvoi vers le menu.
+
 ### Liste des clients
 
 `/clients` (permission `client.lire`) : recherche unique interprétée par `src/lib/clients/recherche.ts` (n° groupe « Z-123 » ou « 123 », IDE avec chiffre de contrôle, e-mail, sinon texte tolérant aux accents et aux fautes via `pg_trgm`), filtres entité / conseiller / statut, tri, 25 lignes par page. Les paramètres vivent dans l'URL. La requête SQL (`src/lib/clients/liste.ts`) s'exécute sous le contexte RLS de l'appelant : les conseillers affichés sont ceux des entités qu'il peut voir.

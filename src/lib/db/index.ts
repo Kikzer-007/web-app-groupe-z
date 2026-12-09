@@ -42,18 +42,25 @@ function requeteContexte(ctx: ContexteAcces): Prisma.Sql {
  */
 export function dbPour(ctx: ContexteAcces) {
   const contexte = requeteContexte(ctx);
+  // Même enveloppe pour les opérations de modèle et les requêtes SQL brutes :
+  // sans elle, un `db.$queryRaw` tournerait sans contexte et RLS ne rendrait rien.
+  async function sousContexte<A, R>(args: A, query: (args: A) => Prisma.PrismaPromise<R>) {
+    const [, resultat] = await prismaBase.$transaction([
+      prismaBase.$executeRaw(contexte),
+      query(args),
+    ]);
+    return resultat;
+  }
   return prismaBase.$extends({
     name: "contexteAcces",
     query: {
       $allModels: {
-        async $allOperations({ args, query }) {
-          const [, resultat] = await prismaBase.$transaction([
-            prismaBase.$executeRaw(contexte),
-            query(args),
-          ]);
-          return resultat;
-        },
+        $allOperations: ({ args, query }) => sousContexte(args, query),
       },
+      $queryRaw: ({ args, query }) => sousContexte(args, query),
+      $executeRaw: ({ args, query }) => sousContexte(args, query),
+      $queryRawUnsafe: ({ args, query }) => sousContexte(args, query),
+      $executeRawUnsafe: ({ args, query }) => sousContexte(args, query),
     },
   });
 }
