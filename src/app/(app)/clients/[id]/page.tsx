@@ -8,6 +8,7 @@ import { ConsentementsFiche } from "@/components/clients/consentements-fiche";
 import { FormulaireActivite } from "@/components/clients/formulaire-activite";
 import { DocumentsFiche } from "@/components/documents/documents-fiche";
 import { DemandesPieces } from "@/components/echeances/demandes-pieces";
+import { AbacusFiche } from "@/components/validation/abacus-fiche";
 import { EnTeteFiche } from "@/components/clients/en-tete-fiche";
 import { HistoriqueFiche } from "@/components/clients/historique-fiche";
 import { OngletsFiche } from "@/components/clients/onglets-fiche";
@@ -23,6 +24,7 @@ import { schemaOnglet } from "@/lib/clients/schema-fiche";
 import { chargerTextesEnVigueur } from "@/lib/consentements/service";
 import { chargerConsentementsSansScan, chargerDocumentsClient } from "@/lib/documents/service";
 import { chargerDemandesClient, chargerEcheancesClient } from "@/lib/echeances/service";
+import { chargerElementsClient } from "@/lib/validation/service";
 import { TYPES_EVENEMENT } from "@/lib/regles/evenements";
 import { typesSaisissablesPour } from "@/lib/regles/saisie";
 import { chargerEvenementsClient } from "@/lib/regles/service";
@@ -43,6 +45,7 @@ import { ajouterActiviteAction } from "./activites/actions";
 import { signalerEvenementAction } from "./evenements/actions";
 import { deposerDocumentAction, supprimerDocumentAction } from "./documents/actions";
 import { demanderPieceAction, traiterDemandeAction } from "./pieces/actions";
+import { proposerAbacusAction } from "./validation/actions";
 import { changerStatutTacheAction, creerTacheAction } from "../../taches/actions";
 
 const schemaParams = z.object({ id: z.uuid() });
@@ -114,6 +117,8 @@ export default async function PageClient({ params, searchParams }: Props) {
     utilisateur.permissions.includes("evenement.saisir") && client.statut !== "efface";
   const peutDemanderPieces =
     utilisateur.permissions.includes("piece.demander") && client.statut !== "efface";
+  const peutValider =
+    utilisateur.permissions.includes("validation.traiter") && client.statut !== "efface";
 
   return (
     <section aria-labelledby="titre" className="space-y-6">
@@ -171,6 +176,7 @@ export default async function PageClient({ params, searchParams }: Props) {
               }}
             />
           ) : null}
+          {onglet === "apercu" && peutValider ? <Abacus clientId={client.id} db={db} /> : null}
           {onglet in ENTITES_UI ? <VoletEntite code={onglet as EntiteCode} /> : null}
           {onglet === "historique" ? (
             <HistoriqueFiche
@@ -403,4 +409,15 @@ async function Pieces({
       actions={{ demander: demanderPieceAction, traiter: traiterDemandeAction }}
     />
   );
+}
+
+async function Abacus({
+  clientId,
+  db,
+}: {
+  clientId: string;
+  db: Parameters<typeof chargerElementsClient>[0];
+}) {
+  const elements = await chargerElementsClient(db, clientId);
+  return <AbacusFiche clientId={clientId} elements={elements} action={proposerAbacusAction} />;
 }

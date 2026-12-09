@@ -430,30 +430,42 @@ describe("moteur de règles", () => {
     ).toBe(0);
   });
 
-  it("prime facturée : la règle est livrée désactivée ; activée, elle échoue proprement tant que la file de validation n'existe pas", async () => {
+  it("prime facturée : la règle est active et propose une pièce comptable dans la file de validation de la fiduciaire", async () => {
     const client = await creerClient({
       nom: "Prime SA",
       consentement: "signe",
       affectations: { fiduciaire: fiduciaire.id },
     });
     const prime = { montant: 1200, dateFacture: "2026-11-01", assureur: "Assureur Fictif" };
-    const e1 = await creerEvenement(client.id, "prime_facturee", prime);
-    expect((await traiterEvenement(e1.id)).declenchements).toEqual([]);
-    await migrator.regle.update({
-      where: { code: "prime_facturee_piece_comptable" },
-      data: { active: true },
+    const e = await creerEvenement(client.id, "prime_facturee", prime);
+    const bilan = await traiterEvenement(e.id);
+    expect(bilan.statut).toBe("traite");
+    expect(bilan.declenchements).toEqual([
+      { regle: "prime_facturee_piece_comptable", statut: "cree" },
+    ]);
+    const element = await migrator.elementValidation.findFirstOrThrow({
+      where: { clientId: client.id },
+      include: { declenchement: { select: { resultatType: true, resultatId: true } } },
     });
-    const e2 = await creerEvenement(client.id, "prime_facturee", prime);
-    const bilan = await traiterEvenement(e2.id);
-    expect(bilan.statut).toBe("erreur");
-    expect(bilan.declenchements[0]).toMatchObject({
-      statut: "erreur",
-      message: expect.stringContaining("étape 6"),
+    expect(element).toMatchObject({
+      type: "piece_comptable",
+      origine: "regle",
+      statut: "a_traiter",
+      entiteId: entites.fiduciaire.id,
+      donnees: { montant: 1200, compteDebit: "6300", compteCredit: "2000", codeTva: "exonere" },
     });
-    await migrator.regle.update({
-      where: { code: "prime_facturee_piece_comptable" },
-      data: { active: false },
+    expect(element.declenchement).toEqual({
+      resultatType: "element_validation",
+      resultatId: element.id,
     });
+    // Sans mandat comptabilité, la règle est ignorée.
+    const sansMandat = await creerClient({
+      nom: "Sans Mandat SA",
+      consentement: "signe",
+      services: { courtage: ["assurances_choses"] },
+    });
+    const e2 = await creerEvenement(sansMandat.id, "prime_facturee", prime);
+    expect((await traiterEvenement(e2.id)).declenchements[0]?.statut).toBe("ignore_condition");
   });
 
   it("ouvrir une société crée l'événement interne « société créée » et l'opportunité Netzys quand le consentement est signé", async () => {

@@ -10,6 +10,19 @@ describe("construireMenu", () => {
       libelles(construireMenu({ actif: true, role: "courtier", entites: ["courtage"] })),
     ).toEqual(["Accueil", "Clients", "Mes tâches", "Pipeline", "Échéances", "Courtage"]);
   });
+  it("un fiduciaire voit en plus la file de validation", () => {
+    expect(
+      libelles(construireMenu({ actif: true, role: "fiduciaire", entites: ["fiduciaire"] })),
+    ).toEqual([
+      "Accueil",
+      "Clients",
+      "Mes tâches",
+      "Pipeline",
+      "Échéances",
+      "Validation",
+      "Fiduciaire",
+    ]);
+  });
   it("un informaticien voit l'informatique", () => {
     expect(
       libelles(construireMenu({ actif: true, role: "informaticien", entites: ["informatique"] })),

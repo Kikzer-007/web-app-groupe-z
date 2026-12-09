@@ -99,7 +99,7 @@ test("la direction règle un seuil, désactive puis réactive une règle, export
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Règles d'automatisation");
   await expect(
     page.getByRole("row", { name: /Prime facturée → pièce comptable à valider/ }),
-  ).toContainText("Inactive");
+  ).toContainText("Active");
   await accessible(page);
 
   await page.getByRole("link", { name: "Nouvel actif immobilisé → assurance du bien" }).click();

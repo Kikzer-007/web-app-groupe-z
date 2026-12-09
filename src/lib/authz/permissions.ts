@@ -34,7 +34,9 @@ export type Permission =
   | "regle.gerer"
   | "opportunite.gerer"
   | "echeance.gerer"
-  | "piece.demander";
+  | "piece.demander"
+  | "validation.traiter"
+  | "sync.lire";
 
 /** Toutes les permissions hors entités, pour les écrans d'administration et la validation. */
 export const PERMISSIONS: readonly Exclude<Permission, PermissionEntite>[] = [
@@ -63,6 +65,8 @@ export const PERMISSIONS: readonly Exclude<Permission, PermissionEntite>[] = [
   "opportunite.gerer",
   "echeance.gerer",
   "piece.demander",
+  "validation.traiter",
+  "sync.lire",
 ];
 
 /** Vrai si `valeur` est une permission connue hors entités (validation des saisies et de la base). */
@@ -107,6 +111,8 @@ export const LIBELLES_PERMISSIONS: Readonly<Record<Exclude<Permission, Permissio
     "opportunite.gerer": "Gérer les opportunités (pipeline) et recommander",
     "echeance.gerer": "Gérer les échéances et leurs relances",
     "piece.demander": "Demander des pièces au client et les valider",
+    "validation.traiter": "Traiter la file de validation (écritures Abacus)",
+    "sync.lire": "Consulter les ordres externes et les synchronisations",
   };
 
 /** Sensibilité d'un document → permission requise (normale : aucune). */
@@ -146,7 +152,8 @@ export function entiteDePermission(p: PermissionEntite): EntiteCode {
  * Phase 3 (docs/plans/phase-3.md §10) : les rôles métier signalent des
  * événements, gèrent les opportunités, les échéances et les demandes de
  * pièces ; le back-office lit les règles ; la direction et l'administrateur
- * les règlent.
+ * les règlent. La fiduciaire traite la file de validation (étape 6) ;
+ * l'administrateur consulte les ordres externes.
  */
 const METIER: readonly Permission[] = [
   "client.lire",
@@ -166,7 +173,12 @@ const METIER: readonly Permission[] = [
 
 export const MATRICE: Readonly<Record<RoleCode, readonly Permission[]>> = {
   courtier: [...METIER, "sensibilite.sante.lire"],
-  fiduciaire: [...METIER, "sensibilite.salaire.lire", "sensibilite.fiscal.lire"],
+  fiduciaire: [
+    ...METIER,
+    "sensibilite.salaire.lire",
+    "sensibilite.fiscal.lire",
+    "validation.traiter",
+  ],
   informaticien: [...METIER],
   back_office: [...METIER, "document.supprimer", "regle.lire"],
   direction: [
@@ -187,5 +199,6 @@ export const MATRICE: Readonly<Record<RoleCode, readonly Permission[]>> = {
     "nlpd.effacer",
     "regle.lire",
     "regle.gerer",
+    "sync.lire",
   ],
 };

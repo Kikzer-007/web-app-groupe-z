@@ -66,6 +66,8 @@ model Entite {
   opportunites         Opportunite[]
   echeances            Echeance[]
   demandesPiece        DemandePiece[]
+  elementsValidation   ElementValidation[]
+  ordresExternes       OrdreExterne[]
 
   @@map("entite")
 }
@@ -139,6 +141,9 @@ model Utilisateur {
   echeancesResponsable     Echeance[]              @relation("EcheanceResponsable")
   echeancesCreees          Echeance[]              @relation("EcheanceCreePar")
   demandesPiece            DemandePiece[]
+  elementsCrees            ElementValidation[]     @relation("ElementCreePar")
+  elementsTraites          ElementValidation[]     @relation("ElementTraitePar")
+  ordresApprouves          OrdreExterne[]
 
   @@index([roleId])
   @@map("utilisateur")
@@ -258,6 +263,8 @@ model Client {
   opportunites         Opportunite[]
   echeances            Echeance[]
   demandesPiece        DemandePiece[]
+  elementsValidation   ElementValidation[]
+  ordresExternes       OrdreExterne[]
 
   @@index([email])
   @@index([nomFamille, dateNaissance])
@@ -761,12 +768,13 @@ model DeclenchementRegle {
   message       String?
   createdAt     DateTime            @default(now()) @map("created_at")
 
-  regle        Regle           @relation(fields: [regleId], references: [id], onDelete: Cascade)
-  evenement    EvenementMetier @relation(fields: [evenementId], references: [id], onDelete: Cascade)
-  client       Client          @relation(fields: [clientId], references: [id], onDelete: Cascade)
-  entiteCible  Entite          @relation(fields: [entiteCibleId], references: [id], onDelete: Restrict)
+  regle        Regle               @relation(fields: [regleId], references: [id], onDelete: Cascade)
+  evenement    EvenementMetier     @relation(fields: [evenementId], references: [id], onDelete: Cascade)
+  client       Client              @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  entiteCible  Entite              @relation(fields: [entiteCibleId], references: [id], onDelete: Restrict)
   opportunites Opportunite[]
   taches       Tache[]
+  elements     ElementValidation[]
 
   @@unique([regleId, evenementId])
   @@index([clientId])
@@ -1025,6 +1033,112 @@ model JournalAudit {
 // Ces tables ne sont pas soumises à RLS ni aux triggers d'audit : seul
 // better-auth y accède, et les connexions sont journalisées par l'application.
 // ---------------------------------------------------------------------------
+
+// ---------------------------------------------------------------------------
+// Phase 3, étape 6 : file de validation et ordres externes. Un élément à
+// valider (pièce comptable, adresse ou débiteur Abacus, valeur de salaire) est
+// proposé par une règle ou saisi à la main ; un fiduciaire le valide, le
+// corrige ou le rejette. Valider fige la charge utile dans un ordre externe
+// que Windmill consomme (phase 2 reportée). Un élément rejeté ne crée jamais
+// d'ordre ; un ordre en échec ramène l'élément dans la file.
+// ---------------------------------------------------------------------------
+
+enum TypeElementValidation {
+  piece_comptable
+  adresse_abacus
+  debiteur_abacus
+  valeur_salaire
+}
+
+enum OrigineElement {
+  regle
+  manuelle
+}
+
+enum StatutElement {
+  a_traiter
+  valide
+  modifie
+  rejete
+}
+
+enum SystemeOrdre {
+  abacus
+  zammad
+}
+
+enum StatutOrdre {
+  en_attente
+  pris_en_charge
+  confirme
+  echec
+}
+
+model ElementValidation {
+  id               String                @id @default(uuid(7))
+  type             TypeElementValidation
+  clientId         String                @map("client_id")
+  entiteId         String                @map("entite_id")
+  origine          OrigineElement
+  declenchementId  String?               @map("declenchement_id")
+  creeParId        String?               @map("cree_par_id")
+  /// Données proposées, validées par le schéma zod du type (jamais modifiées après création).
+  donnees          Json
+  /// Données corrigées par le valideur quand l'élément est « modifié » (le diff se lit contre `donnees`).
+  donneesCorrigees Json?                 @map("donnees_corrigees")
+  statut           StatutElement         @default(a_traiter)
+  traiteParId      String?               @map("traite_par_id")
+  traiteLe         DateTime?             @map("traite_le")
+  /// Motif du rejet (obligatoire pour `rejete`).
+  motif            String?
+  /// Dernier ordre externe créé pour cet élément ; reste renseigné quand l'ordre a échoué.
+  ordreExterneId   String?               @map("ordre_externe_id")
+  createdAt        DateTime              @default(now()) @map("created_at")
+  updatedAt        DateTime              @updatedAt @map("updated_at")
+
+  client        Client              @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  entite        Entite              @relation(fields: [entiteId], references: [id], onDelete: Restrict)
+  declenchement DeclenchementRegle? @relation(fields: [declenchementId], references: [id], onDelete: SetNull)
+  creePar       Utilisateur?        @relation("ElementCreePar", fields: [creeParId], references: [id], onDelete: SetNull)
+  traitePar     Utilisateur?        @relation("ElementTraitePar", fields: [traiteParId], references: [id], onDelete: SetNull)
+  ordre         OrdreExterne?       @relation(fields: [ordreExterneId], references: [id], onDelete: SetNull)
+
+  @@index([entiteId, statut, createdAt])
+  @@index([clientId])
+  @@index([declenchementId])
+  @@index([ordreExterneId])
+  @@map("element_validation")
+}
+
+model OrdreExterne {
+  id            String       @id @default(uuid(7))
+  systeme       SystemeOrdre
+  /// Type d'écriture dans le système maître (vaut le type de l'élément pour Abacus).
+  type          String
+  clientId      String       @map("client_id")
+  entiteId      String       @map("entite_id")
+  /// Charge utile figée au moment de la validation.
+  chargeUtile   Json         @map("charge_utile")
+  approuveParId String       @map("approuve_par_id")
+  approuveLe    DateTime     @map("approuve_le")
+  statut        StatutOrdre  @default(en_attente)
+  tentatives    Int          @default(0)
+  /// Réponse du système maître : identifiant créé, ou message d'erreur.
+  reponse       Json?
+  windmillJobId String?      @map("windmill_job_id")
+  confirmeLe    DateTime?    @map("confirme_le")
+  createdAt     DateTime     @default(now()) @map("created_at")
+  updatedAt     DateTime     @updatedAt @map("updated_at")
+
+  client      Client              @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  entite      Entite              @relation(fields: [entiteId], references: [id], onDelete: Restrict)
+  approuvePar Utilisateur         @relation(fields: [approuveParId], references: [id], onDelete: Restrict)
+  elements    ElementValidation[]
+
+  @@index([statut, createdAt])
+  @@index([clientId])
+  @@map("ordre_externe")
+}
 
 model AuthUser {
   id            String   @id
