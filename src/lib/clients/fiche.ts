@@ -74,14 +74,3 @@ export async function chargerHistorique(db: DbContextuel, clientId: string) {
   ]);
   return { activites, journal };
 }
-
-export async function chargerDocuments(db: DbContextuel, clientId: string) {
-  return db.document.findMany({
-    where: { clientId, supprimeLe: null },
-    include: {
-      entite: { select: { code: true } },
-      deposePar: { select: { prenom: true, nom: true } },
-    },
-    orderBy: { createdAt: "desc" },
-  });
-}

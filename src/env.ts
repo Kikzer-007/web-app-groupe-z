@@ -67,6 +67,20 @@ const schema = z.object({
   GRAPH_TENANT_ID: optionnelle(z.string().min(1)),
   GRAPH_CLIENT_ID: optionnelle(z.string().min(1)),
   GRAPH_CLIENT_SECRET: optionnelle(z.string().min(1)),
+
+  /**
+   * Fichiers des documents (src/lib/documents/stockage) : `local` (disque,
+   * `DOCUMENTS_RACINE`) ou `s3` (stockage objet compatible S3, variables S3_*).
+   */
+  DOCUMENTS_STOCKAGE: z.enum(["local", "s3"]).default("local"),
+  /** Dossier des fichiers en stockage local (hors dépôt ; volume Docker en production). */
+  DOCUMENTS_RACINE: z.string().trim().min(1).default("./stockage-documents"),
+  /** Point d'accès S3, ex. https://<projet>.storage.supabase.co/storage/v1/s3 */
+  S3_ENDPOINT: optionnelle(z.url()),
+  S3_REGION: optionnelle(z.string().min(1)),
+  S3_BUCKET: optionnelle(z.string().min(1)),
+  S3_ACCESS_KEY_ID: optionnelle(z.string().min(1)),
+  S3_SECRET_ACCESS_KEY: optionnelle(z.string().min(1)),
 });
 
 const schemaVerifie = schema.superRefine((e, ctx) => {
@@ -94,6 +108,19 @@ const schemaVerifie = schema.superRefine((e, ctx) => {
           path: [cle],
           message: "requis avec COURRIEL_FOURNISSEUR=microsoft-graph",
         });
+      }
+    }
+  }
+  if (e.DOCUMENTS_STOCKAGE === "s3") {
+    for (const cle of [
+      "S3_ENDPOINT",
+      "S3_REGION",
+      "S3_BUCKET",
+      "S3_ACCESS_KEY_ID",
+      "S3_SECRET_ACCESS_KEY",
+    ] as const) {
+      if (!e[cle]) {
+        ctx.addIssue({ code: "custom", path: [cle], message: "requis avec DOCUMENTS_STOCKAGE=s3" });
       }
     }
   }

@@ -6,20 +6,19 @@ import type { EntiteCode } from "@/generated/prisma/enums";
 import { ApercuFiche } from "@/components/clients/apercu-fiche";
 import { ConsentementsFiche } from "@/components/clients/consentements-fiche";
 import { FormulaireActivite } from "@/components/clients/formulaire-activite";
+import { DocumentsFiche } from "@/components/documents/documents-fiche";
 import { EnTeteFiche } from "@/components/clients/en-tete-fiche";
 import { HistoriqueFiche } from "@/components/clients/historique-fiche";
 import { OngletsFiche } from "@/components/clients/onglets-fiche";
 import { FormulaireTache } from "@/components/taches/formulaire-tache";
 import { ListeTaches } from "@/components/taches/liste-taches";
-import { Badge } from "@/components/ui/badge";
 import { journaliserLecture } from "@/lib/audit";
 import { ENTITES_UI } from "@/lib/auth/libelles";
 import { exiger, permissionEntite } from "@/lib/authz";
-import { chargerDocuments, chargerFiche, chargerHistorique } from "@/lib/clients/fiche";
-import { LIBELLES_CATEGORIE_DOCUMENT, LIBELLES_SENSIBILITE } from "@/lib/clients/referentiels";
+import { chargerFiche, chargerHistorique } from "@/lib/clients/fiche";
 import { schemaOnglet } from "@/lib/clients/schema-fiche";
 import { chargerTextesEnVigueur } from "@/lib/consentements/service";
-import { formaterDate } from "@/lib/format";
+import { chargerConsentementsSansScan, chargerDocumentsClient } from "@/lib/documents/service";
 import { chargerCollaborateurs, chargerTachesClient } from "@/lib/taches/service";
 import {
   ajouterIdentifiantAction,
@@ -34,6 +33,7 @@ import {
   signerConsentementAction,
 } from "./consentements/actions";
 import { ajouterActiviteAction } from "./activites/actions";
+import { deposerDocumentAction, supprimerDocumentAction } from "./documents/actions";
 import { changerStatutTacheAction, creerTacheAction } from "../../taches/actions";
 
 const schemaParams = z.object({ id: z.uuid() });
@@ -42,6 +42,7 @@ const schemaRecherche = z.object({
   message: z.string().max(200).optional(),
   erreur: z.string().max(200).optional(),
   ouvert: z.string().optional(),
+  apercu: z.uuid().optional().catch(undefined),
 });
 
 type Props = {
@@ -93,6 +94,10 @@ export default async function PageClient({ params, searchParams }: Props) {
     utilisateur.permissions.includes("activite.gerer") && client.statut !== "efface";
   const peutGererTaches =
     utilisateur.permissions.includes("tache.gerer") && client.statut !== "efface";
+  const peutDeposer =
+    utilisateur.permissions.includes("document.ecrire") && client.statut !== "efface";
+  const peutSupprimerDocuments =
+    utilisateur.permissions.includes("document.supprimer") && client.statut !== "efface";
   const peutGererConsentements =
     utilisateur.permissions.includes("consentement.gerer") && client.statut !== "efface";
 
@@ -176,7 +181,16 @@ export default async function PageClient({ params, searchParams }: Props) {
               peutGerer={peutGererTaches}
             />
           ) : null}
-          {onglet === "documents" ? <Documents clientId={client.id} db={db} /> : null}
+          {onglet === "documents" ? (
+            <Documents
+              clientId={client.id}
+              db={db}
+              entites={utilisateur.entites}
+              apercu={recherche.apercu}
+              peutDeposer={peutDeposer}
+              peutSupprimer={peutSupprimerDocuments}
+            />
+          ) : null}
           {onglet === "consentements" ? (
             <ConsentementsFiche
               client={client}
@@ -262,45 +276,32 @@ async function TachesClient({
 async function Documents({
   clientId,
   db,
+  entites,
+  apercu,
+  peutDeposer,
+  peutSupprimer,
 }: {
   clientId: string;
-  db: Parameters<typeof chargerDocuments>[0];
+  db: Parameters<typeof chargerDocumentsClient>[0];
+  entites: readonly EntiteCode[];
+  apercu: string | undefined;
+  peutDeposer: boolean;
+  peutSupprimer: boolean;
 }) {
-  const documents = await chargerDocuments(db, clientId);
+  const [documents, consentements] = await Promise.all([
+    chargerDocumentsClient(db, clientId),
+    peutDeposer ? chargerConsentementsSansScan(db, clientId) : Promise.resolve([]),
+  ]);
   return (
-    <section aria-labelledby="titre-documents">
-      <h2 id="titre-documents" className="text-lg font-semibold">
-        Documents
-      </h2>
-      <p className="text-muted-foreground mt-1 text-xs">
-        Le dépôt, le téléchargement et l&apos;aperçu arrivent à l&apos;étape 7 de la phase 1. Vous
-        ne voyez que les documents de vos entités et des sensibilités que vous pouvez lire.
-      </p>
-      {documents.length === 0 ? (
-        <p className="text-muted-foreground mt-3 text-sm">Aucun document visible.</p>
-      ) : (
-        <ul className="divide-border mt-3 divide-y" aria-label="Documents">
-          {documents.map((d) => (
-            <li
-              key={d.id}
-              className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm"
-            >
-              <span>
-                <span className="font-medium">{d.nom}</span>
-                <span className="text-muted-foreground">
-                  {" · "}
-                  {LIBELLES_CATEGORIE_DOCUMENT[d.categorie]} · {formaterDate(d.createdAt)} ·{" "}
-                  {d.deposePar.prenom} {d.deposePar.nom}
-                  {d.entite ? ` · ${ENTITES_UI[d.entite.code].libelle}` : ""}
-                </span>
-              </span>
-              {d.sensibilite !== "normale" ? (
-                <Badge variant="destructive">{LIBELLES_SENSIBILITE[d.sensibilite]}</Badge>
-              ) : null}
-            </li>
-          ))}
-        </ul>
-      )}
-    </section>
+    <DocumentsFiche
+      clientId={clientId}
+      documents={documents}
+      consentements={consentements}
+      entites={entites}
+      apercu={apercu}
+      peutDeposer={peutDeposer}
+      peutSupprimer={peutSupprimer}
+      actions={{ deposer: deposerDocumentAction, supprimer: supprimerDocumentAction }}
+    />
   );
 }

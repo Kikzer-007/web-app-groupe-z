@@ -130,3 +130,30 @@ describe("env — courriel", () => {
     await expect(import("@/env")).rejects.toThrow(/COURRIEL_EXPEDITEUR/);
   });
 });
+
+describe("env — documents", () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.resetModules();
+  });
+
+  const base = () => {
+    vi.stubEnv("DATABASE_URL", "postgresql://u:p@localhost:5432/db");
+    vi.stubEnv("AUTH_SECRET", "x".repeat(32));
+    vi.stubEnv("AUTH_OIDC_FOURNISSEUR", "mock");
+  };
+
+  it("stocke sur disque par défaut", async () => {
+    base();
+    const { env } = await import("@/env");
+    expect(env.DOCUMENTS_STOCKAGE).toBe("local");
+    expect(env.DOCUMENTS_RACINE).toBe("./stockage-documents");
+  });
+
+  it("exige les variables S3 avec DOCUMENTS_STOCKAGE=s3", async () => {
+    base();
+    vi.stubEnv("DOCUMENTS_STOCKAGE", "s3");
+    vi.stubEnv("S3_ENDPOINT", "https://projet.storage.supabase.co/storage/v1/s3");
+    await expect(import("@/env")).rejects.toThrow(/S3_REGION[\s\S]*S3_SECRET_ACCESS_KEY/);
+  });
+});
