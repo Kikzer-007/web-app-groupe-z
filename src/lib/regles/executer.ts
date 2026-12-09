@@ -54,7 +54,7 @@ const json = (d: Record<string, unknown> | undefined) => d as Prisma.InputJsonOb
 
 type Destinataire = { utilisateurId: string; via: "affectation" | "responsable_defaut" } | null;
 
-async function trouverDestinataire(
+export async function trouverDestinataire(
   tx: DbTransaction,
   clientId: string,
   entiteCibleId: string,

@@ -19,7 +19,8 @@ export type ElementMenu = {
     | "informatique"
     | "administration"
     | "journal"
-    | "regles";
+    | "regles"
+    | "pipeline";
 };
 
 export type SectionMenu = { titre?: string; elements: ElementMenu[] };
@@ -36,6 +37,9 @@ export function construireMenu(acteur: Acteur): SectionMenu[] {
   }
   if (decider(acteur, "tache.gerer").ok) {
     general.push({ href: "/taches", libelle: "Mes tâches", icone: "taches" });
+  }
+  if (decider(acteur, "opportunite.gerer").ok) {
+    general.push({ href: "/pipeline", libelle: "Pipeline", icone: "pipeline" });
   }
   const sections: SectionMenu[] = [{ elements: general }];
 

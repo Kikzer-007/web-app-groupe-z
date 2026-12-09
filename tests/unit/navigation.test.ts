@@ -8,12 +8,12 @@ describe("construireMenu", () => {
   it("un courtier voit l'accueil et le courtage seulement", () => {
     expect(
       libelles(construireMenu({ actif: true, role: "courtier", entites: ["courtage"] })),
-    ).toEqual(["Accueil", "Clients", "Mes tâches", "Courtage"]);
+    ).toEqual(["Accueil", "Clients", "Mes tâches", "Pipeline", "Courtage"]);
   });
   it("un informaticien voit l'informatique", () => {
     expect(
       libelles(construireMenu({ actif: true, role: "informaticien", entites: ["informatique"] })),
-    ).toEqual(["Accueil", "Clients", "Mes tâches", "Informatique"]);
+    ).toEqual(["Accueil", "Clients", "Mes tâches", "Pipeline", "Informatique"]);
   });
   it("la direction voit les trois entités, le journal et les règles, pas l'administration", () => {
     expect(
@@ -28,6 +28,7 @@ describe("construireMenu", () => {
       "Accueil",
       "Clients",
       "Mes tâches",
+      "Pipeline",
       "Courtage",
       "Fiduciaire",
       "Informatique",
