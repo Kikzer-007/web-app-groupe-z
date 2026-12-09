@@ -1,11 +1,11 @@
 /**
  * Règle ESLint locale : toute route API (src/app/api/**\/route.ts) doit être
- * protégée par `withAuthz` (collaborateur connecté) ou `withServiceToken`
- * (Windmill), sauf la liste blanche ci-dessous.
+ * protégée par `withAuthz` (collaborateur connecté), `withServiceToken`
+ * (Windmill) ou `withCronSecret` (planificateur Vercel), sauf la liste blanche ci-dessous.
  */
 const LISTE_BLANCHE = [/\/api\/auth\/\[\.\.\.all\]\/route\.ts$/, /\/api\/health\/route\.ts$/];
 const MODULES_PROTECTION = new Set(["@/lib/authz", "@/lib/integration"]);
-const FONCTIONS_PROTECTION = new Set(["withAuthz", "withServiceToken"]);
+const FONCTIONS_PROTECTION = new Set(["withAuthz", "withServiceToken", "withCronSecret"]);
 
 /** @type {import("eslint").Rule.RuleModule} */
 export const routeProtegee = {
@@ -15,7 +15,7 @@ export const routeProtegee = {
     schema: [],
     messages: {
       nonProtegee:
-        "Route API sans protection : envelopper les handlers avec withAuthz (@/lib/authz) ou withServiceToken (@/lib/integration), ou l'ajouter à la liste blanche de regles-eslint/route-protegee.mjs.",
+        "Route API sans protection : envelopper les handlers avec withAuthz (@/lib/authz), withServiceToken ou withCronSecret (@/lib/integration), ou l'ajouter à la liste blanche de regles-eslint/route-protegee.mjs.",
     },
   },
   create(context) {

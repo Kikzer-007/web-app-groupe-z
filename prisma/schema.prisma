@@ -460,26 +460,31 @@ enum TacheStatut {
 }
 
 model Tache {
-  id            String      @id @default(uuid(7))
-  clientId      String?     @map("client_id")
-  entiteId      String?     @map("entite_id")
-  titre         String
-  description   String?
-  echeance      DateTime?   @db.Date
-  priorite      Priorite    @default(normale)
-  statut        TacheStatut @default(a_faire)
-  responsableId String      @map("responsable_id")
-  creeParId     String      @map("cree_par_id")
-  termineeLe    DateTime?   @map("terminee_le")
-  createdAt     DateTime    @default(now()) @map("created_at")
-  updatedAt     DateTime    @updatedAt @map("updated_at")
+  id              String      @id @default(uuid(7))
+  clientId        String?     @map("client_id")
+  entiteId        String?     @map("entite_id")
+  titre           String
+  description     String?
+  echeance        DateTime?   @db.Date
+  priorite        Priorite    @default(normale)
+  statut          TacheStatut @default(a_faire)
+  responsableId   String      @map("responsable_id")
+  /// Nul : tâche créée par le moteur de règles (voir `declenchementId`).
+  creeParId       String?     @map("cree_par_id")
+  /// Déclenchement de règle à l'origine de la tâche (phase 3).
+  declenchementId String?     @map("declenchement_id")
+  termineeLe      DateTime?   @map("terminee_le")
+  createdAt       DateTime    @default(now()) @map("created_at")
+  updatedAt       DateTime    @updatedAt @map("updated_at")
 
-  client      Client?     @relation(fields: [clientId], references: [id], onDelete: Cascade)
-  entite      Entite?     @relation(fields: [entiteId], references: [id], onDelete: Restrict)
-  responsable Utilisateur @relation("TacheResponsable", fields: [responsableId], references: [id], onDelete: Restrict)
-  creePar     Utilisateur @relation("TacheCreePar", fields: [creeParId], references: [id], onDelete: Restrict)
+  client        Client?             @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  entite        Entite?             @relation(fields: [entiteId], references: [id], onDelete: Restrict)
+  responsable   Utilisateur         @relation("TacheResponsable", fields: [responsableId], references: [id], onDelete: Restrict)
+  creePar       Utilisateur?        @relation("TacheCreePar", fields: [creeParId], references: [id], onDelete: Restrict)
+  declenchement DeclenchementRegle? @relation(fields: [declenchementId], references: [id], onDelete: SetNull)
 
   @@index([responsableId, statut, echeance])
+  @@index([declenchementId])
   @@index([clientId])
   @@index([entiteId])
   @@map("tache")
@@ -750,6 +755,7 @@ model DeclenchementRegle {
   client       Client          @relation(fields: [clientId], references: [id], onDelete: Cascade)
   entiteCible  Entite          @relation(fields: [entiteCibleId], references: [id], onDelete: Restrict)
   opportunites Opportunite[]
+  taches       Tache[]
 
   @@unique([regleId, evenementId])
   @@index([clientId])
