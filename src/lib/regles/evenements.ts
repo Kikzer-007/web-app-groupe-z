@@ -1,5 +1,12 @@
 import { z } from "zod";
-import type { EntiteCode, SourceEvenement, TypeEvenement } from "@/generated/prisma/enums";
+import type {
+  ActionRegle,
+  EntiteCode,
+  SourceEvenement,
+  StatutDeclenchement,
+  StatutTraitement,
+  TypeEvenement,
+} from "@/generated/prisma/enums";
 import { formaterMontant } from "@/lib/format";
 
 /**
@@ -278,3 +285,25 @@ function dateSuisse(v: unknown): string {
 export function cleSaisie(uuid: string): string {
   return `saisie:${uuid}`;
 }
+
+export const LIBELLES_STATUT_TRAITEMENT: Readonly<Record<StatutTraitement, string>> = {
+  a_traiter: "À traiter",
+  traite: "Traité",
+  erreur: "Erreur",
+};
+
+export const LIBELLES_STATUT_DECLENCHEMENT: Readonly<Record<StatutDeclenchement, string>> = {
+  cree: "Déclenchée",
+  ignore_sans_consentement: "Ignorée : pas de consentement",
+  ignore_condition: "Ignorée : condition non remplie",
+  ignore_doublon: "Ignorée : doublon",
+  ignore_inactive: "Ignorée : règle inactive",
+  erreur: "Erreur",
+};
+
+export const LIBELLES_ACTION_REGLE: Readonly<Record<ActionRegle, string>> = {
+  opportunite: "Opportunité",
+  tache: "Tâche",
+  alerte: "Alerte",
+  piece_validation: "Pièce à valider",
+};

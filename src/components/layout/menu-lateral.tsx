@@ -11,6 +11,7 @@ import {
   Shield,
   Umbrella,
   Users,
+  Workflow,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { ElementMenu, SectionMenu } from "./navigation";
@@ -24,6 +25,7 @@ const ICONES = {
   informatique: Monitor,
   administration: Shield,
   journal: ScrollText,
+  regles: Workflow,
 } as const;
 
 const ACCENTS: Record<NonNullable<ElementMenu["entite"]>, string> = {
