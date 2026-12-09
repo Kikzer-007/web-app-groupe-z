@@ -109,3 +109,65 @@ Réponse : 08.12.2026 : listes validées pour l'instant.
 
 Proposition : export par le back-office et la direction (limité aux entités de l'exportateur, sauf direction) ; effacement par la direction seulement, avec aperçu avant exécution. Faut-il une validation à deux personnes pour l'effacement ?
 Réponse : 08.12.2026 : export et effacement nLPD réservés au « super-admin », c'est-à-dire au rôle administrateur, et à personne d'autre ; pas de double validation. Écart assumé avec Q2 (l'administrateur accède alors aux données d'un client le temps de l'export, chaque export étant journalisé) ; voir docs/decisions.md.
+
+## Phase 2
+
+### Q19 — Brokinsoft : API, exports planifiés ou rien ?
+
+Aucune API publique n'est documentée par l'éditeur. Qu'avez-vous obtenu : (a) une API (documentation, URL, jeton, client de test), (b) des exports planifiés (format CSV ou Excel, colonnes, fréquence, lieu de dépôt : SFTP, dossier partagé, e-mail), (c) rien pour l'instant ? Les délais de résiliation et les échéances figurent-ils dans l'export ?
+**Recommandation :** demander en priorité les exports planifiés quotidiens (polices, sinistres, commissions) déposés sur un espace S3 ou SFTP en Suisse ; l'import est plus simple à sécuriser qu'un accès API et suffit au critère de recette. Sans réponse, le volet courtage ne peut pas être rempli sans ressaisie.
+Réponse :
+
+### Q20 — Abacus : utilisateur de service Q910, serveur et abonnement aux changements
+
+Il faut : l'URL du serveur Abacus (AbaCloud ou sur site) et sa version ; l'utilisateur de service créé dans **Q910** (Client-ID et Client-Secret, remis par un canal sûr, jamais par e-mail en clair) avec des droits en **lecture seule** sur les entités adresses, débiteurs, valeurs de salaire et comptes ; le numéro du **mandant de test** ; la liste des mandants à lire en production ; la confirmation, sur le Swagger du serveur (`/swagger-ui/index.html`), que l'abonnement aux changements (Subscribe / Consume / Acknowledge Changes) est disponible.
+**Recommandation :** un seul utilisateur de service dédié à la web-app, limité aux mandants concernés ; régénérer le secret si un doute existe sur sa diffusion.
+Réponse :
+
+### Q21 — Odoo (Netzys) : URL, base, version, formule et clé API
+
+Il faut : l'URL et le nom de la base ; la version d'Odoo (JSON-2 exige 19 ou plus) ; la **formule** (sur Odoo en ligne, l'API externe demande la formule **Custom** : sur Standard ou One App Free, aucune lecture n'est possible) ; un utilisateur dédié « web-app » en lecture seule et sa clé API (description « web-app groupe Z », durée fixée : proposer 12 mois et une rotation documentée) ; les modèles qui portent les contrats et abonnements (`sale.subscription`, commandes récurrentes ou module tiers).
+**Recommandation :** utilisateur interne sans mot de passe (connexion par clé seulement), droits limités aux contacts, ventes et factures en lecture.
+Réponse :
+
+### Q22 — Zammad (Netzys) : jeton, groupes, signature du webhook
+
+Il faut : l'URL de l'instance (SaaS zammad.com ou hébergée) ; un agent dédié « web-app » avec un jeton d'accès limité au droit `ticket.agent` en lecture sur les groupes concernés ; la liste des groupes de tickets à synchroniser ; un **jeton de signature HMAC** saisi dans le webhook Zammad (la web-app vérifie `X-Hub-Signature-256`) ; la confirmation que Zammad peut joindre l'URL de Windmill.
+**Recommandation :** un webhook « web-app » déclenché par deux triggers (création, mise à jour de ticket) ; le contenu des tickets n'est pas copié, seulement titre, statut, priorité, agent et dates.
+Réponse :
+
+### Q23 — Windmill : hébergement, espace de travail et synchronisation git
+
+Des données clients transitent par les workers Windmill. L'espace de travail actuel (`killianalewa`, cloud Windmill) est-il hébergé en Suisse ou dans l'UE ? Sinon, préférez-vous un Windmill auto-hébergé (Docker) chez l'hébergeur suisse retenu en Q6 ? Dans quel dossier Windmill placer les scripts (proposition : `f/groupe_z`) et activez-vous le git sync Windmill vers le dépôt (dossier `windmill/`) ?
+**Recommandation :** Windmill auto-hébergé en Suisse pour la production ; le cloud Windmill uniquement pour le développement avec données fictives, tant que sa région n'est pas confirmée par écrit.
+Réponse :
+
+### Q24 — Ligne externe sans aucun client correspondant : créer la fiche ?
+
+Quand un client d'un système maître ne correspond à aucune fiche web-app (ni identifiant, ni IDE, ni e-mail, ni nom + date de naissance), faut-il créer la fiche automatiquement (statut actif, entité de la source, identifiant externe posé, création journalisée) ou laisser la ligne « non rapprochée » jusqu'à une ouverture manuelle ?
+**Recommandation :** créer automatiquement quand la ligne porte au moins nom + (IDE ou e-mail ou date de naissance), sinon laisser non rapprochée ; c'est la seule façon d'atteindre « sans aucune ressaisie » pour les clients existants des trois entités.
+Réponse :
+
+### Q25 — Qui traite la file de validation ?
+
+Proposition : `validation.traiter` pour le back-office, la direction et l'administrateur ; un courtier, fiduciaire ou informaticien ne voit pas la file. Les décisions (lier, fusionner, rejeter) exigent aussi `client.ecrire`.
+**Recommandation :** back-office en premier (il connaît les fiches de tout le groupe), direction en relecture.
+Réponse :
+
+### Q26 — Visibilité des données externes financières
+
+La masse salariale (Abacus) sera protégée par `sensibilite.salaire.lire` (Q14). Les débiteurs (soldes ouverts, Abacus), les commissions (Brokinsoft) et les factures (Odoo) sont-ils visibles par tout collaborateur de l'entité, ou faut-il une permission dédiée ?
+**Recommandation :** débiteurs et factures visibles par l'entité (ce sont des données de suivi client) ; commissions visibles par les courtiers et la direction seulement (permission `commission.lire`).
+Réponse :
+
+### Q27 — Canal des alertes de synchronisation
+
+Deux échecs consécutifs d'une synchronisation alertent l'administrateur. Canal : e-mail via Microsoft Graph (nécessite la boîte dédiée de Q13), tâche dans la web-app, bannière sur l'écran des synchronisations ? Qui reçoit : le rôle administrateur, une adresse de groupe ?
+**Recommandation :** les trois ; l'e-mail reste en mode « journal » tant que Graph n'est pas configuré.
+Réponse :
+
+### Q28 — Fréquences de synchronisation
+
+Proposition : Abacus toutes les 5 minutes par abonnement (sinon lecture complète à 02:00) ; Brokinsoft à l'arrivée de l'export (ou 06:00) ; Odoo toutes les heures en incrémental, complet le dimanche ; Zammad en temps réel par webhook, complet chaque nuit. Ces fréquences conviennent-elles aux charges des serveurs maîtres ?
+**Recommandation :** partir de ces valeurs, ajustables sans code (plannings Windmill).
+Réponse :
