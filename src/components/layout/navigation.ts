@@ -13,6 +13,7 @@ export type ElementMenu = {
   icone:
     | "accueil"
     | "clients"
+    | "taches"
     | "courtage"
     | "fiduciaire"
     | "informatique"
@@ -31,6 +32,9 @@ export function construireMenu(acteur: Acteur): SectionMenu[] {
   const general: ElementMenu[] = [{ href: "/", libelle: "Accueil", icone: "accueil" }];
   if (decider(acteur, "client.lire").ok) {
     general.push({ href: "/clients", libelle: "Clients", icone: "clients" });
+  }
+  if (decider(acteur, "tache.gerer").ok) {
+    general.push({ href: "/taches", libelle: "Mes tâches", icone: "taches" });
   }
   const sections: SectionMenu[] = [{ elements: general }];
 

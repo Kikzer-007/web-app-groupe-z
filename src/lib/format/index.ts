@@ -45,3 +45,14 @@ export function formaterMontant(montant: number, options: { devise?: boolean } =
   const texte = `${negatif ? "-" : ""}${milliers}.${decimales}`;
   return options.devise ? `CHF ${texte}` : texte;
 }
+
+/**
+ * Nom d'un collaborateur, ou une mention neutre quand Row Level Security ne le
+ * laisse pas voir (collaborateur d'une autre entité) : Prisma renvoie alors
+ * `null` pour la relation, même déclarée obligatoire.
+ */
+export function nomCollaborateur(
+  personne: { prenom: string; nom: string } | null | undefined,
+): string {
+  return personne ? `${personne.prenom} ${personne.nom}` : "Collaborateur d'une autre entité";
+}

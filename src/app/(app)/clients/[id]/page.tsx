@@ -5,9 +5,12 @@ import { z } from "zod";
 import type { EntiteCode } from "@/generated/prisma/enums";
 import { ApercuFiche } from "@/components/clients/apercu-fiche";
 import { ConsentementsFiche } from "@/components/clients/consentements-fiche";
+import { FormulaireActivite } from "@/components/clients/formulaire-activite";
 import { EnTeteFiche } from "@/components/clients/en-tete-fiche";
 import { HistoriqueFiche } from "@/components/clients/historique-fiche";
 import { OngletsFiche } from "@/components/clients/onglets-fiche";
+import { FormulaireTache } from "@/components/taches/formulaire-tache";
+import { ListeTaches } from "@/components/taches/liste-taches";
 import { Badge } from "@/components/ui/badge";
 import { journaliserLecture } from "@/lib/audit";
 import { ENTITES_UI } from "@/lib/auth/libelles";
@@ -17,6 +20,7 @@ import { LIBELLES_CATEGORIE_DOCUMENT, LIBELLES_SENSIBILITE } from "@/lib/clients
 import { schemaOnglet } from "@/lib/clients/schema-fiche";
 import { chargerTextesEnVigueur } from "@/lib/consentements/service";
 import { formaterDate } from "@/lib/format";
+import { chargerCollaborateurs, chargerTachesClient } from "@/lib/taches/service";
 import {
   ajouterIdentifiantAction,
   ajouterLienAction,
@@ -29,6 +33,8 @@ import {
   revoquerConsentementAction,
   signerConsentementAction,
 } from "./consentements/actions";
+import { ajouterActiviteAction } from "./activites/actions";
+import { changerStatutTacheAction, creerTacheAction } from "../../taches/actions";
 
 const schemaParams = z.object({ id: z.uuid() });
 const schemaRecherche = z.object({
@@ -83,6 +89,10 @@ export default async function PageClient({ params, searchParams }: Props) {
   }
   const peutModifier =
     utilisateur.permissions.includes("client.ecrire") && client.statut !== "efface";
+  const peutGererActivites =
+    utilisateur.permissions.includes("activite.gerer") && client.statut !== "efface";
+  const peutGererTaches =
+    utilisateur.permissions.includes("tache.gerer") && client.statut !== "efface";
   const peutGererConsentements =
     utilisateur.permissions.includes("consentement.gerer") && client.statut !== "efface";
 
@@ -144,7 +154,27 @@ export default async function PageClient({ params, searchParams }: Props) {
           ) : null}
           {onglet in ENTITES_UI ? <VoletEntite code={onglet as EntiteCode} /> : null}
           {onglet === "historique" ? (
-            <HistoriqueFiche historique={await chargerHistorique(db, client.id)} />
+            <HistoriqueFiche
+              historique={await chargerHistorique(db, client.id)}
+              formulaireActivite={
+                peutGererActivites ? (
+                  <FormulaireActivite
+                    action={ajouterActiviteAction}
+                    clientId={client.id}
+                    entites={utilisateur.entites}
+                  />
+                ) : null
+              }
+            />
+          ) : null}
+          {onglet === "taches" ? (
+            <TachesClient
+              clientId={client.id}
+              db={db}
+              entites={utilisateur.entites}
+              utilisateurId={utilisateur.id}
+              peutGerer={peutGererTaches}
+            />
           ) : null}
           {onglet === "documents" ? <Documents clientId={client.id} db={db} /> : null}
           {onglet === "consentements" ? (
@@ -175,6 +205,56 @@ function VoletEntite({ code }: { code: EntiteCode }) {
       </h2>
       <p className="text-muted-foreground mt-1 text-sm">{ui.description}</p>
       <p className="mt-4 text-sm">Données disponibles en phase 2 (synchronisations Windmill).</p>
+    </section>
+  );
+}
+
+async function TachesClient({
+  clientId,
+  db,
+  entites,
+  utilisateurId,
+  peutGerer,
+}: {
+  clientId: string;
+  db: Parameters<typeof chargerTachesClient>[0];
+  entites: readonly EntiteCode[];
+  utilisateurId: string;
+  peutGerer: boolean;
+}) {
+  const retour = `/clients/${clientId}?onglet=taches`;
+  const [taches, collaborateurs] = await Promise.all([
+    chargerTachesClient(db, clientId),
+    peutGerer ? chargerCollaborateurs(db) : Promise.resolve([]),
+  ]);
+  return (
+    <section aria-labelledby="titre-taches" className="space-y-4">
+      <h2 id="titre-taches" className="text-lg font-semibold">
+        Tâches
+      </h2>
+      <p className="text-muted-foreground text-xs">
+        Tâches liées à ce client. Une tâche d&apos;entité n&apos;est visible que par les
+        collaborateurs de cette entité ; une tâche groupe par tous.
+      </p>
+      {peutGerer ? (
+        <FormulaireTache
+          action={creerTacheAction}
+          retour={retour}
+          clientId={clientId}
+          entites={entites}
+          collaborateurs={collaborateurs}
+          responsableParDefaut={utilisateurId}
+        />
+      ) : null}
+      <ListeTaches
+        taches={taches}
+        libelle="Tâches du client"
+        retour={retour}
+        action={changerStatutTacheAction}
+        peutGerer={peutGerer}
+        afficherClient={false}
+        vide="Aucune tâche pour ce client."
+      />
     </section>
   );
 }

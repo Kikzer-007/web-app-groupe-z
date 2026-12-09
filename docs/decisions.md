@@ -125,7 +125,7 @@ Chaque entrée : date, décision, raison, alternatives écartées.
 
 ## 08.12.2026 — Limitation de débit en mémoire par instance, interface stable
 
-**Décision :** `src/lib/securite/limiteur.ts` (fenêtre fixe par clé, en-têtes `RateLimit-*` et `Retry-After`) limite `/api/integration/*` par adresse IP (`INTEGRATION_LIMITE_PAR_MINUTE`, 120 par défaut). Les routes `/api/auth/*` sont limitées par better-auth (30 requêtes / 60 s). Le dépassement est journalisé (`debit_depasse`).
+**Décision :** `src/lib/securite/limiteur.ts` (fenêtre fixe par clé, en-têtes `RateLimit-*` et `Retry-After`) limite `/api/integration/*` par adresse IP (`INTEGRATION_LIMITE_PAR_MINUTE`, 120 par défaut). Les routes `/api/auth/*` sont limitées par better-auth (`AUTH_LIMITE_PAR_MINUTE`, 30 requêtes / 60 s par défaut ; la suite e2e, qui enchaîne toutes ses connexions depuis une seule adresse, relève le seuil dans `.env.test`). Le dépassement est journalisé (`debit_depasse`).
 **Raison :** en phase 0 un compteur par instance suffit ; il protège déjà d'un script emballé ou d'une force brute sur le jeton. Sur Vercel, chaque instance compte séparément : la protection reste par instance.
 **Ouvert :** le portail client (phase 3) exige une limite partagée entre instances ; prévoir une table PostgreSQL ou Redis derrière la même interface `Limiteur`.
 
@@ -216,3 +216,9 @@ Chaque entrée : date, décision, raison, alternatives écartées.
 **Décision :** `src/lib/courriel` expose une interface unique `Courriel` et deux implémentations : `journal` (défaut : rien n'est envoyé, log sans le corps du message) et `microsoft-graph` (`client_credentials`, `Mail.Send` depuis une boîte dédiée). Le choix se fait par `COURRIEL_FOURNISSEUR` ; `src/env.ts` exige les variables Graph quand il est sélectionné.
 **Raison :** Q13 veut la place pour l'envoi sans l'activer ; Microsoft 365 est déjà le tenant du groupe (SSO Entra), donc Graph évite un prestataire supplémentaire et un transfert hors du périmètre existant. L'implémentation est testée avec un `fetch` injecté, sans appel réseau.
 **Écarté :** SMTP (identifiants de boîte en clair, MFA contournée), un prestataire d'envoi transactionnel (données client vers un tiers hors Suisse/UE sans accord écrit).
+
+## 09.12.2026 — Tâches : statuts à transitions fermées, tri « échues d'abord », formulaires sans JavaScript
+
+**Décision :** une tâche passe par `a_faire → en_cours | terminee | annulee`, `en_cours → terminee | annulee | a_faire`, et se réouvre depuis `terminee` ou `annulee` ; `terminee_le` est posé à la fin et effacé à la réouverture. « Mes tâches » trie les échues en premier, puis par échéance, priorité et ancienneté. Les boutons de transition sont des formulaires `POST` vers une Server Action commune aux deux écrans, avec un chemin de retour relatif validé (`schemaRetour`). Le responsable d'une tâche se choisit parmi les collaborateurs que RLS laisse voir (même entité, ou tous pour la direction) ; une activité ou une tâche d'entité ne peut viser qu'une entité de l'auteur, et la base le revérifie.
+**Raison :** un cycle borné garde l'historique (journal d'audit par trigger) lisible et évite les états incohérents ; le tri « échues d'abord » est la demande du brief pour l'accueil ; les formulaires serveur restent accessibles au clavier et testables sans dépendre d'un état client. La saisie d'heure locale (`datetime-local`) est convertie en UTC côté serveur avec le fuseau Europe/Zurich, sans bibliothèque de dates.
+**Écarté :** glisser-déposer entre colonnes (Kanban), édition en ligne des tâches (phase ultérieure, docs/idees.md), rappels par e-mail (module courriel inactif en phase 1).
