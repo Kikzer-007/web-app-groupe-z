@@ -215,7 +215,11 @@ export async function ouvrirClient(
   // le moteur de règles tourne sous son propre acteur et n'empêche jamais l'ouverture.
   if (saisie.type === "societe") {
     await signalerSocieteCreee(
-      { id: resultat.id, raisonSociale: saisie.raisonSociale, formeJuridique: saisie.formeJuridique },
+      {
+        id: resultat.id,
+        raisonSociale: saisie.raisonSociale,
+        formeJuridique: saisie.formeJuridique,
+      },
       utilisateur.contexte.requete,
     );
   }
