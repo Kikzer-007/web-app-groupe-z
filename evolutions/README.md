@@ -11,5 +11,6 @@ Pour lancer une idée, on la valide, puis elle devient un plan dans `docs/plans/
 | [Revoir les événements](revue-evenements.md)                     | idée                     | Inventaire des 13 événements et 17 règles, fusions possibles, démarche pour ne garder que l'utile                                                                        |
 | [Séparer les prospects des clients](prospects-et-clients.md)     | idée                     | Un client a au moins un service, un prospect aucun ; prospects dans le pipeline sans fiche client, conversion à la signature                                             |
 | [Ajouter et gérer les services](catalogue-services.md)           | idée                     | Services saisis à l'ouverture, puis tenus à jour par Brokinsoft (courtage) ou par le responsable du mandat (fiduciaire) ; catalogue en base, une ligne datée par service |
+| [Relances automatiques au client](relances-client.md)            | idée à reporter          | Fonctionnement actuel expliqué (J-30, J-10, J-3 par courriel, cases cochées par défaut, rien n'est envoyé aujourd'hui) et points à décider avant d'activer l'envoi       |
 
 Les petites idées notées au fil des phases restent dans `docs/idees.md`.
