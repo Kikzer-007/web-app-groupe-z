@@ -1,6 +1,6 @@
 # Gestion des tâches : remplacer Asana ou cohabiter avec lui ?
 
-Statut : **idée, réflexion** (09.12.2026). Rien n'est codé ni décidé.
+Statut : **retenue** (09.12.2026) : gestion unique des tâches dans la web-app, remplacement progressif d'Asana, en commençant par les tâches dépendantes (lot 1). Pas encore planifiée ni codée ; les questions TA-1 à TA-9 restent ouvertes.
 
 ## Contexte
 
