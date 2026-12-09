@@ -1,6 +1,6 @@
 # Phase 2 — Intégrations Abacus, Brokinsoft et Netzys via Windmill — plan
 
-Statut : **proposé le 09.12.2026, en attente de validation**. Les questions Q19 à Q28 de `docs/questions.md` conditionnent la recette, pas le démarrage du développement (voir § 1).
+Statut : **reporté le 09.12.2026** (décision du client : les intégrations attendent ; le plan reste valable et sera repris plus tard). Les questions Q19 à Q28 de `docs/questions.md` restent ouvertes.
 
 Objectif : la fiche client affiche les polices, les mandats et les contrats informatiques sans aucune ressaisie. Hors périmètre : écriture dans Abacus ou Brokinsoft, règles de vente croisée.
 
