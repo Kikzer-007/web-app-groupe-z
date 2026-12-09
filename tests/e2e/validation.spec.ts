@@ -59,6 +59,8 @@ test("la fiduciaire saisit une pièce, la corrige et la valide ; Windmill échou
   page,
   request,
 }) => {
+  // L'attente de la fenêtre de débit (jusqu'à 61 s) dépasse le délai par défaut.
+  test.setTimeout(120_000);
   const client = await clientFiduciaire();
   await seConnecter(page, "fiduciaire@groupe-z.test");
   await attendreAccueil(page, "Fabien");

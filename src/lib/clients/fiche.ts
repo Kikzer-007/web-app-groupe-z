@@ -38,6 +38,17 @@ export async function chargerFiche(db: DbContextuel, id: string) {
         orderBy: { createdAt: "desc" },
       },
       creePar: { select: { prenom: true, nom: true } },
+      opportunites: {
+        where: { statut: { in: ["detectee", "proposee", "offre_en_cours"] } },
+        select: {
+          id: true,
+          titre: true,
+          service: true,
+          statut: true,
+          entite: { select: { code: true } },
+        },
+        orderBy: { createdAt: "desc" },
+      },
     },
   });
   return client;

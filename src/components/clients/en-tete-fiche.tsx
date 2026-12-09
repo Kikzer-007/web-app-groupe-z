@@ -8,7 +8,9 @@ import type { FicheClient } from "@/lib/clients/fiche";
 import { LIBELLES_STATUT_CLIENT, LIBELLES_SYSTEME_EXTERNE } from "@/lib/clients/referentiels";
 import { etatConsentement, libelleEtat, type TexteEnVigueur } from "@/lib/consentements/regles";
 import { formaterDate } from "@/lib/format";
+import { calculerPotentiel } from "@/lib/potentiel/score";
 import { BadgesEntites } from "./badges-entites";
+import { PotentielFiche } from "./potentiel-fiche";
 
 /**
  * En-tête de la fiche client groupe : identité, statut, entités, identifiants
@@ -19,12 +21,19 @@ export function EnTeteFiche({
   client,
   textes,
   peutModifier,
+  peutVoirPipeline,
 }: {
   client: FicheClient;
   textes: readonly TexteEnVigueur[];
   peutModifier: boolean;
+  peutVoirPipeline: boolean;
 }) {
   const consentement = etatConsentement(client.consentements, textes, "traitement_donnees");
+  const potentiel = calculerPotentiel(
+    { type: client.type, formeJuridique: client.formeJuridique },
+    client.entites.map((e) => ({ entite: e.entite.code, statut: e.statut, services: e.services })),
+    client.opportunites.map((o) => ({ entite: o.entite.code, service: o.service })),
+  );
   const conseillers = ORDRE_ENTITES.map((code) => ({
     code,
     personnes: client.affectations
@@ -138,6 +147,13 @@ export function EnTeteFiche({
           </dd>
         </div>
       </dl>
+      {client.statut !== "efface" ? (
+        <PotentielFiche
+          potentiel={potentiel}
+          opportunites={client.opportunites}
+          peutVoirPipeline={peutVoirPipeline}
+        />
+      ) : null}
     </header>
   );
 }

@@ -1,13 +1,19 @@
 import "server-only";
 import { Prisma, transactionPour, type ContexteAcces } from "@/lib/db";
 import type { EntiteCode } from "@/generated/prisma/enums";
+import { calculerPotentiel, type Niveau } from "@/lib/potentiel/score";
 import { interpreterRecherche, PAR_PAGE, type ParametresListe } from "./recherche";
 
 /**
  * Recherche des clients pour la liste. Le filtrage et le tri se font en SQL
  * (pg_trgm + unaccent via `app_normaliser`), sous le contexte RLS de
- * l'appelant ; les lignes affichées sont ensuite chargées par Prisma.
+ * l'appelant ; les lignes affichées sont ensuite chargées par Prisma. Le
+ * filtre « potentiel élevé » se calcule en TypeScript (pondérations dans
+ * src/lib/potentiel) sur les identifiants retenus par SQL, puis pagine.
  */
+
+/** Au-delà, le filtre « potentiel élevé » ne regarde que les premiers clients de l'ordre demandé. */
+const PLAFOND_POTENTIEL = 2000;
 
 export type LigneClient = {
   id: string;
@@ -21,6 +27,7 @@ export type LigneClient = {
   ide: string | null;
   entites: { code: EntiteCode; statut: "souhaite" | "actif" | "termine" }[];
   conseillers: { id: string; prenom: string; nom: string; entite: EntiteCode }[];
+  potentiel: { detenus: number; pertinents: number; niveau: Niveau };
 };
 
 export type ResultatListe = {
@@ -88,43 +95,72 @@ export async function rechercherClients(
   const ou = Prisma.join(conditions, " AND ");
   const decalage = (params.page - 1) * PAR_PAGE;
 
-  return transactionPour(ctx, async (tx) => {
-    const ids = await tx.$queryRaw<{ id: string; total: bigint }[]>(
-      Prisma.sql`SELECT c.id, count(*) OVER () AS total FROM client c
-        WHERE ${ou} ORDER BY ${ordre} LIMIT ${PAR_PAGE} OFFSET ${decalage}`,
+  const selection = {
+    id: true,
+    numeroGroupe: true,
+    nom: true,
+    type: true,
+    formeJuridique: true,
+    statut: true,
+    localite: true,
+    npa: true,
+    email: true,
+    ide: true,
+    entites: { select: { statut: true, services: true, entite: { select: { code: true } } } },
+    affectations: {
+      where: { role: "conseiller_principal" as const },
+      select: {
+        entite: { select: { code: true } },
+        utilisateur: { select: { id: true, prenom: true, nom: true } },
+      },
+    },
+  } satisfies Prisma.ClientSelect;
+  type ClientCharge = Prisma.ClientGetPayload<{ select: typeof selection }>;
+  const potentielDe = (c: ClientCharge) =>
+    calculerPotentiel(
+      { type: c.type, formeJuridique: c.formeJuridique },
+      c.entites.map((e) => ({ entite: e.entite.code, statut: e.statut, services: e.services })),
     );
-    const total = Number(ids[0]?.total ?? 0);
+
+  return transactionPour(ctx, async (tx) => {
+    let ids: { id: string }[];
+    let total: number;
+    if (params.potentiel === "eleve") {
+      const candidats = await tx.$queryRaw<{ id: string }[]>(
+        Prisma.sql`SELECT c.id FROM client c WHERE ${ou} ORDER BY ${ordre} LIMIT ${PLAFOND_POTENTIEL}`,
+      );
+      const charges = await tx.client.findMany({
+        where: { id: { in: candidats.map((l) => l.id) } },
+        select: selection,
+      });
+      const eleves = new Set(
+        charges.filter((c) => potentielDe(c).niveau === "eleve").map((c) => c.id),
+      );
+      const retenus = candidats.filter((l) => eleves.has(l.id));
+      total = retenus.length;
+      ids = retenus.slice(decalage, decalage + PAR_PAGE);
+    } else {
+      const page = await tx.$queryRaw<{ id: string; total: bigint }[]>(
+        Prisma.sql`SELECT c.id, count(*) OVER () AS total FROM client c
+          WHERE ${ou} ORDER BY ${ordre} LIMIT ${PAR_PAGE} OFFSET ${decalage}`,
+      );
+      total = Number(page[0]?.total ?? 0);
+      ids = page;
+    }
     const pages = Math.max(1, Math.ceil(total / PAR_PAGE));
     if (ids.length === 0) {
       return { lignes: [], total, page: params.page, pages };
     }
     const clients = await tx.client.findMany({
       where: { id: { in: ids.map((l) => l.id) } },
-      select: {
-        id: true,
-        numeroGroupe: true,
-        nom: true,
-        type: true,
-        statut: true,
-        localite: true,
-        npa: true,
-        email: true,
-        ide: true,
-        entites: { select: { statut: true, entite: { select: { code: true } } } },
-        affectations: {
-          where: { role: "conseiller_principal" },
-          select: {
-            entite: { select: { code: true } },
-            utilisateur: { select: { id: true, prenom: true, nom: true } },
-          },
-        },
-      },
+      select: selection,
     });
     const parId = new Map(clients.map((c) => [c.id, c]));
     const lignes: LigneClient[] = [];
     for (const { id } of ids) {
       const c = parId.get(id);
       if (!c) continue;
+      const potentiel = potentielDe(c);
       lignes.push({
         id: c.id,
         numeroGroupe: c.numeroGroupe,
@@ -142,6 +178,7 @@ export async function rechercherClients(
           nom: a.utilisateur.nom,
           entite: a.entite.code,
         })),
+        potentiel: { ...potentiel.score, niveau: potentiel.niveau },
       });
     }
     return { lignes, total, page: params.page, pages };
