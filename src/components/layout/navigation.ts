@@ -18,7 +18,8 @@ export type ElementMenu = {
     | "fiduciaire"
     | "informatique"
     | "administration"
-    | "journal";
+    | "journal"
+    | "regles";
 };
 
 export type SectionMenu = { titre?: string; elements: ElementMenu[] };
@@ -57,6 +58,13 @@ export function construireMenu(acteur: Acteur): SectionMenu[] {
   }
   if (decider(acteur, "utilisateur.gerer").ok) {
     gestion.push({ href: "/administration", libelle: "Administration", icone: "administration" });
+  } else if (decider(acteur, "regle.lire").ok) {
+    // Sans l'administration complète (direction, back-office), un accès direct aux règles.
+    gestion.push({
+      href: "/administration/regles",
+      libelle: "Règles d'automatisation",
+      icone: "regles",
+    });
   }
   if (gestion.length > 0) {
     sections.push({ titre: "Gestion", elements: gestion });

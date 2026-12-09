@@ -12,6 +12,8 @@ import { HistoriqueFiche } from "@/components/clients/historique-fiche";
 import { OngletsFiche } from "@/components/clients/onglets-fiche";
 import { FormulaireTache } from "@/components/taches/formulaire-tache";
 import { ListeTaches } from "@/components/taches/liste-taches";
+import { FormulaireEvenement } from "@/components/regles/formulaire-evenement";
+import { ListeEvenements } from "@/components/regles/liste-evenements";
 import { journaliserLecture } from "@/lib/audit";
 import { ENTITES_UI } from "@/lib/auth/libelles";
 import { exiger, permissionEntite } from "@/lib/authz";
@@ -19,6 +21,9 @@ import { chargerFiche, chargerHistorique } from "@/lib/clients/fiche";
 import { schemaOnglet } from "@/lib/clients/schema-fiche";
 import { chargerTextesEnVigueur } from "@/lib/consentements/service";
 import { chargerConsentementsSansScan, chargerDocumentsClient } from "@/lib/documents/service";
+import { TYPES_EVENEMENT } from "@/lib/regles/evenements";
+import { typesSaisissablesPour } from "@/lib/regles/saisie";
+import { chargerEvenementsClient } from "@/lib/regles/service";
 import { chargerCollaborateurs, chargerTachesClient } from "@/lib/taches/service";
 import {
   ajouterIdentifiantAction,
@@ -33,6 +38,7 @@ import {
   signerConsentementAction,
 } from "./consentements/actions";
 import { ajouterActiviteAction } from "./activites/actions";
+import { signalerEvenementAction } from "./evenements/actions";
 import { deposerDocumentAction, supprimerDocumentAction } from "./documents/actions";
 import { changerStatutTacheAction, creerTacheAction } from "../../taches/actions";
 
@@ -43,6 +49,7 @@ const schemaRecherche = z.object({
   erreur: z.string().max(200).optional(),
   ouvert: z.string().optional(),
   apercu: z.uuid().optional().catch(undefined),
+  type: z.enum(TYPES_EVENEMENT).optional().catch(undefined),
 });
 
 type Props = {
@@ -100,6 +107,8 @@ export default async function PageClient({ params, searchParams }: Props) {
     utilisateur.permissions.includes("document.supprimer") && client.statut !== "efface";
   const peutGererConsentements =
     utilisateur.permissions.includes("consentement.gerer") && client.statut !== "efface";
+  const peutSignaler =
+    utilisateur.permissions.includes("evenement.saisir") && client.statut !== "efface";
 
   return (
     <section aria-labelledby="titre" className="space-y-6">
@@ -179,6 +188,15 @@ export default async function PageClient({ params, searchParams }: Props) {
               entites={utilisateur.entites}
               utilisateurId={utilisateur.id}
               peutGerer={peutGererTaches}
+            />
+          ) : null}
+          {onglet === "evenements" ? (
+            <Evenements
+              clientId={client.id}
+              db={db}
+              entites={utilisateur.entites}
+              peutSignaler={peutSignaler}
+              type={recherche.type}
             />
           ) : null}
           {onglet === "documents" ? (
@@ -269,6 +287,45 @@ async function TachesClient({
         afficherClient={false}
         vide="Aucune tâche pour ce client."
       />
+    </section>
+  );
+}
+
+async function Evenements({
+  clientId,
+  db,
+  entites,
+  peutSignaler,
+  type,
+}: {
+  clientId: string;
+  db: Parameters<typeof chargerEvenementsClient>[0];
+  entites: readonly EntiteCode[];
+  peutSignaler: boolean;
+  type: z.infer<typeof schemaRecherche>["type"];
+}) {
+  const evenements = await chargerEvenementsClient(db, clientId);
+  const types = typesSaisissablesPour(entites);
+  return (
+    <section aria-labelledby="titre-evenements" className="space-y-4">
+      <h2 id="titre-evenements" className="text-lg font-semibold">
+        Événements
+      </h2>
+      <p className="text-muted-foreground text-xs">
+        Faits métier qui font travailler une autre entité (entrée d&apos;un salarié, sinistre,
+        matériel facturé…). Un événement n&apos;est visible que par son entité source, puis par
+        l&apos;entité cible d&apos;une règle qui s&apos;est déclenchée. Rien ne se déclenche sans
+        consentement « partage intra-groupe » signé.
+      </p>
+      {peutSignaler ? (
+        <FormulaireEvenement
+          action={signalerEvenementAction}
+          clientId={clientId}
+          types={types}
+          type={type && types.includes(type) ? type : undefined}
+        />
+      ) : null}
+      <ListeEvenements evenements={evenements} />
     </section>
   );
 }

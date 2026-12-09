@@ -32,6 +32,7 @@ test("un courtier consulte une fiche : onglets de ses entités seulement, lien, 
     "Courtage",
     "Historique",
     "Tâches",
+    "Événements",
     "Documents",
     "Consentements",
   ]);

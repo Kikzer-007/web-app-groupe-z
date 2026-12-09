@@ -59,7 +59,7 @@ for (const cas of CAS) {
   });
 }
 
-test("la direction voit les trois entités et le journal", async ({ page }) => {
+test("la direction voit les trois entités, le journal et les règles", async ({ page }) => {
   await seConnecter(page, "direction@groupe-z.test");
   await attendreAccueil(page, "Dominique");
   expect(await libellesMenu(page)).toEqual([
@@ -70,6 +70,7 @@ test("la direction voit les trois entités et le journal", async ({ page }) => {
     "Fiduciaire",
     "Informatique",
     "Journal d'audit",
+    "Règles d'automatisation",
   ]);
 });
 

@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { CalendarClock, ShieldCheck, Users } from "lucide-react";
+import { CalendarClock, ShieldCheck, Users, Workflow } from "lucide-react";
 import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { exiger } from "@/lib/authz";
 
@@ -10,6 +10,7 @@ export default async function PageAdministration() {
   const { db, utilisateur } = await exiger("utilisateur.gerer", "/administration");
   const peutExporter = utilisateur.permissions.includes("nlpd.exporter");
   const peutEffacer = utilisateur.permissions.includes("nlpd.effacer");
+  const peutLireRegles = utilisateur.permissions.includes("regle.lire");
   const [total, enAttente] = await Promise.all([
     db.utilisateur.count(),
     db.utilisateur.count({ where: { OR: [{ actif: false }, { roleId: null }] } }),
@@ -20,8 +21,9 @@ export default async function PageAdministration() {
         Administration
       </h1>
       <p className="text-muted-foreground mt-2 text-sm">
-        Collaborateurs, rôles et permissions individuelles ; nLPD (export et effacement) et durées
-        de conservation. La consultation du journal d&apos;audit arrive en phase 2.
+        Collaborateurs, rôles et permissions individuelles ; nLPD (export et effacement), durées de
+        conservation et règles d&apos;automatisation. La consultation du journal d&apos;audit arrive
+        en phase 2.
       </p>
       <ul className="mt-6 grid gap-4 sm:grid-cols-2" aria-label="Modules d'administration">
         <li>
@@ -43,6 +45,27 @@ export default async function PageAdministration() {
             </Card>
           </Link>
         </li>
+        {peutLireRegles ? (
+          <li>
+            <Link
+              href="/administration/regles"
+              className="focus-visible:ring-ring block rounded-xl focus-visible:ring-2 focus-visible:outline-none"
+            >
+              <Card className="hover:bg-muted/50 h-full transition-colors">
+                <CardHeader>
+                  <CardTitle className="flex items-center gap-2">
+                    <Workflow className="size-4" aria-hidden="true" />
+                    Règles d&apos;automatisation
+                  </CardTitle>
+                  <CardDescription>
+                    Événements d&apos;une entité qui créent tâches, alertes et opportunités chez une
+                    autre : activation, seuils, déclenchements.
+                  </CardDescription>
+                </CardHeader>
+              </Card>
+            </Link>
+          </li>
+        ) : null}
         {peutExporter ? (
           <li>
             <Link

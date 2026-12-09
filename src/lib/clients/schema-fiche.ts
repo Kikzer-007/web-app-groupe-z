@@ -56,6 +56,7 @@ export const ONGLETS = [
   "informatique",
   "historique",
   "taches",
+  "evenements",
   "documents",
   "consentements",
 ] as const;
@@ -67,6 +68,7 @@ export const LIBELLES_ONGLET: Readonly<Record<Onglet, string>> = {
   informatique: "Informatique",
   historique: "Historique",
   taches: "Tâches",
+  evenements: "Événements",
   documents: "Documents",
   consentements: "Consentements",
 };
