@@ -1,3 +1,4 @@
+import Link from "next/link";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { z } from "zod";
@@ -15,7 +16,7 @@ export async function generateMetadata({
   return { title: lu.success ? ENTITES_UI[lu.data.entite].libelle : "Introuvable" };
 }
 
-/** Volet d'une entité : vide en phase 0, protégé par la permission d'accès à l'entité. */
+/** Volet d'une entité : données métier en phase 2 ; protégé par la permission d'accès à l'entité. */
 export default async function PageEntite({ params }: { params: Promise<{ entite: string }> }) {
   const lu = schemaParams.safeParse(await params);
   if (!lu.success) {
@@ -31,7 +32,12 @@ export default async function PageEntite({ params }: { params: Promise<{ entite:
       </h1>
       <p className="text-muted-foreground mt-2 text-sm">{ui.description}</p>
       <p className="mt-6 text-sm">
-        Ce volet est vide en phase 0 : les données arrivent avec les synchronisations Windmill.
+        Les données métier de ce volet (synchronisations Windmill) arrivent en phase 2. Les clients
+        de l&apos;entité sont dans{" "}
+        <Link href={`/clients?entite=${code}`} className="underline">
+          la liste des clients
+        </Link>
+        .
       </p>
     </section>
   );
