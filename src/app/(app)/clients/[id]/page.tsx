@@ -154,7 +154,12 @@ export default async function PageClient({ params, searchParams }: Props) {
         </p>
       ) : null}
 
-      <EnTeteFiche client={client} textes={textes} peutModifier={peutModifier} />
+      <EnTeteFiche
+        client={client}
+        textes={textes}
+        peutModifier={peutModifier}
+        peutVoirPipeline={utilisateur.permissions.includes("opportunite.gerer")}
+      />
       {client.statut === "efface" ? (
         <p className="text-muted-foreground text-sm">
           Fiche effacée au sens nLPD : seules les données soumises à une obligation de conservation

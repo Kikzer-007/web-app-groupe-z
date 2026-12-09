@@ -67,6 +67,33 @@ test("un courtier cherche un client par nom approximatif, numéro et filtre d'en
   await expect(page.getByRole("navigation", { name: "Pagination" })).toContainText("page 2 sur");
 });
 
+test("le filtre « Potentiel élevé » ne garde que les clients au potentiel groupe élevé (phase 3)", async ({
+  page,
+}) => {
+  await seConnecter(page, "courtier@groupe-z.test");
+  await attendreAccueil(page, "Claire");
+  await page.goto("/clients");
+  await expect(page.getByRole("columnheader", { name: "Potentiel" })).toBeVisible();
+  // Chaque ligne porte un score « n / m » et son niveau (texte pour lecteur d'écran).
+  const total = await (await lignes(page)).count();
+  expect(total).toBeGreaterThan(0);
+  await expect(page.getByRole("table").getByText(/^Potentiel (faible|moyen|élevé) :/)).toHaveCount(
+    total,
+  );
+
+  await page.getByLabel("Potentiel", { exact: true }).selectOption("eleve");
+  await page.getByRole("button", { name: "Rechercher" }).click();
+  await expect(page).toHaveURL(/potentiel=eleve/);
+  const eleves = await (await lignes(page)).count();
+  expect(eleves).toBeGreaterThan(0);
+  await expect(page.getByRole("table").getByText(/^Potentiel élevé :/)).toHaveCount(eleves);
+  await expect(page.getByLabel("Potentiel", { exact: true })).toHaveValue("eleve");
+  expect(
+    (await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze())
+      .violations,
+  ).toEqual([]);
+});
+
 test("un administrateur n'a pas la liste des clients", async ({ page }) => {
   await seConnecter(page, "admin@groupe-z.test");
   await attendreAccueil(page, "Alex");

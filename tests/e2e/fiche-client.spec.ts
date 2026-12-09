@@ -107,6 +107,34 @@ test("un courtier consulte une fiche : onglets de ses entités seulement, lien, 
   );
 });
 
+test("l'en-tête de la fiche affiche le potentiel groupe et son panneau de détail (phase 3)", async ({
+  page,
+}) => {
+  await seConnecter(page, "courtier@groupe-z.test");
+  await attendreAccueil(page, "Claire");
+  await ouvrirPremiereFiche(page);
+
+  const pastille = page.getByText(/^Potentiel groupe : \d+ \/ \d+$/);
+  await expect(pastille).toBeVisible();
+  const [detenus, pertinents] = ((await pastille.textContent()) ?? "")
+    .replace("Potentiel groupe : ", "")
+    .split(" / ")
+    .map(Number);
+  expect(detenus).toBeLessThanOrEqual(pertinents ?? 0);
+
+  // Panneau replié par défaut, ouvert sans JavaScript (élément details).
+  const manquants = page.getByRole("heading", { name: "Services manquants pertinents" });
+  await expect(manquants).toBeHidden();
+  await page.locator("summary").filter({ hasText: "Potentiel groupe" }).click();
+  await expect(manquants).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Services détenus" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Opportunités ouvertes" })).toBeVisible();
+  expect(
+    (await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze())
+      .violations,
+  ).toEqual([]);
+});
+
 test("la direction voit les trois onglets d'entité ; l'administrateur voit la fiche mais aucun onglet d'entité", async ({
   page,
 }) => {

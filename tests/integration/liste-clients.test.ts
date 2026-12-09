@@ -95,6 +95,7 @@ async function preparer() {
     entites: codes,
   });
   return {
+    entites,
     clients: { muller, boulangerie, efface },
     utilisateurs: { courtier, fiduciaire, admin },
     ctxCourtier: ctx(courtier, "courtier", ["courtage"]),
@@ -190,6 +191,68 @@ describe("recherche des clients", () => {
         entite: "fiduciaire",
       },
     ]);
+  });
+
+  it("calcule le potentiel groupe de chaque ligne et filtre les potentiels élevés (phase 3)", async () => {
+    // Un client complet : tous les services pertinents d'une SA sont actifs.
+    const { entites } = jeu;
+    const complet = await migrator.client.create({
+      data: {
+        numeroGroupe: "Z-000500",
+        type: "societe",
+        formeJuridique: "sa",
+        nom: "Groupe Complet SA",
+        statut: "actif",
+        entites: {
+          create: [
+            {
+              entiteId: entites.courtage.id,
+              statut: "actif",
+              services: ["assurances_choses", "assurances_personnes", "prevoyance_lpp"],
+            },
+            {
+              entiteId: entites.fiduciaire.id,
+              statut: "actif",
+              services: ["comptabilite", "fiscalite", "salaires", "revision", "conseil"],
+            },
+            {
+              entiteId: entites.informatique.id,
+              statut: "actif",
+              services: ["infogerance", "materiel", "cloud_m365", "securite"],
+            },
+          ],
+        },
+      },
+    });
+    try {
+      const tous = await rechercherClients(jeu.ctxCourtier, params({ q: "Groupe Complet" }));
+      expect(tous.lignes.map((l) => l.potentiel)).toEqual([
+        { detenus: 12, pertinents: 12, niveau: "faible" },
+      ]);
+      const muller = await rechercherClients(jeu.ctxCourtier, params({ q: "Müller" }));
+      expect(muller.lignes[0]?.potentiel).toEqual({ detenus: 0, pertinents: 6, niveau: "eleve" });
+
+      const eleves = await rechercherClients(jeu.ctxCourtier, params({ potentiel: "eleve" }));
+      expect(eleves.total).toBe(32);
+      expect(eleves.pages).toBe(2);
+      expect(eleves.lignes).toHaveLength(25);
+      expect(eleves.lignes.every((l) => l.potentiel.niveau === "eleve")).toBe(true);
+      expect(eleves.lignes.map((l) => l.id)).not.toContain(complet.id);
+      const page2 = await rechercherClients(
+        jeu.ctxCourtier,
+        params({ potentiel: "eleve", page: "2" }),
+      );
+      expect(page2.lignes).toHaveLength(7);
+      // Combiné avec un autre filtre.
+      const fidu = await rechercherClients(
+        jeu.ctxCourtier,
+        params({ potentiel: "eleve", entite: "fiduciaire" }),
+      );
+      expect(fidu.lignes.map((l) => l.id)).toEqual([jeu.clients.boulangerie.id]);
+    } finally {
+      await migrator.clientEntite.deleteMany({ where: { clientId: complet.id } });
+      await migrator.client.delete({ where: { id: complet.id } });
+    }
   });
 
   it("un numéro de page hors limite renvoie une page vide, pas une erreur", async () => {

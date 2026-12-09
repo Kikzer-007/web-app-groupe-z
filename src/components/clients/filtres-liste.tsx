@@ -30,7 +30,7 @@ export function FiltresListe({
       action="/clients"
       role="search"
       aria-label="Rechercher et filtrer les clients"
-      className="border-border bg-muted/30 grid gap-3 rounded-xl border p-4 md:grid-cols-[2fr_1fr_1fr_1fr_1fr_auto]"
+      className="border-border bg-muted/30 grid gap-3 rounded-xl border p-4 md:grid-cols-[2fr_1fr_1fr_1fr_1fr_1fr_auto]"
     >
       <div className="space-y-1.5">
         <Label htmlFor="q">Recherche</Label>
@@ -93,6 +93,18 @@ export function FiltresListe({
               {LIBELLES_STATUT_CLIENT[s]}
             </NativeSelectOption>
           ))}
+        </NativeSelect>
+      </div>
+      <div className="space-y-1.5">
+        <Label htmlFor="potentiel">Potentiel</Label>
+        <NativeSelect
+          id="potentiel"
+          name="potentiel"
+          defaultValue={params.potentiel ?? ""}
+          className="w-full"
+        >
+          <NativeSelectOption value="">Tous</NativeSelectOption>
+          <NativeSelectOption value="eleve">Potentiel élevé</NativeSelectOption>
         </NativeSelect>
       </div>
       <div className="space-y-1.5">

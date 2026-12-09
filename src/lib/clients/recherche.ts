@@ -22,6 +22,8 @@ export const schemaParametresListe = z.object({
   entite: z.enum(["courtage", "fiduciaire", "informatique"]).optional().catch(undefined),
   conseiller: z.string().trim().max(64).optional().catch(undefined),
   statut: z.enum(["prospect", "actif", "inactif", "efface"]).optional().catch(undefined),
+  /** « eleve » : seulement les clients au potentiel groupe élevé (calcul src/lib/potentiel). */
+  potentiel: z.enum(["eleve"]).optional().catch(undefined),
   tri: z.enum(TRIS).default("nom").catch("nom"),
   page: z.coerce.number().int().min(1).max(10_000).default(1).catch(1),
 });
@@ -78,6 +80,7 @@ export function urlListe(params: ParametresListe, changements: Partial<Parametre
   if (fusion.entite) sp.set("entite", fusion.entite);
   if (fusion.conseiller) sp.set("conseiller", fusion.conseiller);
   if (fusion.statut) sp.set("statut", fusion.statut);
+  if (fusion.potentiel) sp.set("potentiel", fusion.potentiel);
   if (fusion.tri !== "nom") sp.set("tri", fusion.tri);
   if (fusion.page > 1) sp.set("page", String(fusion.page));
   const chaine = sp.toString();

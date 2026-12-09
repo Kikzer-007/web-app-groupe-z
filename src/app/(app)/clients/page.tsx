@@ -3,6 +3,7 @@ import Link from "next/link";
 import { UserPlus } from "lucide-react";
 import { BadgesEntites } from "@/components/clients/badges-entites";
 import { FiltresListe } from "@/components/clients/filtres-liste";
+import { LIBELLES_NIVEAU } from "@/lib/potentiel/score";
 import { Pagination } from "@/components/clients/pagination";
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
@@ -79,13 +80,14 @@ export default async function PageClients({ searchParams }: Props) {
             <TableHead>Localité</TableHead>
             <TableHead>Entités</TableHead>
             <TableHead>Conseillers</TableHead>
+            <TableHead>Potentiel</TableHead>
             <TableHead>Statut</TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
           {resultat.lignes.length === 0 ? (
             <TableRow>
-              <TableCell colSpan={6} className="text-muted-foreground py-8 text-center">
+              <TableCell colSpan={7} className="text-muted-foreground py-8 text-center">
                 Aucun client ne correspond à cette recherche.
               </TableCell>
             </TableRow>
@@ -112,6 +114,15 @@ export default async function PageClients({ searchParams }: Props) {
                   {c.conseillers.length === 0
                     ? "—"
                     : c.conseillers.map((k) => `${k.prenom} ${k.nom}`).join(", ")}
+                </TableCell>
+                <TableCell>
+                  <Badge
+                    variant={c.potentiel.niveau === "eleve" ? "default" : "outline"}
+                    title={LIBELLES_NIVEAU[c.potentiel.niveau]}
+                  >
+                    <span className="sr-only">{LIBELLES_NIVEAU[c.potentiel.niveau]} : </span>
+                    {c.potentiel.detenus} / {c.potentiel.pertinents}
+                  </Badge>
                 </TableCell>
                 <TableCell>
                   <Badge variant={c.statut === "actif" ? "secondary" : "outline"}>

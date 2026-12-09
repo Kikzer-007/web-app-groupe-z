@@ -22,6 +22,14 @@ describe("liste des clients : paramètres d'URL", () => {
     expect(urlListe(base, { page: 1 })).toBe("/clients?q=dupont&entite=courtage");
     expect(urlListe(lireParametresListe({}), {})).toBe("/clients");
   });
+
+  it("accepte le filtre de potentiel élevé et rejette les autres valeurs", () => {
+    expect(lireParametresListe({ potentiel: "eleve" }).potentiel).toBe("eleve");
+    expect(lireParametresListe({ potentiel: "moyen" }).potentiel).toBeUndefined();
+    expect(urlListe(lireParametresListe({ potentiel: "eleve", page: "2" }), { page: 1 })).toBe(
+      "/clients?potentiel=eleve",
+    );
+  });
 });
 
 describe("liste des clients : interprétation de la saisie", () => {
