@@ -1,4 +1,4 @@
-// Schéma de la web-app groupe Z — phases 0 et 1.
+// Schéma de la web-app groupe Z — phases 0, 1 et 3.
 //
 // Conventions : modèles et champs en français (camelCase), tables et colonnes
 // en snake_case via @@map / @map. Les tables `ext_*` (copies Brokinsoft,
@@ -38,12 +38,17 @@ enum RoleCode {
 
 /// Une des trois entités du groupe.
 model Entite {
-  id        String     @id @default(uuid(7))
-  code      EntiteCode @unique
-  nom       String
+  id                  String     @id @default(uuid(7))
+  code                EntiteCode @unique
+  nom                 String
   /// Jeton de couleur Tailwind (courtage, fiduciaire, informatique).
-  couleur   String
-  createdAt DateTime   @default(now()) @map("created_at")
+  couleur             String
+  /// Destinataire des tâches et opportunités créées par les règles quand le
+  /// client n'a pas d'affectation dans l'entité (phase 3, Q31).
+  responsableDefautId String?    @map("responsable_defaut_id")
+  createdAt           DateTime   @default(now()) @map("created_at")
+
+  responsableDefaut Utilisateur? @relation("EntiteResponsableDefaut", fields: [responsableDefautId], references: [id], onDelete: SetNull)
 
   roles        RoleEntite[]
   affectations Affectation[]
@@ -54,6 +59,11 @@ model Entite {
   activites            Activite[]
   taches               Tache[]
   documents            Document[]
+  evenementsSource     EvenementMetier[]
+  reglesSource         Regle[]              @relation("RegleEntiteSource")
+  reglesCible          Regle[]              @relation("RegleEntiteCible")
+  declenchements       DeclenchementRegle[]
+  opportunites         Opportunite[]
 
   @@map("entite")
 }
@@ -119,6 +129,11 @@ model Utilisateur {
   effacementsDemandes      EffacementClient[]
   permissions              PermissionUtilisateur[] @relation("PermissionDe")
   permissionsAccordees     PermissionUtilisateur[] @relation("PermissionAccordeePar")
+  entitesResponsable       Entite[]                @relation("EntiteResponsableDefaut")
+  evenementsSaisis         EvenementMetier[]
+  reglesModifiees          Regle[]
+  opportunitesResponsable  Opportunite[]           @relation("OpportuniteResponsable")
+  opportunitesRecommandees Opportunite[]           @relation("OpportuniteRecommandePar")
 
   @@index([roleId])
   @@map("utilisateur")
@@ -233,6 +248,9 @@ model Client {
   documents            Document[]
   effacements          EffacementClient[]
   journal              JournalAudit[]
+  evenements           EvenementMetier[]
+  declenchements       DeclenchementRegle[]
+  opportunites         Opportunite[]
 
   @@index([email])
   @@index([nomFamille, dateNaissance])
@@ -588,6 +606,205 @@ model Affectation {
   @@index([clientId])
   @@index([entiteId])
   @@map("affectation")
+}
+
+// ---------------------------------------------------------------------------
+// Phase 3 : événements métier, règles d'automatisation, opportunités.
+//
+// Un événement (paie, sinistre, facture, création de société...) arrive de la
+// web-app elle-même, d'une saisie sur la fiche ou, plus tard, des
+// synchronisations Windmill. Le moteur (src/lib/regles) évalue les règles
+// actives de son type et consigne chaque évaluation dans declenchement_regle.
+// Aucune règle ne s'applique sans consentement « partage intra-groupe » signé.
+// ---------------------------------------------------------------------------
+
+enum TypeEvenement {
+  salarie_entree
+  salarie_sortie
+  actif_immobilise
+  chiffre_affaires_periode
+  sinistre_annonce
+  prime_facturee
+  societe_creee
+  mandat_fiduciaire_nouveau
+  assurance_souscrite
+  assurance_renouvelee
+  audit_securite_realise
+  materiel_facture
+  ticket_classe
+}
+
+enum SourceEvenement {
+  /// Produit par la web-app elle-même (client société créé, mandat activé...).
+  webapp
+  /// Saisi à la main sur la fiche (« Signaler un événement »).
+  saisie
+  abacus
+  brokinsoft
+  odoo
+  zammad
+}
+
+enum StatutTraitement {
+  a_traiter
+  traite
+  erreur
+}
+
+model EvenementMetier {
+  id               String           @id @default(uuid(7))
+  type             TypeEvenement
+  clientId         String           @map("client_id")
+  entiteSourceId   String           @map("entite_source_id")
+  source           SourceEvenement
+  /// Clé d'idempotence par source (identifiant du système maître, ou uuid pour une saisie).
+  cleExterne       String           @map("cle_externe")
+  /// Charge utile validée par le schéma zod du type (src/lib/regles/evenements.ts).
+  donnees          Json
+  survenuLe        DateTime         @map("survenu_le")
+  saisiParId       String?          @map("saisi_par_id")
+  statutTraitement StatutTraitement @default(a_traiter) @map("statut_traitement")
+  traiteLe         DateTime?        @map("traite_le")
+  erreur           String?
+  createdAt        DateTime         @default(now()) @map("created_at")
+
+  client         Client               @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  entiteSource   Entite               @relation(fields: [entiteSourceId], references: [id], onDelete: Restrict)
+  saisiPar       Utilisateur?         @relation(fields: [saisiParId], references: [id], onDelete: SetNull)
+  declenchements DeclenchementRegle[]
+
+  @@unique([source, cleExterne])
+  @@index([clientId, survenuLe])
+  @@index([statutTraitement])
+  @@index([type])
+  @@map("evenement_metier")
+}
+
+enum ActionRegle {
+  opportunite
+  tache
+  alerte
+  piece_validation
+}
+
+/// Règle d'automatisation : un type d'événement, une entité source, une
+/// condition et une action vers une entité cible. Les seuils vivent dans
+/// `parametres`, validés par le schéma zod de la règle (code).
+model Regle {
+  id             String        @id @default(uuid(7))
+  code           String        @unique
+  libelle        String
+  description    String
+  typeEvenement  TypeEvenement @map("type_evenement")
+  entiteSourceId String        @map("entite_source_id")
+  entiteCibleId  String        @map("entite_cible_id")
+  action         ActionRegle
+  parametres     Json
+  active         Boolean       @default(true)
+  ordre          Int           @default(0)
+  modifieeParId  String?       @map("modifiee_par_id")
+  createdAt      DateTime      @default(now()) @map("created_at")
+  updatedAt      DateTime      @updatedAt @map("updated_at")
+
+  entiteSource   Entite               @relation("RegleEntiteSource", fields: [entiteSourceId], references: [id], onDelete: Restrict)
+  entiteCible    Entite               @relation("RegleEntiteCible", fields: [entiteCibleId], references: [id], onDelete: Restrict)
+  modifieePar    Utilisateur?         @relation(fields: [modifieeParId], references: [id], onDelete: SetNull)
+  declenchements DeclenchementRegle[]
+
+  @@index([typeEvenement, active])
+  @@map("regle")
+}
+
+enum StatutDeclenchement {
+  cree
+  ignore_sans_consentement
+  ignore_condition
+  ignore_doublon
+  ignore_inactive
+  erreur
+}
+
+enum TypeResultatRegle {
+  tache
+  opportunite
+  element_validation
+}
+
+/// Une évaluation d'une règle pour un événement : créé, ignoré (et pourquoi) ou en erreur.
+model DeclenchementRegle {
+  id            String              @id @default(uuid(7))
+  regleId       String              @map("regle_id")
+  evenementId   String              @map("evenement_id")
+  clientId      String              @map("client_id")
+  entiteCibleId String              @map("entite_cible_id")
+  statut        StatutDeclenchement
+  resultatType  TypeResultatRegle?  @map("resultat_type")
+  resultatId    String?             @map("resultat_id")
+  /// Valeurs comparées au seuil, destinataire retenu, etc.
+  details       Json?
+  message       String?
+  createdAt     DateTime            @default(now()) @map("created_at")
+
+  regle        Regle           @relation(fields: [regleId], references: [id], onDelete: Cascade)
+  evenement    EvenementMetier @relation(fields: [evenementId], references: [id], onDelete: Cascade)
+  client       Client          @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  entiteCible  Entite          @relation(fields: [entiteCibleId], references: [id], onDelete: Restrict)
+  opportunites Opportunite[]
+
+  @@unique([regleId, evenementId])
+  @@index([clientId])
+  @@index([entiteCibleId, createdAt])
+  @@map("declenchement_regle")
+}
+
+enum OpportuniteStatut {
+  detectee
+  proposee
+  offre_en_cours
+  signee
+  perdue
+}
+
+enum OrigineOpportunite {
+  regle
+  manuelle
+  recommandation
+}
+
+/// Opportunité commerciale pour une entité (donnée d'entité, RLS). Le
+/// collaborateur d'une autre entité qui l'a recommandée n'en voit que le statut.
+model Opportunite {
+  id              String             @id @default(uuid(7))
+  clientId        String             @map("client_id")
+  entiteId        String             @map("entite_id")
+  /// Code du catalogue de services de l'entité (src/lib/clients/referentiels.ts).
+  service         String
+  titre           String
+  description     String?
+  statut          OpportuniteStatut  @default(detectee)
+  origine         OrigineOpportunite
+  declenchementId String?            @map("declenchement_id")
+  recommandeParId String?            @map("recommande_par_id")
+  responsableId   String             @map("responsable_id")
+  montantEstime   Decimal?           @map("montant_estime") @db.Decimal(12, 2)
+  echeanceSuivi   DateTime?          @map("echeance_suivi") @db.Date
+  motifPerte      String?            @map("motif_perte")
+  notes           String?
+  changeStatutLe  DateTime           @default(now()) @map("change_statut_le")
+  createdAt       DateTime           @default(now()) @map("created_at")
+  updatedAt       DateTime           @updatedAt @map("updated_at")
+
+  client        Client              @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  entite        Entite              @relation(fields: [entiteId], references: [id], onDelete: Restrict)
+  declenchement DeclenchementRegle? @relation(fields: [declenchementId], references: [id], onDelete: SetNull)
+  recommandePar Utilisateur?        @relation("OpportuniteRecommandePar", fields: [recommandeParId], references: [id], onDelete: SetNull)
+  responsable   Utilisateur         @relation("OpportuniteResponsable", fields: [responsableId], references: [id], onDelete: Restrict)
+
+  @@index([entiteId, statut])
+  @@index([clientId])
+  @@index([responsableId, statut])
+  @@index([recommandeParId])
+  @@map("opportunite")
 }
 
 // ---------------------------------------------------------------------------

@@ -9,18 +9,27 @@ import { fakerFR_CH as faker } from "@faker-js/faker";
 import type {
   ClientStatut,
   ClientType,
+  CodeConsentement,
+  ConsentementStatut,
   EntiteCode,
   FormeJuridique,
   Langue,
   RoleAffectation,
   RoleCode,
   Sexe,
+  SourceEvenement,
   SystemeExterne,
+  TypeEvenement,
   TypeLien,
 } from "../src/generated/prisma/enums";
 import { fabriquerIde } from "../src/lib/clients/ide";
 import { nomAffichage, normaliserTelephone } from "../src/lib/clients/normaliser";
 import { SERVICES_PAR_ENTITE } from "../src/lib/clients/referentiels";
+import {
+  ENTITE_SOURCE_PAR_TYPE,
+  SOURCE_ATTENDUE_PAR_TYPE,
+  validerDonnees,
+} from "../src/lib/regles/evenements";
 
 export const GRAINE_PAR_DEFAUT = 20_261_208;
 
@@ -81,6 +90,26 @@ export type AffectationFictive = {
   role: RoleAffectation;
 };
 
+export type ConsentementFictif = {
+  numeroGroupe: string;
+  code: CodeConsentement;
+  statut: Extract<ConsentementStatut, "signe" | "refuse">;
+  /** « AAAA-MM-JJ ». */
+  date: string;
+};
+
+/** Événement métier fictif, tel qu'une synchronisation l'enverrait (phase 3). */
+export type EvenementFictif = {
+  numeroGroupe: string;
+  type: TypeEvenement;
+  entiteSource: EntiteCode;
+  source: SourceEvenement;
+  cleExterne: string;
+  donnees: Record<string, unknown>;
+  /** « AAAA-MM-JJ ». */
+  survenuLe: string;
+};
+
 export type JeuFictif = {
   collaborateurs: CollaborateurFictif[];
   clients: ClientFictif[];
@@ -88,6 +117,8 @@ export type JeuFictif = {
   clientEntites: ClientEntiteFictif[];
   liens: LienFictif[];
   identifiants: IdentifiantFictif[];
+  consentements: ConsentementFictif[];
+  evenements: EvenementFictif[];
 };
 
 /** Entités visibles par chaque rôle (copie locale de la matrice du seed, sans la base). */
@@ -392,6 +423,191 @@ export function genererAffectations(
   return affectations;
 }
 
+/** « AAAA-MM-JJ » d'une date, en UTC. */
+function jourIso(d: Date): string {
+  return d.toISOString().slice(0, 10);
+}
+
+/**
+ * Consentements : la plupart des clients actifs ont signé le partage
+ * intra-groupe (condition de toute règle), quelques-uns l'ont refusé, les
+ * autres n'ont rien signé. Les prospects et inactifs n'ont rien.
+ */
+export function genererConsentements(clients: ReadonlyArray<ClientFictif>): ConsentementFictif[] {
+  const resultat: ConsentementFictif[] = [];
+  for (const client of clients) {
+    if (client.statut !== "actif") continue;
+    const tirage = faker.number.int({ min: 1, max: 10 });
+    if (tirage > 8) continue;
+    resultat.push({
+      numeroGroupe: client.numeroGroupe,
+      code: "partage_intra_groupe",
+      statut: tirage === 8 ? "refuse" : "signe",
+      date: jourIso(
+        faker.date.between({ from: "2026-01-05T00:00:00Z", to: "2026-11-30T00:00:00Z" }),
+      ),
+    });
+    if (tirage <= 6) {
+      resultat.push({
+        numeroGroupe: client.numeroGroupe,
+        code: "traitement_donnees",
+        statut: "signe",
+        date: jourIso(
+          faker.date.between({ from: "2026-01-05T00:00:00Z", to: "2026-11-30T00:00:00Z" }),
+        ),
+      });
+    }
+  }
+  return resultat;
+}
+
+/**
+ * Événements métier : pour une partie des sociétés actives, un à trois
+ * événements cohérents avec les entités qui les suivent, datés de 2026, tels
+ * qu'Abacus, Brokinsoft, Odoo ou Zammad les enverraient. Chaque charge utile
+ * passe le schéma zod de son type.
+ */
+export function genererEvenements(
+  clients: ReadonlyArray<ClientFictif>,
+  clientEntites: ReadonlyArray<ClientEntiteFictif>,
+): EvenementFictif[] {
+  const resultat: EvenementFictif[] = [];
+  const parType: Record<EntiteCode, TypeEvenement[]> = {
+    fiduciaire: [
+      "salarie_entree",
+      "salarie_sortie",
+      "actif_immobilise",
+      "chiffre_affaires_periode",
+    ],
+    courtage: ["sinistre_annonce", "prime_facturee", "assurance_souscrite", "assurance_renouvelee"],
+    informatique: ["materiel_facture", "ticket_classe", "audit_securite_realise"],
+  };
+  let compteur = 0;
+  for (const client of clients) {
+    if (client.type !== "societe" || client.statut !== "actif") continue;
+    if (faker.number.int({ min: 1, max: 2 }) === 2) continue;
+    const entites = clientEntites
+      .filter((ce) => ce.numeroGroupe === client.numeroGroupe && ce.statut === "actif")
+      .map((ce) => ce.entite);
+    if (entites.length === 0) continue;
+    const nombre = faker.number.int({ min: 1, max: 3 });
+    for (let i = 0; i < nombre; i++) {
+      const entite = faker.helpers.arrayElement(entites);
+      const type = faker.helpers.arrayElement(parType[entite]);
+      const date = faker.date.between({ from: "2026-02-01T00:00:00Z", to: "2026-12-01T00:00:00Z" });
+      const jour = jourIso(date);
+      compteur += 1;
+      const donnees = donneesFictives(type, jour);
+      const validation = validerDonnees(type, donnees);
+      if (!validation.ok) {
+        throw new Error(
+          `Événement fictif invalide (${type}) : ${JSON.stringify(validation.erreurs)}`,
+        );
+      }
+      resultat.push({
+        numeroGroupe: client.numeroGroupe,
+        type,
+        entiteSource: ENTITE_SOURCE_PAR_TYPE[type],
+        source: SOURCE_ATTENDUE_PAR_TYPE[type],
+        cleExterne: `fictif:${String(compteur).padStart(4, "0")}`,
+        donnees: validation.donnees,
+        survenuLe: jour,
+      });
+    }
+  }
+  return resultat;
+}
+
+function donneesFictives(type: TypeEvenement, jour: string): Record<string, unknown> {
+  const montant = (min: number, max: number) =>
+    faker.number.int({ min, max }) + faker.number.int({ min: 0, max: 99 }) / 100;
+  switch (type) {
+    case "salarie_entree":
+      return {
+        nom: `${faker.person.firstName()} ${faker.person.lastName()}`,
+        matricule: String(faker.number.int({ min: 100, max: 999 })),
+        dateEntree: jour,
+        tauxActivite: faker.helpers.arrayElement([50, 80, 100]),
+        nombreSalariesApres: faker.helpers.arrayElement([1, 2, 5, 12]),
+      };
+    case "salarie_sortie":
+      return {
+        nom: `${faker.person.firstName()} ${faker.person.lastName()}`,
+        dateSortie: jour,
+        nombreSalariesApres: faker.number.int({ min: 0, max: 11 }),
+      };
+    case "actif_immobilise":
+      return {
+        libelle: faker.helpers.arrayElement([
+          "Véhicule de livraison",
+          "Machine CNC",
+          "Serveur de production",
+          "Mobilier de bureau",
+        ]),
+        valeur: montant(1500, 90000),
+        dateAcquisition: jour,
+      };
+    case "chiffre_affaires_periode": {
+      const precedent = montant(200000, 900000);
+      return {
+        periode: jour.slice(0, 4),
+        montant:
+          Math.round(precedent * faker.helpers.arrayElement([0.95, 1.05, 1.25, 1.4]) * 100) / 100,
+        montantPrecedent: precedent,
+      };
+    }
+    case "sinistre_annonce":
+      return {
+        numeroSinistre: `S-${faker.number.int({ min: 10000, max: 99999 })}`,
+        branche: faker.helpers.arrayElement(["choses", "RC", "véhicules", "cyber"]),
+        dateSinistre: jour,
+        montantAnnonce: montant(500, 80000),
+      };
+    case "prime_facturee":
+      return {
+        numeroPolice: `P-${faker.number.int({ min: 100000, max: 999999 })}`,
+        assureur: faker.helpers.arrayElement(["Helvetia", "AXA", "Zurich", "Vaudoise", "Allianz"]),
+        branche: faker.helpers.arrayElement(["choses", "RC", "LAA", "perte de gain"]),
+        montant: montant(400, 25000),
+        dateFacture: jour,
+      };
+    case "assurance_souscrite":
+    case "assurance_renouvelee":
+      return {
+        numeroPolice: `P-${faker.number.int({ min: 100000, max: 999999 })}`,
+        assureur: faker.helpers.arrayElement(["Helvetia", "AXA", "Zurich", "Vaudoise"]),
+        branche: faker.helpers.arrayElement(["cyber", "choses", "RC"]),
+        echeance: `${Number(jour.slice(0, 4)) + 1}-12-31`,
+        primeAnnuelle: montant(800, 9000),
+      };
+    case "audit_securite_realise":
+      return { date: jour, score: faker.number.int({ min: 35, max: 95 }) };
+    case "materiel_facture":
+      return {
+        numeroFacture: `F-${faker.number.int({ min: 1000, max: 9999 })}`,
+        montant: montant(600, 15000),
+        dateFacture: jour,
+        description: "Postes de travail et écrans",
+        nombrePostes: faker.number.int({ min: 1, max: 8 }),
+      };
+    case "ticket_classe":
+      return {
+        numeroTicket: String(faker.number.int({ min: 20000, max: 29999 })),
+        titre: faker.helpers.arrayElement([
+          "Courriel de hameçonnage ouvert",
+          "Poste lent",
+          "Accès VPN",
+          "Chiffrement suspect sur un partage",
+        ]),
+        classement: faker.helpers.arrayElement(["incident_securite", "demande", "incident"]),
+        date: jour,
+      };
+    case "societe_creee":
+    case "mandat_fiduciaire_nouveau":
+      return {};
+  }
+}
+
 /** Jeu complet, identique à chaque appel pour une même graine. */
 export function genererJeuFictif(
   fixes: ReadonlyArray<Pick<CollaborateurFictif, "email" | "prenom" | "nom" | "role">>,
@@ -404,5 +620,16 @@ export function genererJeuFictif(
   const clientEntites = genererClientEntites(clients, affectations);
   const liens = genererLiens(clients);
   const identifiants = genererIdentifiants(clients, clientEntites);
-  return { collaborateurs, clients, affectations, clientEntites, liens, identifiants };
+  const consentements = genererConsentements(clients);
+  const evenements = genererEvenements(clients, clientEntites);
+  return {
+    collaborateurs,
+    clients,
+    affectations,
+    clientEntites,
+    liens,
+    identifiants,
+    consentements,
+    evenements,
+  };
 }
