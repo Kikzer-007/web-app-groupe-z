@@ -10,7 +10,9 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="fr-CH" className="h-full font-sans antialiased">
+    // suppressHydrationWarning : des extensions de navigateur (Scribe, gestionnaires de mots de
+    // passe) ajoutent des attributs à <html> avant React ; l'écart ne concerne que cet élément.
+    <html lang="fr-CH" className="h-full font-sans antialiased" suppressHydrationWarning>
       <body className="flex min-h-full flex-col">
         <a
           href="#contenu"
