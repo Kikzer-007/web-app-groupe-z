@@ -1,0 +1,454 @@
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import type { EntiteCode, RoleCode } from "@/generated/prisma/enums";
+import type { UtilisateurConnecte } from "@/lib/auth/session";
+import { permissionsEffectives } from "@/lib/authz/decider";
+import { dbPour } from "@/lib/db";
+import { prismaBase } from "@/lib/db/client";
+import { creerStockageLocal } from "@/lib/documents/stockage/local";
+import { deposerDocument } from "@/lib/documents/service";
+import {
+  apercuEffacement,
+  chargerDossierClient,
+  chargerDurees,
+  executerEffacement,
+  exporterClient,
+  modifierDuree,
+} from "@/lib/nlpd/service";
+import { lireZip } from "@/lib/nlpd/zip";
+import { creerActivite, creerTache } from "@/lib/taches/service";
+import { fermer, insererReferentiels, migrator, viderTables } from "./aide";
+
+/**
+ * Phase 1, étape 8 : l'export contient toutes les données du client et rien
+ * d'un autre ; l'effacement anonymise la fiche, efface les lignes liées,
+ * conserve les documents sous obligation légale, pseudonymise le journal.
+ */
+
+function connecte(
+  u: { id: string; email: string },
+  role: RoleCode,
+  entites: EntiteCode[],
+): UtilisateurConnecte {
+  const permissions = permissionsEffectives({ actif: true, role, entites });
+  return {
+    id: u.id,
+    email: u.email,
+    prenom: "Test",
+    nom: role,
+    actif: true,
+    role,
+    entites,
+    permissions,
+    permissionsSupplementaires: [],
+    sessionId: "session-test",
+    contexte: { type: "utilisateur", utilisateurId: u.id, role, entites, permissions },
+  };
+}
+
+const PDF = new TextEncoder().encode("%PDF-1.4\n1 0 obj\n<< /Type /Catalog >>\nendobj\n%%EOF\n");
+const AUJOURDHUI = new Date("2026-12-09T12:00:00Z");
+
+describe("nLPD", () => {
+  let racine: string;
+  let stockage: ReturnType<typeof creerStockageLocal>;
+  let admin: UtilisateurConnecte;
+  let direction: UtilisateurConnecte;
+  let courtier: UtilisateurConnecte;
+  let fiduciaire: UtilisateurConnecte;
+  let clientId: string;
+  let autreId: string;
+  let docRecentId: string;
+  let docAncienId: string;
+
+  beforeAll(async () => {
+    racine = await mkdtemp(path.join(tmpdir(), "groupez-nlpd-"));
+    stockage = creerStockageLocal(racine);
+    await viderTables();
+    const { entites, roles } = await insererReferentiels();
+    const creer = (email: string, role: RoleCode) =>
+      migrator.utilisateur.create({
+        data: {
+          email,
+          nom: "Test",
+          prenom: email.split("@")[0] ?? "",
+          roleId: roles[role]?.id,
+          actif: true,
+        },
+      });
+    admin = connecte(await creer("admin@test.local", "administrateur"), "administrateur", []);
+    direction = connecte(await creer("direction@test.local", "direction"), "direction", [
+      "courtage",
+      "fiduciaire",
+      "informatique",
+    ]);
+    const uCourtier = await creer("courtier@test.local", "courtier");
+    courtier = connecte(uCourtier, "courtier", ["courtage"]);
+    fiduciaire = connecte(await creer("fiduciaire@test.local", "fiduciaire"), "fiduciaire", [
+      "fiduciaire",
+    ]);
+    await migrator.dureeConservation.createMany({
+      data: [
+        {
+          categorie: "salaire",
+          dureeMois: 120,
+          baseLegale: "CO 958f",
+          pointDepart: "date_document",
+        },
+        {
+          categorie: "correspondance",
+          dureeMois: 12,
+          baseLegale: "nLPD 6",
+          pointDepart: "fin_relation",
+        },
+      ],
+    });
+    await migrator.texteConsentement.create({
+      data: {
+        code: "traitement_donnees",
+        version: 1,
+        titre: "Traitement",
+        contenu: "## T\n\nOui.",
+        publieLe: new Date("2026-01-01"),
+      },
+    });
+    const client = await migrator.client.create({
+      data: {
+        numeroGroupe: "Z-000001",
+        type: "personne",
+        nom: "Dupont Marie",
+        prenom: "Marie",
+        nomFamille: "Dupont",
+        dateNaissance: new Date("1980-05-04"),
+        email: "marie.dupont@exemple.test",
+        telephone: "+41 21 000 00 00",
+        adresseRue: "Rue Fictive",
+        adresseNumero: "12",
+        npa: "1000",
+        localite: "Lausanne",
+        statut: "actif",
+        entites: {
+          create: [
+            { entiteId: entites.courtage.id, statut: "actif", services: ["lamal"] },
+            { entiteId: entites.fiduciaire.id, statut: "actif" },
+          ],
+        },
+        identifiantsExternes: { create: [{ systeme: "brokinsoft", identifiant: "BK-777" }] },
+        affectations: {
+          create: [
+            {
+              utilisateurId: uCourtier.id,
+              entiteId: entites.courtage.id,
+              role: "conseiller_principal",
+            },
+          ],
+        },
+        consentements: {
+          create: [
+            {
+              texteId: (await migrator.texteConsentement.findFirstOrThrow()).id,
+              statut: "signe",
+              empreinteTexte: "e".repeat(64),
+              signeLe: new Date("2026-02-01"),
+            },
+          ],
+        },
+      },
+    });
+    clientId = client.id;
+    const autre = await migrator.client.create({
+      data: {
+        numeroGroupe: "Z-000002",
+        type: "societe",
+        nom: "Garage Fictif Sàrl",
+        raisonSociale: "Garage Fictif Sàrl",
+        statut: "actif",
+        entites: { create: [{ entiteId: entites.courtage.id, statut: "actif" }] },
+        identifiantsExternes: { create: [{ systeme: "brokinsoft", identifiant: "BK-888" }] },
+      },
+    });
+    autreId = autre.id;
+    await migrator.clientLien.create({
+      data: { clientSourceId: clientId, clientCibleId: autreId, type: "dirigeant" },
+    });
+
+    // Données d'entité par les métiers : activité courtage, tâche, document salaire (fiduciaire).
+    expect(
+      (
+        await creerActivite(courtier, {
+          clientId,
+          type: "appel",
+          titre: "Appel Marie",
+          entite: "courtage",
+        })
+      ).ok,
+    ).toBe(true);
+    expect(
+      (await creerActivite(courtier, { clientId: autreId, type: "note", titre: "Note garage" })).ok,
+    ).toBe(true);
+    expect(
+      (await creerTache(courtier, { clientId, titre: "Rappeler Marie", priorite: "haute" })).ok,
+    ).toBe(true);
+    const recent = await deposerDocument(
+      fiduciaire,
+      { clientId, categorie: "salaire", sensibilite: "salaire", entite: "fiduciaire" },
+      { nom: "Décompte AVS 2026.pdf", octets: PDF },
+      stockage,
+    );
+    const ancien = await deposerDocument(
+      courtier,
+      { clientId, categorie: "correspondance", sensibilite: "normale", entite: "courtage" },
+      { nom: "Lettre 2015.pdf", octets: PDF },
+      stockage,
+    );
+    const garage = await deposerDocument(
+      courtier,
+      { clientId: autreId, categorie: "correspondance", sensibilite: "normale", entite: undefined },
+      { nom: "Lettre garage.pdf", octets: PDF },
+      stockage,
+    );
+    expect(recent.ok && ancien.ok && garage.ok).toBe(true);
+    docRecentId = recent.ok ? recent.id : "";
+    docAncienId = ancien.ok ? ancien.id : "";
+  });
+
+  afterAll(async () => {
+    await prismaBase.$disconnect();
+    await fermer();
+    await rm(racine, { recursive: true, force: true });
+  });
+
+  it("l'administrateur lit tout le dossier (toutes entités et sensibilités) ; la direction est refusée", async () => {
+    const dossier = await chargerDossierClient(dbPour(admin.contexte), clientId);
+    expect(dossier?.nom).toBe("Dupont Marie");
+    expect(dossier?.activites.map((a) => a.titre)).toEqual(["Appel Marie"]);
+    expect(dossier?.taches).toHaveLength(1);
+    expect(dossier?.documents.map((d) => d.nom).sort()).toEqual([
+      "Décompte AVS 2026.pdf",
+      "Lettre 2015.pdf",
+    ]);
+    expect(dossier?.consentements).toHaveLength(1);
+    expect(dossier?.identifiantsExternes).toHaveLength(1);
+    expect(dossier?.liensSource).toHaveLength(1);
+    expect(dossier?.affectations).toHaveLength(1);
+    expect(dossier?.journal.length).toBeGreaterThan(0);
+    // La direction n'a pas nlpd.* : l'export est refusé par l'application (avecAutorisation) ; ici,
+    // la base ne lui montre pas le document salaire.
+    const parDirection = await chargerDossierClient(dbPour(direction.contexte), clientId);
+    expect(parDirection?.documents.map((d) => d.nom)).toEqual(["Lettre 2015.pdf"]);
+  });
+
+  it("l'export contient toutes les données du client, les fichiers, et rien d'un autre client", async () => {
+    const resultat = await exporterClient(
+      admin,
+      clientId,
+      "Demande d'accès du client du 01.12.2026",
+      stockage,
+    );
+    expect(resultat.ok).toBe(true);
+    if (!resultat.ok) {
+      return;
+    }
+    expect(resultat.nomFichier).toMatch(/^export-nlpd-Z-000001-\d{4}-\d{2}-\d{2}\.zip$/);
+    const entrees = lireZip(resultat.zip);
+    const noms = entrees.map((e) => e.nom);
+    expect(noms[0]).toBe("client.json");
+    expect(noms[1]).toBe("client.pdf");
+    expect(noms.filter((n) => n.startsWith("documents/"))).toHaveLength(2);
+    expect(noms.some((n) => n.endsWith("Décompte AVS 2026.pdf"))).toBe(true);
+    const json = JSON.parse(new TextDecoder().decode(entrees[0]!.contenu)) as {
+      motif: string;
+      client: Record<string, unknown> & {
+        numeroGroupe: string;
+        journal: unknown[];
+        liensSource: { cible: { numeroGroupe: string } }[];
+      };
+      fichiers: { present: boolean }[];
+    };
+    expect(json.motif).toBe("Demande d'accès du client du 01.12.2026");
+    expect(json.client.numeroGroupe).toBe("Z-000001");
+    expect(json.fichiers.every((f) => f.present)).toBe(true);
+    const texte = JSON.stringify(json);
+    expect(texte).toContain("marie.dupont@exemple.test");
+    expect(texte).toContain("BK-777");
+    expect(texte).toContain("Appel Marie");
+    expect(texte).toContain("Rappeler Marie");
+    // Rien de l'autre client, hormis la cible du lien (numéro, nom), qui est une donnée du client exporté.
+    expect(texte).not.toContain("BK-888");
+    expect(texte).not.toContain("Note garage");
+    expect(texte).not.toContain("Lettre garage");
+    expect(texte).not.toContain('Garage Fictif Sàrl","raisonSociale');
+    expect(json.client.liensSource[0]?.cible.numeroGroupe).toBe("Z-000002");
+    expect(new TextDecoder("latin1").decode(entrees[1]!.contenu.subarray(0, 5))).toBe("%PDF-");
+    // L'export est journalisé avec le motif.
+    const trace = await migrator.journalAudit.findFirst({
+      where: { ressource: "nlpd_export", clientId },
+    });
+    expect(trace?.action).toBe("lecture");
+    expect(trace?.utilisateurId).toBe(admin.id);
+    expect(trace?.apres).toMatchObject({ motif: "Demande d'accès du client du 01.12.2026" });
+  });
+
+  it("l'aperçu conserve le document salaire (10 ans) et efface le reste", async () => {
+    await migrator.document.update({
+      where: { id: docAncienId },
+      data: { createdAt: new Date("2015-03-01") },
+    });
+    const db = dbPour(admin.contexte);
+    const dossier = await chargerDossierClient(db, clientId);
+    const plan = await apercuEffacement(db, dossier!, AUJOURDHUI);
+    const docs = plan.filter((l) => l.type === "document");
+    expect(docs.find((d) => d.id === docRecentId)).toMatchObject({
+      decision: "conserve",
+      baseLegale: "CO 958f",
+    });
+    // Correspondance : fin de relation + 12 mois ; la relation n'est pas terminée → conservé un an.
+    expect(docs.find((d) => d.id === docAncienId)).toMatchObject({
+      decision: "conserve",
+      jusquau: new Date("2027-12-09T00:00:00Z"),
+    });
+    expect(plan.find((l) => l.type === "table" && l.table === "activite")).toMatchObject({
+      nombre: 1,
+    });
+  });
+
+  it("une durée modifiée s'applique immédiatement à l'aperçu", async () => {
+    // Correspondance : fin de relation + 0 mois impossible (minimum 1) → on passe la base à la date du document.
+    const r = await modifierDuree(admin, {
+      categorie: "correspondance",
+      dureeMois: 12,
+      baseLegale: "nLPD 6",
+      pointDepart: "date_document",
+    });
+    expect(r.ok).toBe(true);
+    expect(
+      (await chargerDurees(dbPour(admin.contexte))).find((d) => d.categorie === "correspondance")
+        ?.pointDepart,
+    ).toBe("date_document");
+    const db = dbPour(admin.contexte);
+    const plan = await apercuEffacement(
+      db,
+      (await chargerDossierClient(db, clientId))!,
+      AUJOURDHUI,
+    );
+    expect(plan.find((l) => l.type === "document" && l.id === docAncienId)).toMatchObject({
+      decision: "efface",
+    });
+    // La direction ne peut pas modifier une durée (RLS : nlpd.effacer requis).
+    await expect(
+      modifierDuree(direction, {
+        categorie: "salaire",
+        dureeMois: 1,
+        baseLegale: "x",
+        pointDepart: "date_document",
+      }),
+    ).rejects.toThrow();
+  });
+
+  it("l'effacement anonymise, efface, conserve et pseudonymise ; il est partiel avec une tâche de purge", async () => {
+    const avant = await migrator.journalAudit.count({ where: { clientId } });
+    expect(avant).toBeGreaterThan(5);
+    const resultat = await executerEffacement(
+      admin,
+      { clientId, motif: "Demande écrite du client du 05.12.2026", confirmation: "on" },
+      stockage,
+      AUJOURDHUI,
+    );
+    expect(resultat.ok).toBe(true);
+
+    const fiche = await migrator.client.findUniqueOrThrow({
+      where: { id: clientId },
+      include: { entites: true },
+    });
+    expect(fiche.nom).toBe("Client effacé Z-000001");
+    expect(fiche.statut).toBe("efface");
+    expect(fiche.prenom).toBeNull();
+    expect(fiche.email).toBeNull();
+    expect(fiche.dateNaissance).toBeNull();
+    expect(fiche.entites.every((e) => e.statut === "termine" && e.jusqua !== null)).toBe(true);
+    expect(await migrator.activite.count({ where: { clientId } })).toBe(0);
+    expect(await migrator.consentement.count({ where: { clientId } })).toBe(0);
+    expect(await migrator.identifiantExterne.count({ where: { clientId } })).toBe(0);
+    expect(await migrator.affectation.count({ where: { clientId } })).toBe(0);
+    expect(await migrator.clientLien.count({ where: { clientSourceId: clientId } })).toBe(0);
+
+    // Documents : le salaire est conservé sous un nom neutre, la lettre est supprimée (ligne et fichier).
+    const documents = await migrator.document.findMany({ where: { clientId } });
+    expect(documents.map((d) => d.id)).toEqual([docRecentId]);
+    expect(documents[0]?.nom).toBe("document-conserve-salaire-01");
+    expect(documents[0]?.conservationJusqua).not.toBeNull();
+    expect(await stockage.lire(documents[0]!.cleStockage)).not.toBeNull();
+    const ancien = await migrator.document.findUnique({ where: { id: docAncienId } });
+    expect(ancien).toBeNull();
+    expect(await stockage.lire(`clients/${clientId}/${docAncienId}`)).toBeNull();
+
+    // Tâche de purge pour l'administrateur (statut partiel), rien d'autre.
+    const taches = await migrator.tache.findMany({ where: { clientId } });
+    expect(taches).toHaveLength(1);
+    expect(taches[0]?.titre).toBe("Purger les documents conservés du client Z-000001");
+    expect(taches[0]?.responsableId).toBe(admin.id);
+
+    // Rapport.
+    const effacement = await migrator.effacementClient.findFirstOrThrow({ where: { clientId } });
+    expect(effacement.statut).toBe("partiel");
+    expect(effacement.executeLe).not.toBeNull();
+    expect(effacement.rapport).toMatchObject({
+      statut: "partiel",
+      tables: {
+        activite: 1,
+        tache: 1,
+        consentement: 1,
+        client_lien: 1,
+        identifiant_externe: 1,
+        affectation: 1,
+      },
+    });
+
+    // Journal : les événements restent, les contenus sont remplacés par leur empreinte.
+    const journal = await migrator.journalAudit.findMany({ where: { clientId } });
+    expect(journal.length).toBeGreaterThanOrEqual(avant);
+    for (const j of journal) {
+      for (const champ of [j.avant, j.apres]) {
+        if (champ !== null) {
+          expect(Object.keys(champ as object)).toEqual(["empreinte"]);
+          expect((champ as { empreinte: string }).empreinte).toMatch(/^[0-9a-f]{64}$/);
+        }
+      }
+    }
+    expect(JSON.stringify(journal)).not.toContain("marie.dupont");
+    expect(journal.some((j) => j.action === "modification" && j.ressource === "client")).toBe(true);
+
+    // L'autre client est intact.
+    const autre = await migrator.client.findUniqueOrThrow({
+      where: { id: autreId },
+      include: { identifiantsExternes: true, documents: true },
+    });
+    expect(autre.nom).toBe("Garage Fictif Sàrl");
+    expect(autre.identifiantsExternes).toHaveLength(1);
+    expect(autre.documents).toHaveLength(1);
+    expect(await migrator.activite.count({ where: { clientId: autreId } })).toBe(1);
+    const journalAutre = await migrator.journalAudit.findFirst({
+      where: { clientId: autreId, action: "creation", ressource: "client" },
+    });
+    expect(Object.keys((journalAutre?.apres ?? {}) as object)).not.toEqual(["empreinte"]);
+
+    // Un second effacement est refusé ; la direction ne peut pas effacer (RLS sur la fonction).
+    expect(
+      await executerEffacement(
+        admin,
+        { clientId, motif: "Nouvelle demande du client", confirmation: "on" },
+        stockage,
+      ),
+    ).toEqual({
+      ok: false,
+      erreur: "Ce client est déjà effacé.",
+    });
+    await expect(
+      dbPour(direction.contexte).$queryRawUnsafe(
+        `SELECT app_pseudonymiser_journal_client('${autreId}')`,
+      ),
+    ).rejects.toThrow(/nlpd\.effacer/);
+  });
+});

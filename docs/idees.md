@@ -16,3 +16,5 @@ Fonctionnalités jugées utiles mais hors du périmètre de la phase en cours. �
 - **Consentements : signature électronique** — interface `FournisseurSignature` et prestataire (Skribble, DeepSign, SwissSign) quand un prestataire suisse sera choisi (Q11).
 - **Tâches : modification et réassignation** après création (titre, échéance, responsable), vue Kanban, tâches récurrentes, rappel par e-mail la veille de l'échéance.
 - Documents : purge planifiée des fichiers des documents supprimés hors conservation (tâche Windmill), aperçu des documents Office par conversion serveur, glisser-déposer et dépôt multiple, versionnage d'un document remplacé, migration des fichiers d'un stockage à l'autre (script `clients/<uuid>/<uuid>` → même clé).
+
+- nLPD : purge automatique (Windmill) des documents conservés arrivés à échéance, avec clôture de la tâche de l'administrateur ; vue en lecture des durées de conservation pour la direction ; export au format lisible par le client final (PDF seul, sans journal) ; registre des traitements généré depuis les référentiels.
