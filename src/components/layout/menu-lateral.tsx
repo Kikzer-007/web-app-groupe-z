@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import {
   Calculator,
   CalendarDays,
+  ClipboardCheck,
   Home,
   KanbanSquare,
   ListTodo,
@@ -30,6 +31,7 @@ const ICONES = {
   regles: Workflow,
   pipeline: KanbanSquare,
   echeances: CalendarDays,
+  validation: ClipboardCheck,
 } as const;
 
 const ACCENTS: Record<NonNullable<ElementMenu["entite"]>, string> = {

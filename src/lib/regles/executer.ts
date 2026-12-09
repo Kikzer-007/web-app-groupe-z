@@ -172,12 +172,42 @@ async function appliquerDecision(
       return { statut: "erreur", message: "La règle n'a produit aucun résultat" };
     }
     if (premier.type === "element_validation") {
-      const message =
-        "File de validation indisponible : action « pièce à valider » livrée à l'étape 6";
-      await tx.declenchementRegle.create({
-        data: { ...base, statut: "erreur", message, details: json(decision.details) },
+      // Pièce comptable proposée à la fiduciaire : aucun destinataire, la file
+      // de validation est commune à l'entité cible (étape 6).
+      const declenchement = await tx.declenchementRegle.create({
+        data: {
+          ...base,
+          statut: "cree",
+          resultatType: "element_validation",
+          resultatId: "en-cours",
+          details: json(decision.details),
+        },
+        select: { id: true },
       });
-      return { statut: "erreur", message };
+      const element = await tx.elementValidation.create({
+        data: {
+          type: "piece_comptable",
+          clientId: evenement.clientId,
+          entiteId: regle.entiteCibleId,
+          origine: "regle",
+          declenchementId: declenchement.id,
+          donnees: {
+            date: premier.date,
+            libelle: premier.libelle,
+            compteDebit: premier.compteDebit,
+            compteCredit: premier.compteCredit,
+            montant: premier.montant,
+            codeTva: premier.codeTva,
+            reference: premier.reference,
+          },
+        },
+        select: { id: true },
+      });
+      await tx.declenchementRegle.update({
+        where: { id: declenchement.id },
+        data: { resultatId: element.id },
+      });
+      return { statut: "cree" };
     }
     const destinataire = await trouverDestinataire(tx, evenement.clientId, regle.entiteCibleId);
     if (!destinataire) {

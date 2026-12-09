@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { CalendarClock, ShieldCheck, Users, Workflow } from "lucide-react";
+import { ArrowRightLeft, CalendarClock, ShieldCheck, Users, Workflow } from "lucide-react";
 import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { exiger } from "@/lib/authz";
 
@@ -11,6 +11,7 @@ export default async function PageAdministration() {
   const peutExporter = utilisateur.permissions.includes("nlpd.exporter");
   const peutEffacer = utilisateur.permissions.includes("nlpd.effacer");
   const peutLireRegles = utilisateur.permissions.includes("regle.lire");
+  const peutLireOrdres = utilisateur.permissions.includes("sync.lire");
   const [total, enAttente] = await Promise.all([
     db.utilisateur.count(),
     db.utilisateur.count({ where: { OR: [{ actif: false }, { roleId: null }] } }),
@@ -60,6 +61,27 @@ export default async function PageAdministration() {
                   <CardDescription>
                     Événements d&apos;une entité qui créent tâches, alertes et opportunités chez une
                     autre : activation, seuils, déclenchements.
+                  </CardDescription>
+                </CardHeader>
+              </Card>
+            </Link>
+          </li>
+        ) : null}
+        {peutLireOrdres ? (
+          <li>
+            <Link
+              href="/validation/ordres"
+              className="focus-visible:ring-ring block rounded-xl focus-visible:ring-2 focus-visible:outline-none"
+            >
+              <Card className="hover:bg-muted/50 h-full transition-colors">
+                <CardHeader>
+                  <CardTitle className="flex items-center gap-2">
+                    <ArrowRightLeft className="size-4" aria-hidden="true" />
+                    Ordres externes
+                  </CardTitle>
+                  <CardDescription>
+                    Écritures validées à destination d&apos;Abacus ou de Zammad : en attente, prises
+                    en charge, confirmées, en échec, avec la réponse du système maître.
                   </CardDescription>
                 </CardHeader>
               </Card>

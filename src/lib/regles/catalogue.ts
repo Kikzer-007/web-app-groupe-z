@@ -118,8 +118,6 @@ export const CATALOGUE_REGLES: readonly DefinitionRegle[] = [
       exigerMandatComptabilite: true,
     },
     ordre: 60,
-    // La file de validation arrive à l'étape 6 : la règle existe, désactivée.
-    activeParDefaut: false,
   },
   {
     code: "nouvelle_societe_forfait_netzys",

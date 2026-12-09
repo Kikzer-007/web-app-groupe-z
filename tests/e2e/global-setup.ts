@@ -17,7 +17,7 @@ export default async function globalSetup(): Promise<void> {
     // Base de test remise à zéro : les tests d'intégration et une exécution e2e précédente y
     // laissent des lignes ; le seed (upsert) recrée tout le jeu de données fictives.
     await bd.query(
-      'TRUNCATE TABLE "journal_audit", "demande_piece", "relance", "echeance", "opportunite", "declenchement_regle", "evenement_metier", "regle", "effacement_client", "duree_conservation", "document", "tache", "activite", "consentement", "texte_consentement", "identifiant_externe", "client_lien", "client_entite", "affectation", "client", "permission_utilisateur", "utilisateur", "role_entite", "role", "entite", "auth_session", "auth_account", "auth_verification", "auth_user" CASCADE',
+      'TRUNCATE TABLE "journal_audit", "element_validation", "ordre_externe", "demande_piece", "relance", "echeance", "opportunite", "declenchement_regle", "evenement_metier", "regle", "effacement_client", "duree_conservation", "document", "tache", "activite", "consentement", "texte_consentement", "identifiant_externe", "client_lien", "client_entite", "affectation", "client", "permission_utilisateur", "utilisateur", "role_entite", "role", "entite", "auth_session", "auth_account", "auth_verification", "auth_user" CASCADE',
     );
     await bd.query("SELECT setval('client_numero_groupe_seq', 1, false)");
   } finally {

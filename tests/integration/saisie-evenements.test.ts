@@ -205,7 +205,8 @@ describe("administration des règles", () => {
     const premier = regles.find((r) => r.code === "premier_salarie_assurances");
     expect(premier).toMatchObject({ declenchements30Jours: 1, declenchementsTotal: 1 });
     expect(premier?.dernierDeclenchement).not.toBeNull();
-    expect(regles.find((r) => r.code === "prime_facturee_piece_comptable")?.active).toBe(false);
+    // Depuis l'étape 6, la règle « prime facturée » est livrée active (file de validation).
+    expect(regles.find((r) => r.code === "prime_facturee_piece_comptable")?.active).toBe(true);
 
     expect(
       await modifierParametresRegle(direction, "actif_immobilise_assurance_bien", {

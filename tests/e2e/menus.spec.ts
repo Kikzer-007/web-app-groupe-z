@@ -19,7 +19,7 @@ const CAS = [
   {
     email: "fiduciaire@groupe-z.test",
     prenom: "Fabien",
-    menu: ["Accueil", "Clients", "Mes tâches", "Pipeline", "Échéances", "Fiduciaire"],
+    menu: ["Accueil", "Clients", "Mes tâches", "Pipeline", "Échéances", "Validation", "Fiduciaire"],
     badge: "Fiduciaire",
     interdit: "/informatique",
   },
