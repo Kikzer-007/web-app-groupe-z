@@ -2,6 +2,17 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": "nextjs",
   "regions": ["fra1"],
-  "github": { "enabled": false },
-  "crons": [{ "path": "/api/cron/regles", "schedule": "*/10 * * * *" }]
+  "github": {
+    "enabled": false
+  },
+  "crons": [
+    {
+      "path": "/api/cron/regles",
+      "schedule": "*/10 * * * *"
+    },
+    {
+      "path": "/api/cron/relances",
+      "schedule": "0 5 * * *"
+    }
+  ]
 }

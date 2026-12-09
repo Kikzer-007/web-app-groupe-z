@@ -64,6 +64,8 @@ model Entite {
   reglesCible          Regle[]              @relation("RegleEntiteCible")
   declenchements       DeclenchementRegle[]
   opportunites         Opportunite[]
+  echeances            Echeance[]
+  demandesPiece        DemandePiece[]
 
   @@map("entite")
 }
@@ -134,6 +136,9 @@ model Utilisateur {
   reglesModifiees          Regle[]
   opportunitesResponsable  Opportunite[]           @relation("OpportuniteResponsable")
   opportunitesRecommandees Opportunite[]           @relation("OpportuniteRecommandePar")
+  echeancesResponsable     Echeance[]              @relation("EcheanceResponsable")
+  echeancesCreees          Echeance[]              @relation("EcheanceCreePar")
+  demandesPiece            DemandePiece[]
 
   @@index([roleId])
   @@map("utilisateur")
@@ -251,6 +256,8 @@ model Client {
   evenements           EvenementMetier[]
   declenchements       DeclenchementRegle[]
   opportunites         Opportunite[]
+  echeances            Echeance[]
+  demandesPiece        DemandePiece[]
 
   @@index([email])
   @@index([nomFamille, dateNaissance])
@@ -473,6 +480,8 @@ model Tache {
   creeParId       String?     @map("cree_par_id")
   /// Déclenchement de règle à l'origine de la tâche (phase 3).
   declenchementId String?     @map("declenchement_id")
+  /// Relance d'échéance à l'origine de la tâche (phase 3, étape 5).
+  relanceId       String?     @unique @map("relance_id")
   termineeLe      DateTime?   @map("terminee_le")
   createdAt       DateTime    @default(now()) @map("created_at")
   updatedAt       DateTime    @updatedAt @map("updated_at")
@@ -482,6 +491,7 @@ model Tache {
   responsable   Utilisateur         @relation("TacheResponsable", fields: [responsableId], references: [id], onDelete: Restrict)
   creePar       Utilisateur?        @relation("TacheCreePar", fields: [creeParId], references: [id], onDelete: Restrict)
   declenchement DeclenchementRegle? @relation(fields: [declenchementId], references: [id], onDelete: SetNull)
+  relance       Relance?            @relation(fields: [relanceId], references: [id], onDelete: SetNull)
 
   @@index([responsableId, statut, echeance])
   @@index([declenchementId])
@@ -534,6 +544,7 @@ model Document {
   entite       Entite?       @relation(fields: [entiteId], references: [id], onDelete: Restrict)
   deposePar    Utilisateur   @relation(fields: [deposeParId], references: [id], onDelete: Restrict)
   consentement Consentement?
+  demandePiece DemandePiece?
 
   @@index([clientId, categorie])
   @@index([entiteId])
@@ -811,6 +822,148 @@ model Opportunite {
   @@index([responsableId, statut])
   @@index([recommandeParId])
   @@map("opportunite")
+}
+
+// ---------------------------------------------------------------------------
+// Échéances, relances et collecte de pièces (phase 3, étape 5)
+// ---------------------------------------------------------------------------
+
+enum TypeEcheance {
+  echeance_police
+  delai_resiliation
+  tva
+  bouclement
+  declaration_fiscale
+  renouvellement_contrat
+  fin_contrat
+  autre
+}
+
+enum SourceEcheance {
+  manuelle
+  regle
+  synchronisation
+}
+
+enum EcheanceStatut {
+  a_venir
+  en_cours
+  traitee
+  annulee
+}
+
+/// Échéance d'un client pour une entité (donnée d'entité, RLS). Les relances
+/// sont générées à la création (J-30, J-10, J-3 client ; J-7, J collaborateur)
+/// et recalculées quand la date change.
+model Echeance {
+  id                    String         @id @default(uuid(7))
+  clientId              String         @map("client_id")
+  entiteId              String         @map("entite_id")
+  type                  TypeEcheance
+  libelle               String
+  date                  DateTime       @db.Date
+  source                SourceEcheance @default(manuelle)
+  referenceExterne      String?        @map("reference_externe")
+  statut                EcheanceStatut @default(a_venir)
+  responsableId         String         @map("responsable_id")
+  relancesClient        Boolean        @default(true) @map("relances_client")
+  relancesCollaborateur Boolean        @default(true) @map("relances_collaborateur")
+  notes                 String?
+  creeParId             String?        @map("cree_par_id")
+  createdAt             DateTime       @default(now()) @map("created_at")
+  updatedAt             DateTime       @updatedAt @map("updated_at")
+
+  client      Client         @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  entite      Entite         @relation(fields: [entiteId], references: [id], onDelete: Restrict)
+  responsable Utilisateur    @relation("EcheanceResponsable", fields: [responsableId], references: [id], onDelete: Restrict)
+  creePar     Utilisateur?   @relation("EcheanceCreePar", fields: [creeParId], references: [id], onDelete: SetNull)
+  relances    Relance[]
+  demandes    DemandePiece[]
+
+  @@index([entiteId, date])
+  @@index([clientId])
+  @@index([responsableId, statut])
+  @@map("echeance")
+}
+
+enum DestinataireRelance {
+  client
+  collaborateur
+}
+
+enum CanalRelance {
+  courriel
+  portail
+  tache
+}
+
+enum RelanceStatut {
+  prevue
+  envoyee
+  echec
+  annulee
+}
+
+/// Relance planifiée d'une échéance. Envoyée par le cron (courriel au client,
+/// tâche au collaborateur) ; le portail prendra le relais au lot 3B.
+model Relance {
+  id           String              @id @default(uuid(7))
+  echeanceId   String              @map("echeance_id")
+  destinataire DestinataireRelance
+  joursAvant   Int                 @map("jours_avant")
+  prevueLe     DateTime            @map("prevue_le") @db.Date
+  envoyeeLe    DateTime?           @map("envoyee_le")
+  canal        CanalRelance
+  statut       RelanceStatut       @default(prevue)
+  /// Raison d'un échec (ex. client sans adresse e-mail) ; jamais le contenu du message.
+  message      String?
+  createdAt    DateTime            @default(now()) @map("created_at")
+  updatedAt    DateTime            @updatedAt @map("updated_at")
+
+  echeance Echeance @relation(fields: [echeanceId], references: [id], onDelete: Cascade)
+  tache    Tache?
+
+  @@unique([echeanceId, destinataire, joursAvant])
+  @@index([statut, prevueLe])
+  @@map("relance")
+}
+
+enum DemandePieceStatut {
+  demandee
+  deposee
+  validee
+  refusee
+}
+
+/// Pièce demandée au client par une entité (donnée d'entité, RLS). La
+/// « collecte commune » est la vue de toutes les demandes d'un client pour les
+/// entités du collaborateur. Le dépôt par le portail arrive au lot 3B.
+model DemandePiece {
+  id                String             @id @default(uuid(7))
+  clientId          String             @map("client_id")
+  entiteId          String             @map("entite_id")
+  echeanceId        String?            @map("echeance_id")
+  libelle           String
+  categorieAttendue DocumentCategorie  @map("categorie_attendue")
+  demandeeParId     String             @map("demandee_par_id")
+  demandeeLe        DateTime           @default(now()) @map("demandee_le")
+  attenduePour      DateTime?          @map("attendue_pour") @db.Date
+  statut            DemandePieceStatut @default(demandee)
+  documentId        String?            @unique @map("document_id")
+  commentaireRefus  String?            @map("commentaire_refus")
+  traiteeLe         DateTime?          @map("traitee_le")
+  createdAt         DateTime           @default(now()) @map("created_at")
+  updatedAt         DateTime           @updatedAt @map("updated_at")
+
+  client      Client      @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  entite      Entite      @relation(fields: [entiteId], references: [id], onDelete: Restrict)
+  echeance    Echeance?   @relation(fields: [echeanceId], references: [id], onDelete: SetNull)
+  demandeePar Utilisateur @relation(fields: [demandeeParId], references: [id], onDelete: Restrict)
+  document    Document?   @relation(fields: [documentId], references: [id], onDelete: SetNull)
+
+  @@index([clientId, statut])
+  @@index([entiteId])
+  @@map("demande_piece")
 }
 
 // ---------------------------------------------------------------------------

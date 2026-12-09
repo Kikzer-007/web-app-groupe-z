@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   Calculator,
+  CalendarDays,
   Home,
   KanbanSquare,
   ListTodo,
@@ -28,6 +29,7 @@ const ICONES = {
   journal: ScrollText,
   regles: Workflow,
   pipeline: KanbanSquare,
+  echeances: CalendarDays,
 } as const;
 
 const ACCENTS: Record<NonNullable<ElementMenu["entite"]>, string> = {
