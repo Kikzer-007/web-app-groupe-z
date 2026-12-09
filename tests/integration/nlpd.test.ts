@@ -212,6 +212,120 @@ describe("nLPD", () => {
     expect(recent.ok && ancien.ok && garage.ok).toBe(true);
     docRecentId = recent.ok ? recent.id : "";
     docAncienId = ancien.ok ? ancien.id : "";
+
+    // Phase 3 : un événement et son déclenchement, une opportunité, une échéance
+    // avec relance, une demande de pièce, un élément de validation et son ordre.
+    const regle = await migrator.regle.create({
+      data: {
+        code: "test_salarie_lpp",
+        libelle: "Salarié → LPP",
+        description: "Règle de test",
+        typeEvenement: "salarie_entree",
+        entiteSourceId: entites.fiduciaire.id,
+        entiteCibleId: entites.courtage.id,
+        action: "opportunite",
+        parametres: {},
+      },
+    });
+    const evenement = await migrator.evenementMetier.create({
+      data: {
+        type: "salarie_entree",
+        clientId,
+        entiteSourceId: entites.fiduciaire.id,
+        source: "saisie",
+        cleExterne: "evt-marie-1",
+        donnees: { nombreSalaries: 1, dateEntree: "2026-11-01" },
+        survenuLe: new Date("2026-11-01"),
+        statutTraitement: "traite",
+        traiteLe: new Date("2026-11-01T10:00:00Z"),
+      },
+    });
+    const opportunite = await migrator.opportunite.create({
+      data: {
+        clientId,
+        entiteId: entites.courtage.id,
+        service: "prevoyance_lpp",
+        titre: "Opportunité LPP Marie",
+        statut: "detectee",
+        origine: "regle",
+        responsableId: uCourtier.id,
+      },
+    });
+    const declenchement = await migrator.declenchementRegle.create({
+      data: {
+        regleId: regle.id,
+        evenementId: evenement.id,
+        clientId,
+        entiteCibleId: entites.courtage.id,
+        statut: "cree",
+        resultatType: "opportunite",
+        resultatId: opportunite.id,
+      },
+    });
+    await migrator.opportunite.update({
+      where: { id: opportunite.id },
+      data: { declenchementId: declenchement.id },
+    });
+    await migrator.echeance.create({
+      data: {
+        clientId,
+        entiteId: entites.courtage.id,
+        type: "echeance_police",
+        libelle: "Police ménage Marie",
+        date: new Date("2027-03-31"),
+        responsableId: uCourtier.id,
+        relances: {
+          create: [
+            {
+              destinataire: "client",
+              joursAvant: 30,
+              prevueLe: new Date("2027-03-01"),
+              canal: "courriel",
+            },
+            {
+              destinataire: "collaborateur",
+              joursAvant: 7,
+              prevueLe: new Date("2027-03-24"),
+              canal: "tache",
+            },
+          ],
+        },
+      },
+    });
+    await migrator.demandePiece.create({
+      data: {
+        clientId,
+        entiteId: entites.courtage.id,
+        libelle: "Pièce d'identité Marie",
+        categorieAttendue: "correspondance",
+        demandeeParId: uCourtier.id,
+      },
+    });
+    const ordre = await migrator.ordreExterne.create({
+      data: {
+        systeme: "abacus",
+        type: "piece_comptable",
+        clientId,
+        entiteId: entites.fiduciaire.id,
+        chargeUtile: { version: 1, client: { nom: "Dupont Marie" }, donnees: { montant: 120 } },
+        approuveParId: fiduciaire.id,
+        approuveLe: new Date("2026-12-01T09:00:00Z"),
+      },
+    });
+    await migrator.elementValidation.create({
+      data: {
+        type: "piece_comptable",
+        clientId,
+        entiteId: entites.fiduciaire.id,
+        origine: "manuelle",
+        creeParId: fiduciaire.id,
+        donnees: { libelle: "Facture Marie", montant: 120 },
+        statut: "valide",
+        traiteParId: fiduciaire.id,
+        traiteLe: new Date("2026-12-01T09:00:00Z"),
+        ordreExterneId: ordre.id,
+      },
+    });
   });
 
   afterAll(async () => {
@@ -275,6 +389,19 @@ describe("nLPD", () => {
     expect(texte).toContain("BK-777");
     expect(texte).toContain("Appel Marie");
     expect(texte).toContain("Rappeler Marie");
+    // Phase 3 : événements, déclenchements, opportunités, échéances, relances, pièces, validation, ordres.
+    for (const attendu of [
+      "evt-marie-1",
+      "test_salarie_lpp",
+      "Opportunité LPP Marie",
+      "Police ménage Marie",
+      "2027-03-24",
+      "Pièce d'identité Marie",
+      "Facture Marie",
+      '"systeme":"abacus"',
+    ]) {
+      expect(texte).toContain(attendu);
+    }
     // Rien de l'autre client, hormis la cible du lien (numéro, nom), qui est une donnée du client exporté.
     expect(texte).not.toContain("BK-888");
     expect(texte).not.toContain("Note garage");
@@ -373,6 +500,16 @@ describe("nLPD", () => {
     expect(await migrator.identifiantExterne.count({ where: { clientId } })).toBe(0);
     expect(await migrator.affectation.count({ where: { clientId } })).toBe(0);
     expect(await migrator.clientLien.count({ where: { clientSourceId: clientId } })).toBe(0);
+    // Phase 3 : plus aucune ligne liée au client, la règle elle-même reste.
+    expect(await migrator.evenementMetier.count({ where: { clientId } })).toBe(0);
+    expect(await migrator.declenchementRegle.count({ where: { clientId } })).toBe(0);
+    expect(await migrator.opportunite.count({ where: { clientId } })).toBe(0);
+    expect(await migrator.echeance.count({ where: { clientId } })).toBe(0);
+    expect(await migrator.relance.count({ where: { echeance: { clientId } } })).toBe(0);
+    expect(await migrator.demandePiece.count({ where: { clientId } })).toBe(0);
+    expect(await migrator.elementValidation.count({ where: { clientId } })).toBe(0);
+    expect(await migrator.ordreExterne.count({ where: { clientId } })).toBe(0);
+    expect(await migrator.regle.count({ where: { code: "test_salarie_lpp" } })).toBe(1);
 
     // Documents : le salaire est conservé sous un nom neutre, la lettre est supprimée (ligne et fichier).
     const documents = await migrator.document.findMany({ where: { clientId } });
@@ -403,6 +540,14 @@ describe("nLPD", () => {
         client_lien: 1,
         identifiant_externe: 1,
         affectation: 1,
+        evenement_metier: 1,
+        declenchement_regle: 1,
+        opportunite: 1,
+        echeance: 1,
+        relance: 2,
+        demande_piece: 1,
+        element_validation: 1,
+        ordre_externe: 1,
       },
     });
 

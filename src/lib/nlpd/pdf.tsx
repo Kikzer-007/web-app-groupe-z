@@ -11,7 +11,27 @@ import {
   LIBELLES_TYPE_LIEN,
 } from "@/lib/clients/referentiels";
 import { formaterDate, formaterDateHeure, nomCollaborateur } from "@/lib/format";
+import {
+  LIBELLES_STATUT_DEMANDE,
+  LIBELLES_STATUT_ECHEANCE,
+  LIBELLES_STATUT_RELANCE,
+  LIBELLES_TYPE_ECHEANCE,
+} from "@/lib/echeances/regles";
+import { LIBELLES_ORIGINE, LIBELLES_STATUT_OPPORTUNITE } from "@/lib/opportunites/regles";
+import {
+  LIBELLES_SOURCE_EVENEMENT,
+  LIBELLES_STATUT_DECLENCHEMENT,
+  LIBELLES_STATUT_TRAITEMENT,
+  LIBELLES_TYPE_EVENEMENT,
+} from "@/lib/regles/evenements";
 import { LIBELLES_STATUT_TACHE, LIBELLES_TYPE_ACTIVITE } from "@/lib/taches/regles";
+import {
+  LIBELLES_ORIGINE_ELEMENT,
+  LIBELLES_STATUT_ELEMENT,
+  LIBELLES_STATUT_ORDRE,
+  LIBELLES_SYSTEME_ORDRE,
+  LIBELLES_TYPE_ELEMENT,
+} from "@/lib/validation/regles";
 import type { DossierClient } from "./service";
 
 /**
@@ -191,6 +211,55 @@ export function DocumentExport({
           lignes={dossier.documents.map(
             (d) =>
               `${d.nom} · ${LIBELLES_CATEGORIE_DOCUMENT[d.categorie]} · ${LIBELLES_SENSIBILITE[d.sensibilite]} · ${entite(d.entite?.code)} · déposé le ${formaterDateHeure(d.createdAt)} par ${nomCollaborateur(d.deposePar)}${d.supprimeLe ? ` · supprimé le ${formaterDate(d.supprimeLe)}` : ""} · SHA-256 ${d.sha256.slice(0, 16)}…`,
+          )}
+        />
+        <Section
+          titre="Événements métier"
+          lignes={dossier.evenements.map(
+            (e) =>
+              `${formaterDateHeure(e.survenuLe)} · ${LIBELLES_TYPE_EVENEMENT[e.type]} · ${entite(e.entiteSource.code)} · ${LIBELLES_SOURCE_EVENEMENT[e.source]} · ${LIBELLES_STATUT_TRAITEMENT[e.statutTraitement]}${e.saisiPar ? ` · ${nomCollaborateur(e.saisiPar)}` : ""} — ${JSON.stringify(e.donnees)}`,
+          )}
+        />
+        <Section
+          titre="Déclenchements de règles"
+          lignes={dossier.declenchements.map(
+            (d) =>
+              `${formaterDateHeure(d.createdAt)} · ${d.regle.libelle} (${d.regle.code}) · ${entite(d.entiteCible.code)} · ${LIBELLES_STATUT_DECLENCHEMENT[d.statut]}${d.message ? ` — ${d.message}` : ""}`,
+          )}
+        />
+        <Section
+          titre="Opportunités"
+          lignes={dossier.opportunites.map(
+            (o) =>
+              `${o.titre} · ${entite(o.entite.code)} · ${o.service} · ${LIBELLES_STATUT_OPPORTUNITE[o.statut]} · ${LIBELLES_ORIGINE[o.origine]} · responsable ${nomCollaborateur(o.responsable)}${o.montantEstime ? ` · CHF ${o.montantEstime.toString()}` : ""}${o.motifPerte ? ` — ${o.motifPerte}` : ""}${o.notes ? ` — ${o.notes}` : ""}`,
+          )}
+        />
+        <Section
+          titre="Échéances et relances"
+          lignes={dossier.echeances.map(
+            (e) =>
+              `${formaterDate(e.date)} · ${LIBELLES_TYPE_ECHEANCE[e.type]} · ${e.libelle} · ${entite(e.entite.code)} · ${LIBELLES_STATUT_ECHEANCE[e.statut]} · responsable ${nomCollaborateur(e.responsable)}${e.notes ? ` — ${e.notes}` : ""}${e.relances.length ? ` · relances : ${e.relances.map((r) => `${formaterDate(r.prevueLe)} ${LIBELLES_STATUT_RELANCE[r.statut]}`).join(", ")}` : ""}`,
+          )}
+        />
+        <Section
+          titre="Demandes de pièces"
+          lignes={dossier.demandesPiece.map(
+            (d) =>
+              `${formaterDate(d.demandeeLe)} · ${d.libelle} · ${LIBELLES_CATEGORIE_DOCUMENT[d.categorieAttendue]} · ${entite(d.entite.code)} · ${LIBELLES_STATUT_DEMANDE[d.statut]} · demandée par ${nomCollaborateur(d.demandeePar)}${d.commentaireRefus ? ` — ${d.commentaireRefus}` : ""}`,
+          )}
+        />
+        <Section
+          titre="File de validation"
+          lignes={dossier.elementsValidation.map(
+            (e) =>
+              `${formaterDateHeure(e.createdAt)} · ${LIBELLES_TYPE_ELEMENT[e.type]} · ${LIBELLES_ORIGINE_ELEMENT[e.origine]} · ${entite(e.entite.code)} · ${LIBELLES_STATUT_ELEMENT[e.statut]}${e.traitePar ? ` · ${nomCollaborateur(e.traitePar)}` : ""}${e.motif ? ` — ${e.motif}` : ""} — ${JSON.stringify(e.donneesCorrigees ?? e.donnees)}`,
+          )}
+        />
+        <Section
+          titre="Ordres externes"
+          lignes={dossier.ordresExternes.map(
+            (o) =>
+              `${formaterDateHeure(o.approuveLe)} · ${LIBELLES_SYSTEME_ORDRE[o.systeme]} · ${o.type} · ${entite(o.entite.code)} · ${LIBELLES_STATUT_ORDRE[o.statut]} · approuvé par ${nomCollaborateur(o.approuvePar)}${o.reponse ? ` — ${JSON.stringify(o.reponse)}` : ""}`,
           )}
         />
         <Section

@@ -86,6 +86,57 @@ export async function chargerDossierClient(db: Lecteur, clientId: string) {
         },
         orderBy: { createdAt: "asc" },
       },
+      // Phase 3 : événements, règles déclenchées, opportunités, échéances, pièces, validation.
+      evenements: {
+        include: {
+          entiteSource: { select: { code: true } },
+          saisiPar: { select: { prenom: true, nom: true } },
+        },
+        orderBy: { survenuLe: "asc" },
+      },
+      declenchements: {
+        include: {
+          regle: { select: { code: true, libelle: true } },
+          entiteCible: { select: { code: true } },
+        },
+        orderBy: { createdAt: "asc" },
+      },
+      opportunites: {
+        include: {
+          entite: { select: { code: true } },
+          responsable: { select: { prenom: true, nom: true } },
+        },
+        orderBy: { createdAt: "asc" },
+      },
+      echeances: {
+        include: {
+          entite: { select: { code: true } },
+          responsable: { select: { prenom: true, nom: true } },
+          relances: { orderBy: { prevueLe: "asc" } },
+        },
+        orderBy: { date: "asc" },
+      },
+      demandesPiece: {
+        include: {
+          entite: { select: { code: true } },
+          demandeePar: { select: { prenom: true, nom: true } },
+        },
+        orderBy: { demandeeLe: "asc" },
+      },
+      elementsValidation: {
+        include: {
+          entite: { select: { code: true } },
+          traitePar: { select: { prenom: true, nom: true } },
+        },
+        orderBy: { createdAt: "asc" },
+      },
+      ordresExternes: {
+        include: {
+          entite: { select: { code: true } },
+          approuvePar: { select: { prenom: true, nom: true } },
+        },
+        orderBy: { approuveLe: "asc" },
+      },
       effacements: { orderBy: { demandeLe: "desc" } },
       journal: {
         orderBy: { horodatage: "asc" },
@@ -107,6 +158,14 @@ export function comptagesDossier(dossier: DossierClient): Comptages {
     client_lien: dossier.liensSource.length + dossier.liensCible.length,
     identifiant_externe: dossier.identifiantsExternes.length,
     affectation: dossier.affectations.length,
+    evenement_metier: dossier.evenements.length,
+    declenchement_regle: dossier.declenchements.length,
+    opportunite: dossier.opportunites.length,
+    echeance: dossier.echeances.length,
+    relance: dossier.echeances.reduce((n, e) => n + e.relances.length, 0),
+    demande_piece: dossier.demandesPiece.length,
+    element_validation: dossier.elementsValidation.length,
+    ordre_externe: dossier.ordresExternes.length,
     journal: dossier.journal.length,
   };
 }
@@ -281,6 +340,32 @@ export async function executerEffacement(
       ).count;
       tables["affectation"] = (
         await tx.affectation.deleteMany({ where: { clientId: dossier.id } })
+      ).count;
+      // Phase 3 : les relances suivent leurs échéances, les déclenchements leurs événements ;
+      // on les compte explicitement avant la suppression en cascade.
+      tables["relance"] = (
+        await tx.relance.deleteMany({ where: { echeance: { clientId: dossier.id } } })
+      ).count;
+      tables["echeance"] = (
+        await tx.echeance.deleteMany({ where: { clientId: dossier.id } })
+      ).count;
+      tables["demande_piece"] = (
+        await tx.demandePiece.deleteMany({ where: { clientId: dossier.id } })
+      ).count;
+      tables["element_validation"] = (
+        await tx.elementValidation.deleteMany({ where: { clientId: dossier.id } })
+      ).count;
+      tables["ordre_externe"] = (
+        await tx.ordreExterne.deleteMany({ where: { clientId: dossier.id } })
+      ).count;
+      tables["opportunite"] = (
+        await tx.opportunite.deleteMany({ where: { clientId: dossier.id } })
+      ).count;
+      tables["declenchement_regle"] = (
+        await tx.declenchementRegle.deleteMany({ where: { clientId: dossier.id } })
+      ).count;
+      tables["evenement_metier"] = (
+        await tx.evenementMetier.deleteMany({ where: { clientId: dossier.id } })
       ).count;
 
       // Documents.
