@@ -1,7 +1,6 @@
 import "server-only";
 import type { ActionAudit } from "@/generated/prisma/enums";
-import type { Prisma } from "@/lib/db";
-import { dbPour, type ContexteAcces } from "@/lib/db";
+import { dbPour, Prisma, type ContexteAcces } from "@/lib/db";
 
 /**
  * Journal d'audit — partie applicative.
@@ -54,22 +53,51 @@ function requete(ctx: ContexteAcces) {
   };
 }
 
+/**
+ * Insère la ligne de journal. Si la fiche de l'utilisateur a disparu entre-temps
+ * (supprimée par un administrateur pendant que sa session vivait encore), la
+ * trace est gardée comme le fait le trigger SQL : `utilisateur_id` nul et
+ * `acteur_libelle` « utilisateur:<id> ». Le journal ne perd jamais un événement.
+ */
+async function inserer(
+  ctx: ContexteAcces,
+  donnees: Omit<
+    Prisma.JournalAuditUncheckedCreateInput,
+    "acteurType" | "utilisateurId" | "acteurLibelle"
+  >,
+): Promise<void> {
+  const db = dbPour(ctx);
+  try {
+    await db.journalAudit.create({ data: { ...acteur(ctx), ...requete(ctx), ...donnees } });
+  } catch (erreur) {
+    const fkUtilisateur =
+      erreur instanceof Prisma.PrismaClientKnownRequestError &&
+      erreur.code === "P2003" &&
+      ctx.type === "utilisateur";
+    if (!fkUtilisateur) throw erreur;
+    await db.journalAudit.create({
+      data: {
+        acteurType: "utilisateur",
+        acteurLibelle: `utilisateur:${ctx.utilisateurId}`,
+        ...requete(ctx),
+        ...donnees,
+      },
+    });
+  }
+}
+
 /** Enregistre la lecture d'une fiche par l'acteur du contexte. */
 export async function journaliserLecture(
   ctx: ContexteAcces,
   lecture: LectureAuditee,
 ): Promise<void> {
-  await dbPour(ctx).journalAudit.create({
-    data: {
-      ...acteur(ctx),
-      ...requete(ctx),
-      action: "lecture",
-      ressource: lecture.ressource,
-      ressourceId: lecture.ressourceId,
-      clientId: lecture.clientId,
-      entiteId: lecture.entiteId,
-      apres: lecture.details,
-    },
+  await inserer(ctx, {
+    action: "lecture",
+    ressource: lecture.ressource,
+    ressourceId: lecture.ressourceId,
+    clientId: lecture.clientId,
+    entiteId: lecture.entiteId,
+    apres: lecture.details,
   });
 }
 
@@ -82,16 +110,12 @@ export async function journaliserEvenement(
   ctx: ContexteAcces,
   evenement: EvenementAudite,
 ): Promise<void> {
-  await dbPour(ctx).journalAudit.create({
-    data: {
-      ...acteur(ctx),
-      ...requete(ctx),
-      action: evenement.action,
-      ressource: evenement.ressource,
-      ressourceId: evenement.ressourceId,
-      clientId: evenement.clientId,
-      entiteId: evenement.entiteId,
-      apres: evenement.details,
-    },
+  await inserer(ctx, {
+    action: evenement.action,
+    ressource: evenement.ressource,
+    ressourceId: evenement.ressourceId,
+    clientId: evenement.clientId,
+    entiteId: evenement.entiteId,
+    apres: evenement.details,
   });
 }
