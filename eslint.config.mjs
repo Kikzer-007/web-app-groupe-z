@@ -3,6 +3,7 @@ import nextVitals from "eslint-config-next/core-web-vitals";
 import nextTs from "eslint-config-next/typescript";
 import prettier from "eslint-config-prettier/flat";
 import reglesLocales from "./regles-eslint/route-protegee.mjs";
+import reglesRoles from "./regles-eslint/pas-de-nom-de-role.mjs";
 
 const eslintConfig = defineConfig([
   ...nextVitals,
@@ -60,6 +61,13 @@ const eslintConfig = defineConfig([
     files: ["src/app/api/**/route.ts"],
     plugins: { groupez: reglesLocales },
     rules: { "groupez/route-protegee": "error" },
+  },
+  {
+    // FMS, lot 0, étape 0.3 : un droit se décide par permission ou périmètre,
+    // jamais par le nom d'un rôle (les rôles sont administrables en base).
+    files: ["src/**/*.{ts,tsx}"],
+    plugins: { roles: reglesRoles },
+    rules: { "roles/pas-de-nom-de-role": "error" },
   },
   globalIgnores([
     ".next/**",

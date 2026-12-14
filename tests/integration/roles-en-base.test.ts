@@ -174,7 +174,12 @@ describe("rôles en base", () => {
   });
 
   it("un compte en attente n'a aucun droit mais peut écrire au journal", async () => {
-    expect(await droitsLus(enAttente)).toEqual({ roles: [], permissions: [], entites: [] });
+    expect(await droitsLus(enAttente)).toEqual({
+      roles: [],
+      permissions: [],
+      entites: [],
+      perimetres: {},
+    });
     const ctx = contexteDe(enAttente, { roles: [], entites: [], permissions: [] });
     expect(await dbPour(ctx).client.findMany()).toEqual([]);
     expect(await dbPour(ctx).utilisateur.findMany({ select: { id: true } })).toEqual([

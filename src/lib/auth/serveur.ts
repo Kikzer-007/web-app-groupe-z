@@ -220,6 +220,7 @@ export const auth = betterAuth({
               roles: droits.roles,
               entites: droits.entites,
               permissions: droits.permissions,
+              perimetres: droits.perimetres,
               requete: contexte.requete,
             },
             {

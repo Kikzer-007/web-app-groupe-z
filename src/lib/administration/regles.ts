@@ -12,9 +12,6 @@ import {
  * Actions avant toute écriture (la base impose en plus RLS et audit).
  */
 
-/** Rôle dont un administrateur ne peut pas se retirer (étape 0.3 : par permission). */
-const ROLE_ADMINISTRATEUR = "administrateur";
-
 export const schemaCompte = z.object({
   utilisateurId: z.string().min(1),
   /** Codes des rôles attribués ; vide : compte en attente. */
@@ -40,18 +37,21 @@ export type RefusAdministration =
   | "permission_deja_dans_le_role";
 
 /**
- * Un administrateur ne peut ni désactiver son propre compte ni se retirer son
- * rôle : il se verrouillerait hors de l'application.
+ * Un administrateur ne peut ni désactiver son propre compte ni se retirer le
+ * droit d'administrer les collaborateurs : il se verrouillerait hors de
+ * l'application. `permissionsApres` : ses permissions effectives si le
+ * changement était appliqué (décidé par permission, jamais par nom de rôle).
  */
 export function verifierChangementCompte(
   acteurId: string,
   changement: ChangementCompte,
+  permissionsApres: readonly string[],
 ): RefusAdministration | null {
   if (changement.utilisateurId === acteurId) {
     if (!changement.actif) {
       return "propre_compte_desactive";
     }
-    if (!changement.roles.includes(ROLE_ADMINISTRATEUR)) {
+    if (!permissionsApres.includes("utilisateur.gerer")) {
       return "propre_role_retire";
     }
   }
@@ -88,7 +88,7 @@ export function permissionsAccordables(
 
 export const MESSAGES_REFUS: Readonly<Record<RefusAdministration, string>> = {
   propre_compte_desactive: "Vous ne pouvez pas désactiver votre propre compte.",
-  propre_role_retire: "Vous ne pouvez pas retirer votre propre rôle d'administrateur.",
+  propre_role_retire: "Vous ne pouvez pas vous retirer le droit d'administrer les collaborateurs.",
   permission_non_accordable: "Cette permission ne peut pas être accordée individuellement.",
   permission_deja_dans_le_role: "Un rôle du collaborateur porte déjà cette permission.",
 };

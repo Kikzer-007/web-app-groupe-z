@@ -1,7 +1,7 @@
 import "server-only";
 import type { EntiteCode } from "@/generated/prisma/enums";
 import type { UtilisateurConnecte } from "@/lib/auth/session";
-import { transactionPour, type DbContextuel } from "@/lib/db";
+import { transactionPour, type DbContextuel, type Prisma } from "@/lib/db";
 import {
   LIBELLES_STATUT_TACHE,
   STATUTS_OUVERTS,
@@ -85,7 +85,7 @@ export async function creerTache(
     const responsableId = saisie.responsableId ?? utilisateur.id;
     if (responsableId !== utilisateur.id) {
       const responsable = await tx.utilisateur.findFirst({
-        where: { id: responsableId, actif: true, roles: { some: { role: { actif: true } } } },
+        where: { id: responsableId, ...PEUT_GERER_TACHES },
         select: { id: true },
       });
       if (!responsable) {
@@ -196,13 +196,32 @@ export async function chargerTachesClient(db: DbContextuel, clientId: string) {
   });
 }
 
+/**
+ * Responsable possible d'une tâche : compte actif qui détient `tache.gerer`
+ * (par un rôle actif ou un octroi) sans restriction individuelle. Décidé par
+ * permission, jamais par nom de rôle (lot 0, étape 0.3).
+ */
+const PEUT_GERER_TACHES = {
+  actif: true,
+  AND: [
+    {
+      OR: [
+        {
+          roles: {
+            some: { role: { actif: true, permissions: { some: { permission: "tache.gerer" } } } },
+          },
+        },
+        { permissions: { some: { permission: "tache.gerer", effet: "octroi" as const } } },
+      ],
+    },
+    { permissions: { none: { permission: "tache.gerer", effet: "restriction" as const } } },
+  ],
+} satisfies Prisma.UtilisateurWhereInput;
+
 /** Collaborateurs actifs visibles (même entité, ou tous pour la direction) : responsables possibles. */
 export async function chargerCollaborateurs(db: DbContextuel) {
   return db.utilisateur.findMany({
-    where: {
-      actif: true,
-      roles: { some: { role: { actif: true, code: { not: "administrateur" } } } },
-    },
+    where: PEUT_GERER_TACHES,
     select: { id: true, prenom: true, nom: true },
     orderBy: [{ nom: "asc" }, { prenom: "asc" }],
   });

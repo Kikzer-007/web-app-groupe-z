@@ -2,10 +2,10 @@ import "server-only";
 import { cache } from "react";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
-import type { EntiteCode } from "@/generated/prisma/enums";
+import type { EntiteCode, Perimetre } from "@/generated/prisma/enums";
 import { dbPour, type ContexteAcces } from "@/lib/db";
 import { contexteDepuisEntetes } from "@/lib/requete/contexte";
-import { droitsDeFiche, SELECTION_DROITS } from "@/lib/authz/chargement";
+import { droitsDeFiche, permissionsIndividuelles, SELECTION_DROITS } from "@/lib/authz/chargement";
 import { estPermission, type Permission } from "@/lib/authz/permissions";
 import { auth, SESSION_DUREE_ABSOLUE_MS } from "./serveur";
 
@@ -21,8 +21,10 @@ export type UtilisateurConnecte = {
   /** Libellés des rôles actifs, pour l'affichage. */
   libellesRoles: string[];
   entites: EntiteCode[];
-  /** Permissions effectives : union des rôles + permissions individuelles. */
+  /** Permissions effectives : rôles + octrois − restrictions − modules désactivés. */
   permissions: Permission[];
+  /** Périmètres hors défaut (« entite »), par module. */
+  perimetres: Record<string, Perimetre>;
   permissionsSupplementaires: Permission[];
   sessionId: string;
   /** Contexte d'accès à passer à dbPour() / transactionPour(). */
@@ -47,40 +49,44 @@ export const getSession = cache(async (): Promise<UtilisateurConnecte | null> =>
     return null;
   }
   const requete = contexteDepuisEntetes(entetes);
-  const fiche = await dbPour({
-    type: "systeme",
-    libelle: "session",
-    requete,
-  }).utilisateur.findUnique({
-    where: { id: user.id },
-    select: {
-      id: true,
-      email: true,
-      prenom: true,
-      nom: true,
-      ...SELECTION_DROITS,
-    },
-  });
+  const db = dbPour({ type: "systeme", libelle: "session", requete });
+  const [fiche, modulesInactifs] = await Promise.all([
+    db.utilisateur.findUnique({
+      where: { id: user.id },
+      select: {
+        id: true,
+        email: true,
+        prenom: true,
+        nom: true,
+        ...SELECTION_DROITS,
+      },
+    }),
+    db.module.findMany({ where: { actif: false }, select: { code: true } }),
+  ]);
   if (!fiche) {
     return null;
   }
-  // Rôles, entités et permissions : calculerDroits (compte inactif ou sans
+  // Droits relus à chaque requête : calculerDroits (compte inactif ou sans
   // rôle actif : aucun droit, et RLS refuse tout).
-  const { roles, entites, permissions } = droitsDeFiche(fiche);
+  const { roles, entites, permissions, perimetres } = droitsDeFiche(
+    fiche,
+    modulesInactifs.map((m) => m.code),
+  );
   const libellesRoles = fiche.roles
     .filter(({ role }) => fiche.actif && role.actif)
     .map(({ role }) => role.libelle)
     .sort((a, b) => a.localeCompare(b, "fr"));
-  // Permissions individuelles (table permission_utilisateur) : une valeur inconnue en base est ignorée.
-  const permissionsSupplementaires: Permission[] = fiche.permissions
-    .map((p) => p.permission)
-    .filter(estPermission);
+  // Octrois individuels (table permission_utilisateur) : une valeur inconnue en base est ignorée.
+  const permissionsSupplementaires: Permission[] = permissionsIndividuelles(fiche, "octroi").filter(
+    estPermission,
+  );
   const contexte: ContexteAcces = {
     type: "utilisateur",
     utilisateurId: fiche.id,
     roles,
     entites,
     permissions,
+    perimetres,
     requete,
   };
   return {
@@ -93,6 +99,7 @@ export const getSession = cache(async (): Promise<UtilisateurConnecte | null> =>
     libellesRoles,
     entites,
     permissions,
+    perimetres,
     permissionsSupplementaires,
     sessionId: session.id,
     contexte,

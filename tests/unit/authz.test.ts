@@ -215,7 +215,7 @@ describe("calculerDroits — plusieurs rôles (lot 0, étape 0.2)", () => {
       roles: [role("ancien", ["client.lire"], ["courtage"], false)],
       octrois: ["sensibilite.fiscal.lire"],
     });
-    expect(seulementDesactive).toEqual({ roles: [], permissions: [], entites: [] });
+    expect(seulementDesactive).toEqual({ roles: [], permissions: [], entites: [], perimetres: {} });
   });
 
   it("ignore les permissions inconnues du catalogue", () => {
@@ -233,5 +233,75 @@ describe("calculerDroits — plusieurs rôles (lot 0, étape 0.2)", () => {
         [...new Set(ROLES_DE_DEPART[code])].sort(),
       );
     }
+  });
+});
+
+describe("calculerDroits — exceptions et périmètres (lot 0, étape 0.3)", () => {
+  const courtier = {
+    code: "courtier",
+    actif: true,
+    permissions: ["client.lire", "sensibilite.sante.lire", "tache.gerer"],
+    entites: ["courtage"] as const,
+  };
+
+  it("une restriction retire une permission, même portée par un rôle ou un octroi", () => {
+    const droits = calculerDroits({
+      actif: true,
+      roles: [courtier, { ...courtier, code: "autre" }],
+      octrois: ["sensibilite.sante.lire", "sensibilite.fiscal.lire"],
+      restrictions: ["sensibilite.sante.lire"],
+    });
+    expect(droits.permissions).toEqual(["client.lire", "sensibilite.fiscal.lire", "tache.gerer"]);
+  });
+
+  it("une entité ajoutée s'additionne à celles des rôles", () => {
+    const droits = calculerDroits({
+      actif: true,
+      roles: [courtier],
+      octrois: [],
+      entitesAjoutees: ["fiduciaire", "courtage"],
+    });
+    expect(droits.entites).toEqual(["courtage", "fiduciaire"]);
+    expect(decider({ actif: true, ...droits }, "entite.fiduciaire.acceder").ok).toBe(true);
+  });
+
+  it("un module désactivé retire ses permissions à tous, octrois compris", () => {
+    const droits = calculerDroits({
+      actif: true,
+      roles: [courtier],
+      octrois: ["sensibilite.fiscal.lire"],
+      modulesInactifs: ["historique_taches", "donnees_sensibles"],
+    });
+    expect(droits.permissions).toEqual(["client.lire"]);
+  });
+
+  it("périmètre : « entite » par défaut, le plus large des rôles, l'individuel l'emporte", () => {
+    const restreint = {
+      ...courtier,
+      code: "restreint",
+      perimetres: [{ module: "clients", perimetre: "clients_attribues" as const }],
+    };
+    expect(calculerDroits({ actif: true, roles: [courtier], octrois: [] }).perimetres).toEqual({});
+    expect(calculerDroits({ actif: true, roles: [restreint], octrois: [] }).perimetres).toEqual({
+      clients: "clients_attribues",
+    });
+    // Un second rôle sans ligne compte pour « entite », plus large.
+    expect(
+      calculerDroits({ actif: true, roles: [restreint, courtier], octrois: [] }).perimetres,
+    ).toEqual({});
+    expect(
+      calculerDroits({
+        actif: true,
+        roles: [restreint, courtier],
+        octrois: [],
+        perimetres: [{ module: "clients", perimetre: "propre" }],
+      }).perimetres,
+    ).toEqual({ clients: "propre" });
+  });
+
+  it("les rôles de départ gardent l'annuaire complet pour la direction et l'administrateur", () => {
+    expect(acteurDeDepart("direction", []).perimetres).toEqual({ administration: "tout" });
+    expect(acteurDeDepart("administrateur", []).perimetres).toEqual({ administration: "tout" });
+    expect(acteurDeDepart("courtier", ["courtage"]).perimetres).toEqual({});
   });
 });

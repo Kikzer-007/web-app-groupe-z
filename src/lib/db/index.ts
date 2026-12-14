@@ -28,6 +28,7 @@ function requeteContexte(ctx: ContexteAcces): Prisma.Sql {
     set_config('app.roles', ${p["app.roles"]}, true),
     set_config('app.entites', ${p["app.entites"]}, true),
     set_config('app.permissions', ${p["app.permissions"]}, true),
+    set_config('app.perimetres', ${p["app.perimetres"]}, true),
     set_config('app.requete_id', ${p["app.requete_id"]}, true),
     set_config('app.ip', ${p["app.ip"]}, true),
     set_config('app.user_agent', ${p["app.user_agent"]}, true)`;
