@@ -1,4 +1,4 @@
-import type { EntiteCode, RoleCode } from "@/generated/prisma/enums";
+import type { EntiteCode } from "@/generated/prisma/enums";
 import { CATALOGUE_PERMISSIONS } from "./catalogue";
 
 /**
@@ -95,9 +95,23 @@ export function entiteDePermission(p: PermissionEntite): EntiteCode {
   return p.slice("entite.".length, -".acceder".length) as EntiteCode;
 }
 
+/** Les six rôles de départ (rôles `systeme` en base). */
+export const CODES_ROLES_DEPART = [
+  "courtier",
+  "fiduciaire",
+  "informaticien",
+  "back_office",
+  "direction",
+  "administrateur",
+] as const;
+export type CodeRoleDepart = (typeof CODES_ROLES_DEPART)[number];
+
 /**
- * Matrice rôle → permissions (hors accès aux entités, qui découle de
- * `role_entite` en base et de `UtilisateurConnecte.entites`).
+ * Permissions des **rôles de départ** (hors accès aux entités, qui découle de
+ * `role_entite`). Depuis l'étape 0.2 du lot 0 (docs/plans/fms-lot-0.md), les
+ * rôles et leurs permissions vivent en base (`role_permission`) et
+ * s'administrent sans déploiement : cette table ne sert plus qu'au seed, à la
+ * migration de reprise et aux tests. Elle décrit les rôles tels que validés :
  *
  * Validée avec le client (docs/questions.md Q2, Q14, Q18) :
  * - rôles opérationnels : fiche client du groupe, activités, tâches, documents, consentements ;
@@ -139,7 +153,7 @@ const METIER: readonly Permission[] = [
   "piece.demander",
 ];
 
-export const MATRICE: Readonly<Record<RoleCode, readonly Permission[]>> = {
+export const ROLES_DE_DEPART: Readonly<Record<CodeRoleDepart, readonly Permission[]>> = {
   courtier: [...METIER, "sensibilite.sante.lire"],
   fiduciaire: [
     ...METIER,
@@ -176,3 +190,8 @@ export const MATRICE: Readonly<Record<RoleCode, readonly Permission[]>> = {
     "acces.interne",
   ],
 };
+
+/** Permissions d'un rôle de départ, triées (seed et tests). */
+export function permissionsDeDepart(role: CodeRoleDepart): Permission[] {
+  return [...new Set(ROLES_DE_DEPART[role])].sort();
+}

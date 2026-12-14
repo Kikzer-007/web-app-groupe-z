@@ -1,7 +1,7 @@
 import { LogOut } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { ENTITES_UI, LIBELLES_ROLES } from "@/lib/auth/libelles";
+import { ENTITES_UI } from "@/lib/auth/libelles";
 import { deconnexion } from "@/lib/auth/actions";
 import type { UtilisateurConnecte } from "@/lib/auth/session";
 import { MenuMobile } from "./menu-mobile";
@@ -36,7 +36,9 @@ export function EnTete({
             {utilisateur.prenom} {utilisateur.nom}
           </p>
           <p className="text-muted-foreground text-xs">
-            {utilisateur.role ? LIBELLES_ROLES[utilisateur.role] : "Sans rôle"}
+            {utilisateur.libellesRoles.length > 0
+              ? utilisateur.libellesRoles.join(", ")
+              : "Sans rôle"}
           </p>
         </div>
         <form action={deconnexion}>

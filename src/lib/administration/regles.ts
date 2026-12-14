@@ -1,8 +1,6 @@
 import { z } from "zod";
-import type { RoleCode } from "@/generated/prisma/enums";
 import {
   estPermission,
-  MATRICE,
   PERMISSIONS_INDIVIDUELLES,
   type Permission,
   type PermissionEntite,
@@ -14,18 +12,13 @@ import {
  * Actions avant toute écriture (la base impose en plus RLS et audit).
  */
 
-export const ROLES: readonly RoleCode[] = [
-  "courtier",
-  "fiduciaire",
-  "informaticien",
-  "back_office",
-  "direction",
-  "administrateur",
-];
+/** Rôle dont un administrateur ne peut pas se retirer (étape 0.3 : par permission). */
+const ROLE_ADMINISTRATEUR = "administrateur";
 
 export const schemaCompte = z.object({
   utilisateurId: z.string().min(1),
-  role: z.enum(ROLES).nullable(),
+  /** Codes des rôles attribués ; vide : compte en attente. */
+  roles: z.array(z.string().regex(/^[a-z][a-z_]{1,39}$/)).max(20),
   actif: z.boolean(),
 });
 export type ChangementCompte = z.infer<typeof schemaCompte>;
@@ -58,7 +51,7 @@ export function verifierChangementCompte(
     if (!changement.actif) {
       return "propre_compte_desactive";
     }
-    if (changement.role !== "administrateur") {
+    if (!changement.roles.includes(ROLE_ADMINISTRATEUR)) {
       return "propre_role_retire";
     }
   }
@@ -67,28 +60,29 @@ export function verifierChangementCompte(
 
 /**
  * Une permission individuelle doit être accordable à l'unité (pas nLPD, pas
- * d'entité) et ne pas être déjà portée par le rôle du collaborateur.
+ * d'entité) et ne pas être déjà portée par l'un des rôles du collaborateur.
  */
 export function verifierPermissionIndividuelle(
-  role: RoleCode | null,
+  permissionsDesRoles: readonly string[],
   permission: Permission,
 ): RefusAdministration | null {
   if (!(PERMISSIONS_INDIVIDUELLES as readonly string[]).includes(permission)) {
     return "permission_non_accordable";
   }
-  if (role && MATRICE[role].includes(permission)) {
+  if (permissionsDesRoles.includes(permission)) {
     return "permission_deja_dans_le_role";
   }
   return null;
 }
 
-/** Permissions encore accordables à un collaborateur, hors celles de son rôle et déjà accordées. */
+/** Permissions encore accordables à un collaborateur, hors celles de ses rôles et déjà accordées. */
 export function permissionsAccordables(
-  role: RoleCode | null,
+  permissionsDesRoles: readonly string[],
   dejaAccordees: readonly string[],
 ): Exclude<Permission, PermissionEntite>[] {
   return PERMISSIONS_INDIVIDUELLES.filter(
-    (p) => verifierPermissionIndividuelle(role, p) === null && !dejaAccordees.includes(p),
+    (p) =>
+      verifierPermissionIndividuelle(permissionsDesRoles, p) === null && !dejaAccordees.includes(p),
   );
 }
 
@@ -96,5 +90,5 @@ export const MESSAGES_REFUS: Readonly<Record<RefusAdministration, string>> = {
   propre_compte_desactive: "Vous ne pouvez pas désactiver votre propre compte.",
   propre_role_retire: "Vous ne pouvez pas retirer votre propre rôle d'administrateur.",
   permission_non_accordable: "Cette permission ne peut pas être accordée individuellement.",
-  permission_deja_dans_le_role: "Le rôle du collaborateur porte déjà cette permission.",
+  permission_deja_dans_le_role: "Un rôle du collaborateur porte déjà cette permission.",
 };

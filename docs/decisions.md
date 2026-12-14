@@ -351,3 +351,12 @@ Conception dans `evolutions/fms-conception.md` (D1 à D5).
 - **Jamais de suppression automatique** : une permission retirée du code se retire par une migration écrite à la main, après revue de ses attributions.
 - **15 modules** : les 13 de GU-2, plus le dossier permanent et les accès en ligne codés le 14.12.2026. Les codes de permission existants sont conservés (les politiques RLS les lisent).
 - Le modèle Prisma s'appelle `PermissionCatalogue` (table `permission`) pour ne pas se confondre avec le type `Permission` du code.
+
+## 14.12.2026 — FMS lot 0, étape 0.2 : rôles en base, plusieurs rôles par utilisateur
+
+- **Rôles administrables** : l'énumération `RoleCode` et la colonne `utilisateur.role_id` disparaissent. Un rôle est une ligne de `role` (code, libellé, `actif`, `systeme`) ; ses permissions sont dans `role_permission` (clé étrangère vers le catalogue), ses entités dans `role_entite`. Les six rôles existants deviennent les rôles `systeme`.
+- **Plusieurs rôles** (`utilisateur_role`, avec auteur et motif facultatif) : permissions et entités s'additionnent ; un rôle désactivé ne donne plus rien. `calculerDroits()` est la seule règle, utilisée par la session, la connexion et l'administration.
+- **Droits constants** : la migration reprend le rôle de chacun et recopie la matrice du code dans `role_permission`. Le test `roles-en-base` compare le code, la migration et la base à la matrice figée au 14.12.2026 (`tests/integration/droits-reference-2026-12-14.json`) ; sur la base de développement, les 18 utilisateurs gardent exactement leurs droits.
+- **Contexte RLS** : `app.roles` (liste) remplace `app.role`. `app_est_administrateur()` et `app_est_direction()` gardent leur sens (le rôle figure parmi ceux de l'utilisateur) jusqu'à leur remplacement par des permissions à l'étape 0.3.
+- **Compte en attente sans aucun droit** : auparavant, un compte inactif ou sans rôle recevait en base un contexte « administrateur » sans entité (jamais utilisé pour lire des données, mais trop large). Il reçoit désormais un contexte vide : il ne voit que sa propre fiche et peut écrire son événement de connexion au journal.
+- La matrice du code (`ROLES_DE_DEPART`) ne sert plus qu'au seed, à la migration de reprise et aux tests. Créer ou modifier un rôle à l'écran viendra aux étapes 0.4 (réservé au super-administrateur) et 0.5.

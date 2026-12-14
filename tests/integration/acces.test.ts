@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import type { EntiteCode, RoleCode } from "@/generated/prisma/enums";
+import type { EntiteCode } from "@/generated/prisma/enums";
+import type { CodeRoleDepart } from "@/lib/authz/permissions";
 import type { UtilisateurConnecte } from "@/lib/auth/session";
 import { permissionsEffectives } from "@/lib/authz/decider";
 import { dbPour, transactionPour } from "@/lib/db";
@@ -21,7 +22,7 @@ import { fermer, insererReferentiels, migrator, viderTables } from "./aide";
 
 function connecte(
   u: { id: string; email: string },
-  role: RoleCode,
+  role: CodeRoleDepart,
   entites: EntiteCode[],
 ): UtilisateurConnecte {
   const permissions = permissionsEffectives({ actif: true, role, entites });
@@ -31,12 +32,13 @@ function connecte(
     prenom: "Test",
     nom: role,
     actif: true,
-    role,
+    roles: [role],
     entites,
     permissions,
+    libellesRoles: [role],
     permissionsSupplementaires: [],
     sessionId: "session-test",
-    contexte: { type: "utilisateur", utilisateurId: u.id, role, entites, permissions },
+    contexte: { type: "utilisateur", utilisateurId: u.id, roles: [role], entites, permissions },
   };
 }
 
@@ -55,13 +57,13 @@ describe("accès en ligne", () => {
   beforeAll(async () => {
     await viderTables();
     const { entites, roles } = await insererReferentiels();
-    const creer = (email: string, role: RoleCode) =>
+    const creer = (email: string, role: CodeRoleDepart) =>
       migrator.utilisateur.create({
         data: {
           email,
           nom: "Test",
           prenom: email.split("@")[0] ?? "",
-          roleId: roles[role]?.id,
+          roles: { create: { roleId: roles[role]!.id } },
           actif: true,
         },
       });

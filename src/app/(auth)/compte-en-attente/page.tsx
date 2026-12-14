@@ -11,7 +11,7 @@ export default async function PageCompteEnAttente() {
   if (!utilisateur) {
     redirect("/connexion");
   }
-  if (utilisateur.actif && utilisateur.role) {
+  if (utilisateur.actif && utilisateur.roles.length > 0) {
     redirect("/");
   }
   return (

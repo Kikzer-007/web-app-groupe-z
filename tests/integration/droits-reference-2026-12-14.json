@@ -1,0 +1,125 @@
+{
+  "courtier": {
+    "entites": ["courtage"],
+    "permissions": [
+      "activite.gerer",
+      "audit.lire",
+      "client.ecrire",
+      "client.lire",
+      "consentement.gerer",
+      "document.ecrire",
+      "document.lire",
+      "echeance.gerer",
+      "evenement.saisir",
+      "opportunite.gerer",
+      "piece.demander",
+      "sensibilite.sante.lire",
+      "tache.gerer",
+      "utilisateur.lire"
+    ]
+  },
+  "fiduciaire": {
+    "entites": ["fiduciaire"],
+    "permissions": [
+      "activite.gerer",
+      "audit.lire",
+      "client.ecrire",
+      "client.lire",
+      "consentement.gerer",
+      "document.ecrire",
+      "document.lire",
+      "dossier.gerer",
+      "echeance.gerer",
+      "evenement.saisir",
+      "opportunite.gerer",
+      "piece.demander",
+      "sensibilite.fiscal.lire",
+      "sensibilite.salaire.lire",
+      "tache.gerer",
+      "utilisateur.lire",
+      "validation.traiter"
+    ]
+  },
+  "informaticien": {
+    "entites": ["informatique"],
+    "permissions": [
+      "activite.gerer",
+      "audit.lire",
+      "client.ecrire",
+      "client.lire",
+      "consentement.gerer",
+      "document.ecrire",
+      "document.lire",
+      "echeance.gerer",
+      "evenement.saisir",
+      "opportunite.gerer",
+      "piece.demander",
+      "tache.gerer",
+      "utilisateur.lire"
+    ]
+  },
+  "back_office": {
+    "entites": ["courtage", "fiduciaire", "informatique"],
+    "permissions": [
+      "activite.gerer",
+      "audit.lire",
+      "client.ecrire",
+      "client.lire",
+      "consentement.gerer",
+      "document.ecrire",
+      "document.lire",
+      "document.supprimer",
+      "dossier.gerer",
+      "echeance.gerer",
+      "evenement.saisir",
+      "opportunite.gerer",
+      "piece.demander",
+      "regle.lire",
+      "tache.gerer",
+      "utilisateur.lire"
+    ]
+  },
+  "direction": {
+    "entites": ["courtage", "fiduciaire", "informatique"],
+    "permissions": [
+      "acces.gerer",
+      "activite.gerer",
+      "audit.lire",
+      "audit.lire_tout",
+      "client.ecrire",
+      "client.lire",
+      "client.supprimer",
+      "consentement.gerer",
+      "document.ecrire",
+      "document.lire",
+      "document.supprimer",
+      "echeance.gerer",
+      "evenement.saisir",
+      "opportunite.gerer",
+      "piece.demander",
+      "regle.gerer",
+      "regle.lire",
+      "rubrique.gerer",
+      "tache.gerer",
+      "utilisateur.lire"
+    ]
+  },
+  "administrateur": {
+    "entites": [],
+    "permissions": [
+      "acces.gerer",
+      "acces.interne",
+      "audit.lire",
+      "audit.lire_tout",
+      "nlpd.effacer",
+      "nlpd.exporter",
+      "regle.gerer",
+      "regle.lire",
+      "role.gerer",
+      "rubrique.gerer",
+      "sync.lire",
+      "utilisateur.gerer",
+      "utilisateur.lire"
+    ]
+  }
+}

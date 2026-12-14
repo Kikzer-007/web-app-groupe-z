@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import type { EntiteCode, RoleCode } from "@/generated/prisma/enums";
+import type { EntiteCode } from "@/generated/prisma/enums";
+import type { CodeRoleDepart } from "@/lib/authz/permissions";
 import { permissionsEffectives } from "@/lib/authz/decider";
 import { dbPour, type ContexteAcces } from "@/lib/db";
 import { fermer, insererReferentiels, migrator, viderTables } from "./aide";
@@ -13,11 +14,11 @@ import { fermer, insererReferentiels, migrator, viderTables } from "./aide";
  * - opportunités : entité cible ; le recommandeur d'une autre entité lit et crée, ne modifie pas.
  */
 
-function ctx(u: { id: string }, role: RoleCode, entites: EntiteCode[]): ContexteAcces {
+function ctx(u: { id: string }, role: CodeRoleDepart, entites: EntiteCode[]): ContexteAcces {
   return {
     type: "utilisateur",
     utilisateurId: u.id,
-    role,
+    roles: [role],
     entites,
     permissions: permissionsEffectives({ actif: true, role, entites }),
   };
@@ -28,13 +29,13 @@ const systeme: ContexteAcces = { type: "systeme", libelle: "moteur-regles" };
 async function preparer() {
   await viderTables();
   const { entites, roles } = await insererReferentiels();
-  const creer = (email: string, role: RoleCode) =>
+  const creer = (email: string, role: CodeRoleDepart) =>
     migrator.utilisateur.create({
       data: {
         email,
         nom: "Test",
         prenom: email.split("@")[0] ?? "",
-        roleId: roles[role]?.id,
+        roles: { create: { roleId: roles[role]!.id } },
         actif: true,
       },
     });

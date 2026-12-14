@@ -22,7 +22,9 @@ export default async function PageAdministration() {
   const peutGererRubriques = utilisateur.permissions.includes("rubrique.gerer");
   const [total, enAttente] = await Promise.all([
     db.utilisateur.count(),
-    db.utilisateur.count({ where: { OR: [{ actif: false }, { roleId: null }] } }),
+    db.utilisateur.count({
+      where: { OR: [{ actif: false }, { roles: { none: { role: { actif: true } } } }] },
+    }),
   ]);
   return (
     <section aria-labelledby="titre">

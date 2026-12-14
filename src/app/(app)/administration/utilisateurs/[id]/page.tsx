@@ -9,10 +9,11 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { Textarea } from "@/components/ui/textarea";
-import { permissionsAccordables, ROLES } from "@/lib/administration/regles";
+import { permissionsAccordables } from "@/lib/administration/regles";
 import { journaliserLecture } from "@/lib/audit";
-import { ENTITES_UI, LIBELLES_ROLES } from "@/lib/auth/libelles";
-import { exiger, LIBELLES_PERMISSIONS, MATRICE, estPermission } from "@/lib/authz";
+import { ENTITES_UI } from "@/lib/auth/libelles";
+import { exiger, LIBELLES_PERMISSIONS, estPermission } from "@/lib/authz";
+import { droitsDeFiche, rolesCharges, SELECTION_DROITS } from "@/lib/authz/chargement";
 import type { Permission, PermissionEntite } from "@/lib/authz";
 
 type PermissionIndividuelle = Exclude<Permission, PermissionEntite>;
@@ -49,7 +50,7 @@ export default async function PageUtilisateur({ params, searchParams }: Props) {
       actif: true,
       derniereConnexion: true,
       createdAt: true,
-      role: { select: { code: true, entites: { select: { entite: { select: { code: true } } } } } },
+      roles: SELECTION_DROITS.roles,
       permissions: {
         orderBy: { createdAt: "asc" },
         select: {
@@ -70,9 +71,18 @@ export default async function PageUtilisateur({ params, searchParams }: Props) {
   const retours = schemaRecherche.safeParse(await searchParams);
   const message = retours.success ? retours.data.message : undefined;
   const erreur = retours.success ? retours.data.erreur : undefined;
-  const roleCode = fiche.role?.code ?? null;
+  const roles = await db.role.findMany({
+    where: { OR: [{ actif: true }, { utilisateurs: { some: { utilisateurId: fiche.id } } }] },
+    orderBy: { libelle: "asc" },
+    select: { code: true, libelle: true, actif: true },
+  });
+  const codesAttribues = new Set(fiche.roles.map(({ role }) => role.code));
+  // Permissions et entités portées par les rôles (sans les octrois individuels).
+  const droitsDesRoles = droitsDeFiche({ actif: true, roles: fiche.roles, permissions: [] });
   const accordables = permissionsAccordables(
-    roleCode,
+    rolesCharges({ actif: true, roles: fiche.roles, permissions: [] }).flatMap(
+      (r) => r.permissions,
+    ),
     fiche.permissions.map((p) => p.permission),
   );
   const estSoiMeme = fiche.id === acteur.id;
@@ -121,33 +131,39 @@ export default async function PageUtilisateur({ params, searchParams }: Props) {
       <div className="grid gap-6 lg:grid-cols-2">
         <Card>
           <CardHeader>
-            <CardTitle>Compte et rôle</CardTitle>
+            <CardTitle>Compte et rôles</CardTitle>
             <CardDescription>
-              Le rôle fixe les entités accessibles et les permissions de base. Un compte inactif ne
-              peut rien ouvrir.
+              Les rôles fixent les entités accessibles et les permissions de base ; plusieurs rôles
+              s&apos;additionnent. Sans rôle ou inactif, un compte ne peut rien ouvrir.
             </CardDescription>
           </CardHeader>
           <CardContent>
             <form action={modifierCompte} className="space-y-4">
               <input type="hidden" name="utilisateurId" value={fiche.id} />
-              <div className="space-y-1.5">
-                <Label htmlFor="role">Rôle</Label>
-                <NativeSelect
-                  id="role"
-                  name="role"
-                  defaultValue={roleCode ?? ""}
-                  className="w-full"
-                  disabled={estSoiMeme}
-                >
-                  <NativeSelectOption value="">Aucun rôle (compte en attente)</NativeSelectOption>
-                  {ROLES.map((r) => (
-                    <NativeSelectOption key={r} value={r}>
-                      {LIBELLES_ROLES[r]}
-                    </NativeSelectOption>
-                  ))}
-                </NativeSelect>
-                {estSoiMeme ? <input type="hidden" name="role" value="administrateur" /> : null}
-              </div>
+              <fieldset className="space-y-2" disabled={estSoiMeme}>
+                <legend className="text-sm font-medium">Rôles</legend>
+                {roles.map((r) => (
+                  <div key={r.code} className="flex items-center gap-2">
+                    <Checkbox
+                      id={`role-${r.code}`}
+                      name="roles"
+                      value={r.code}
+                      defaultChecked={codesAttribues.has(r.code)}
+                    />
+                    <Label htmlFor={`role-${r.code}`} className="font-normal">
+                      {r.libelle}
+                      {r.actif ? null : (
+                        <span className="text-muted-foreground text-xs"> (rôle désactivé)</span>
+                      )}
+                    </Label>
+                  </div>
+                ))}
+              </fieldset>
+              {estSoiMeme
+                ? [...codesAttribues].map((code) => (
+                    <input key={code} type="hidden" name="roles" value={code} />
+                  ))
+                : null}
               <div className="flex items-center gap-2">
                 <Checkbox
                   id="actif"
@@ -160,17 +176,17 @@ export default async function PageUtilisateur({ params, searchParams }: Props) {
               </div>
               {estSoiMeme ? (
                 <p className="text-muted-foreground text-xs">
-                  Vous ne pouvez pas modifier votre propre rôle ni désactiver votre compte.
+                  Vous ne pouvez pas modifier vos propres rôles ni désactiver votre compte.
                 </p>
               ) : null}
-              <div role="group" className="flex flex-wrap gap-1" aria-label="Entités du rôle">
-                {fiche.role?.entites.map(({ entite }) => (
+              <div role="group" className="flex flex-wrap gap-1" aria-label="Entités des rôles">
+                {droitsDesRoles.entites.map((code) => (
                   <Badge
-                    key={entite.code}
+                    key={code}
                     variant="outline"
-                    className={`border-l-2 ${ENTITES_UI[entite.code].couleurBordure}`}
+                    className={`border-l-2 ${ENTITES_UI[code].couleurBordure}`}
                   >
-                    {ENTITES_UI[entite.code].libelle}
+                    {ENTITES_UI[code].libelle}
                   </Badge>
                 ))}
               </div>
@@ -183,15 +199,16 @@ export default async function PageUtilisateur({ params, searchParams }: Props) {
 
         <Card>
           <CardHeader>
-            <CardTitle>Permissions du rôle</CardTitle>
+            <CardTitle>Permissions des rôles</CardTitle>
             <CardDescription>
-              Portées automatiquement par le rôle {roleCode ? LIBELLES_ROLES[roleCode] : "—"}.
+              Portées automatiquement par{" "}
+              {droitsDesRoles.roles.length > 1 ? "les rôles attribués" : "le rôle attribué"}.
             </CardDescription>
           </CardHeader>
           <CardContent>
-            {roleCode ? (
-              <ul className="space-y-1 text-sm" aria-label="Permissions du rôle">
-                {MATRICE[roleCode]
+            {droitsDesRoles.roles.length > 0 ? (
+              <ul className="space-y-1 text-sm" aria-label="Permissions des rôles">
+                {droitsDesRoles.permissions
                   .filter((p): p is PermissionIndividuelle => estPermission(p))
                   .map((p) => (
                     <li key={p} className="flex items-baseline gap-2">

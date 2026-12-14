@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import type { EntiteCode, RoleCode } from "@/generated/prisma/enums";
+import type { EntiteCode } from "@/generated/prisma/enums";
+import type { CodeRoleDepart } from "@/lib/authz/permissions";
 import { permissionsEffectives } from "@/lib/authz/decider";
 import { dbPour, type ContexteAcces } from "@/lib/db";
 import { prismaBase } from "@/lib/db/client";
@@ -14,13 +15,13 @@ import { fermer, insererReferentiels, migrator, viderTables } from "./aide";
 async function preparer() {
   await viderTables();
   const { entites, roles } = await insererReferentiels();
-  const creer = (email: string, role: RoleCode) =>
+  const creer = (email: string, role: CodeRoleDepart) =>
     migrator.utilisateur.create({
       data: {
         email,
         nom: "Test",
         prenom: email.split("@")[0] ?? "",
-        roleId: roles[role]?.id,
+        roles: { create: { roleId: roles[role]!.id } },
         actif: true,
       },
     });
@@ -49,13 +50,13 @@ async function preparer() {
 
   const ctx = (
     u: { id: string },
-    role: RoleCode,
+    role: CodeRoleDepart,
     codes: EntiteCode[],
     supplementaires: ("sensibilite.salaire.lire" | "document.supprimer")[] = [],
   ): ContexteAcces => ({
     type: "utilisateur",
     utilisateurId: u.id,
-    role,
+    roles: [role],
     entites: codes,
     permissions: permissionsEffectives({
       actif: true,

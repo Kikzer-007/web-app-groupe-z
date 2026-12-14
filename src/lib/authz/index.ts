@@ -11,8 +11,8 @@ export { decider, deciderToutes, type Acteur, type Decision } from "./decider";
 export {
   estPermission,
   LIBELLES_PERMISSIONS,
-  MATRICE,
   PERMISSIONS_INDIVIDUELLES,
+  ROLES_DE_DEPART,
   permissionEntite,
   type Permission,
   type PermissionEntite,
@@ -39,7 +39,7 @@ async function journaliserRefus(
   await journaliserEvenement(utilisateur.contexte, {
     action: "acces_refuse",
     ressource,
-    details: { permission, raison, role: utilisateur.role },
+    details: { permission, raison, roles: utilisateur.roles },
   });
 }
 

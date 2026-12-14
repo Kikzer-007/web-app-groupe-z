@@ -1,24 +1,24 @@
-import type { EntiteCode, RoleCode } from "@/generated/prisma/enums";
-import { MATRICE } from "@/lib/authz/permissions";
+import type { EntiteCode } from "@/generated/prisma/enums";
 
 /**
  * Contexte d'accès posé sur chaque transaction PostgreSQL.
  *
  * C'est la seule information que les politiques Row Level Security connaissent
- * de l'appelant : identité, rôle, entités autorisées, et de quoi tracer la
+ * de l'appelant : identité, rôles, entités et permissions, et de quoi tracer la
  * requête dans le journal d'audit (triggers SQL).
  */
 export type ContexteAcces =
   | {
       type: "utilisateur";
       utilisateurId: string;
-      role: RoleCode;
+      /** Codes des rôles actifs ; vide pour un compte en attente (aucun droit). */
+      roles: readonly string[];
       entites: readonly EntiteCode[];
       /**
-       * Permissions effectives (src/lib/authz : rôle + individuelles), lues par les
-       * politiques RLS de sensibilité et nLPD. Absentes : celles du rôle seul.
+       * Permissions effectives (calculerDroits : rôles + octrois individuels),
+       * lues par les politiques RLS (`app_a_permission`).
        */
-      permissions?: readonly string[];
+      permissions: readonly string[];
       requete?: ContexteRequete;
     }
   | {
@@ -49,7 +49,7 @@ export type ParametresSession = {
   "app.acteur_type": "utilisateur" | "service" | "systeme";
   "app.acteur_libelle": string;
   "app.utilisateur_id": string;
-  "app.role": string;
+  "app.roles": string;
   "app.entites": string;
   "app.permissions": string;
   "app.requete_id": string;
@@ -70,9 +70,9 @@ export function parametresPour(ctx: ContexteAcces): ParametresSession {
         "app.acteur_type": "utilisateur",
         "app.acteur_libelle": "",
         "app.utilisateur_id": ctx.utilisateurId,
-        "app.role": ctx.role,
+        "app.roles": [...new Set(ctx.roles)].sort().join(","),
         "app.entites": [...new Set(ctx.entites)].sort().join(","),
-        "app.permissions": [...new Set(ctx.permissions ?? MATRICE[ctx.role])].sort().join(","),
+        "app.permissions": [...new Set(ctx.permissions)].sort().join(","),
         ...communs,
       };
     case "service":
@@ -80,7 +80,7 @@ export function parametresPour(ctx: ContexteAcces): ParametresSession {
         "app.acteur_type": "service",
         "app.acteur_libelle": ctx.libelle,
         "app.utilisateur_id": "",
-        "app.role": "service",
+        "app.roles": "",
         "app.entites": "courtage,fiduciaire,informatique",
         "app.permissions": "",
         ...communs,
@@ -90,7 +90,7 @@ export function parametresPour(ctx: ContexteAcces): ParametresSession {
         "app.acteur_type": "systeme",
         "app.acteur_libelle": ctx.libelle,
         "app.utilisateur_id": "",
-        "app.role": "systeme",
+        "app.roles": "",
         "app.entites": "courtage,fiduciaire,informatique",
         "app.permissions": "",
         ...communs,

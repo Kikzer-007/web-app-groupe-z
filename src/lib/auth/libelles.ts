@@ -1,15 +1,9 @@
-import type { EntiteCode, RoleCode } from "@/generated/prisma/enums";
+import type { EntiteCode } from "@/generated/prisma/enums";
 
-/** Libellés français des rôles et des entités, et classes de couleur par entité. */
-export const LIBELLES_ROLES: Readonly<Record<RoleCode, string>> = {
-  courtier: "Courtier",
-  fiduciaire: "Fiduciaire",
-  informaticien: "Informaticien Netzys",
-  back_office: "Back-office",
-  direction: "Direction",
-  administrateur: "Administrateur",
-};
-
+/**
+ * Libellés français et classes de couleur des entités. Les libellés des rôles
+ * sont en base (`role.libelle`) depuis l'étape 0.2 du lot 0.
+ */
 export const ENTITES_UI: Readonly<
   Record<
     EntiteCode,

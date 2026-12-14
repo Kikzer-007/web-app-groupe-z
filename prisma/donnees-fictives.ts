@@ -15,7 +15,6 @@ import type {
   FormeJuridique,
   Langue,
   RoleAffectation,
-  RoleCode,
   Sexe,
   SourceEvenement,
   SystemeExterne,
@@ -23,6 +22,7 @@ import type {
   TypeEvenement,
   TypeLien,
 } from "../src/generated/prisma/enums";
+import type { CodeRoleDepart } from "../src/lib/authz/permissions";
 import { fabriquerIde } from "../src/lib/clients/ide";
 import { nomAffichage, normaliserTelephone } from "../src/lib/clients/normaliser";
 import { SERVICES_PAR_ENTITE } from "../src/lib/clients/referentiels";
@@ -38,7 +38,7 @@ export type CollaborateurFictif = {
   email: string;
   prenom: string;
   nom: string;
-  role: RoleCode;
+  role: CodeRoleDepart;
   actif: boolean;
 };
 
@@ -137,7 +137,7 @@ export type JeuFictif = {
 };
 
 /** Entités visibles par chaque rôle (copie locale de la matrice du seed, sans la base). */
-const ENTITES_PAR_ROLE: Record<RoleCode, EntiteCode[]> = {
+const ENTITES_PAR_ROLE: Record<CodeRoleDepart, EntiteCode[]> = {
   courtier: ["courtage"],
   fiduciaire: ["fiduciaire"],
   informaticien: ["informatique"],
@@ -147,7 +147,7 @@ const ENTITES_PAR_ROLE: Record<RoleCode, EntiteCode[]> = {
 };
 
 /** Répartition des collaborateurs générés, en plus des six comptes fixes du serveur OIDC fictif. */
-const REPARTITION_ROLES: ReadonlyArray<[RoleCode, number]> = [
+const REPARTITION_ROLES: ReadonlyArray<[CodeRoleDepart, number]> = [
   ["courtier", 4],
   ["fiduciaire", 3],
   ["informaticien", 3],

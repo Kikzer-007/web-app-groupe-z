@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { permissionsDeDepart } from "@/lib/authz/permissions";
 import { dbPour, type ContexteAcces } from "@/lib/db";
 import { prismaBase } from "@/lib/db/client";
 import { journaliserEvenement, journaliserLecture } from "@/lib/audit";
@@ -20,7 +21,7 @@ describe("journal d'audit", () => {
         email: "c@test.local",
         nom: "C",
         prenom: "C",
-        roleId: roles["courtier"]?.id,
+        roles: { create: { roleId: roles["courtier"]!.id } },
         actif: true,
       },
     });
@@ -29,22 +30,24 @@ describe("journal d'audit", () => {
         email: "d@test.local",
         nom: "D",
         prenom: "D",
-        roleId: roles["direction"]?.id,
+        roles: { create: { roleId: roles["direction"]!.id } },
         actif: true,
       },
     });
     ctxCourtier = {
       type: "utilisateur",
       utilisateurId: courtier.id,
-      role: "courtier",
+      roles: ["courtier"],
       entites: ["courtage"],
+      permissions: permissionsDeDepart("courtier"),
       requete: { requeteId: "req_audit_00000001", ip: "203.0.113.9", userAgent: "vitest" },
     };
     ctxDirection = {
       type: "utilisateur",
       utilisateurId: direction.id,
-      role: "direction",
+      roles: ["direction"],
       entites: ["courtage", "fiduciaire", "informatique"],
+      permissions: permissionsDeDepart("direction"),
     };
     // Repart d'un journal vide : les référentiels insérés par le migrator ont aussi été audités.
     await migrator.journalAudit.deleteMany();
@@ -170,8 +173,9 @@ describe("journal d'audit", () => {
     await dbPour({
       type: "utilisateur",
       utilisateurId: "fantome",
-      role: "direction",
+      roles: ["direction"],
       entites: ["courtage", "fiduciaire", "informatique"],
+      permissions: permissionsDeDepart("direction"),
     }).client.create({
       data: { numeroGroupe: "Z-000012", type: "societe", nom: "Fantôme SA" },
     });
@@ -190,8 +194,9 @@ describe("journal d'audit", () => {
     const fantome = {
       type: "utilisateur" as const,
       utilisateurId: "fantome-session",
-      role: "administrateur" as const,
+      roles: ["administrateur"],
       entites: [],
+      permissions: permissionsDeDepart("administrateur"),
       requete: { ip: "203.0.113.11" },
     };
     await journaliserEvenement(fantome, { action: "deconnexion", ressource: "sso" });

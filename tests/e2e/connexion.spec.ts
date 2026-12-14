@@ -39,10 +39,11 @@ test.describe("connexion SSO", () => {
 
     await seConnecter(page, "nouveau@groupe-z.test");
     await expect(page).toHaveURL(/\/compte-en-attente$/);
-    const fiche = await bd.query<{ actif: boolean; role_id: string | null }>(
-      "SELECT actif, role_id FROM utilisateur WHERE email = 'nouveau@groupe-z.test'",
+    const fiche = await bd.query<{ actif: boolean; roles: number }>(
+      `SELECT u.actif, (SELECT count(*)::int FROM utilisateur_role ur WHERE ur.utilisateur_id = u.id) AS roles
+       FROM utilisateur u WHERE u.email = 'nouveau@groupe-z.test'`,
     );
-    expect(fiche.rows).toEqual([{ actif: false, role_id: null }]);
+    expect(fiche.rows).toEqual([{ actif: false, roles: 0 }]);
   });
 
   test("sans session, l'accueil renvoie vers la connexion", async ({ page }) => {

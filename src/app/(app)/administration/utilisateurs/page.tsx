@@ -10,8 +10,9 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { ENTITES_UI, LIBELLES_ROLES } from "@/lib/auth/libelles";
+import { ENTITES_UI } from "@/lib/auth/libelles";
 import { exiger } from "@/lib/authz";
+import { droitsDeFiche, SELECTION_DROITS } from "@/lib/authz/chargement";
 import { formaterDateHeure } from "@/lib/format";
 
 export const metadata: Metadata = { title: "Collaborateurs" };
@@ -25,9 +26,8 @@ export default async function PageUtilisateurs() {
       nom: true,
       prenom: true,
       email: true,
-      actif: true,
       derniereConnexion: true,
-      role: { select: { code: true, entites: { select: { entite: { select: { code: true } } } } } },
+      ...SELECTION_DROITS,
       _count: { select: { permissions: true } },
     },
   });
@@ -54,7 +54,7 @@ export default async function PageUtilisateurs() {
           <TableRow>
             <TableHead>Nom</TableHead>
             <TableHead>E-mail</TableHead>
-            <TableHead>Rôle</TableHead>
+            <TableHead>Rôles</TableHead>
             <TableHead>Entités</TableHead>
             <TableHead>Statut</TableHead>
             <TableHead>Dernière connexion</TableHead>
@@ -77,16 +77,23 @@ export default async function PageUtilisateurs() {
                 ) : null}
               </TableCell>
               <TableCell className="text-muted-foreground">{u.email}</TableCell>
-              <TableCell>{u.role ? LIBELLES_ROLES[u.role.code] : "—"}</TableCell>
+              <TableCell>
+                {u.roles.length > 0
+                  ? u.roles
+                      .map(({ role }) => role.libelle)
+                      .sort((a, b) => a.localeCompare(b, "fr"))
+                      .join(", ")
+                  : "—"}
+              </TableCell>
               <TableCell>
                 <span className="flex flex-wrap gap-1">
-                  {u.role?.entites.map(({ entite }) => (
+                  {droitsDeFiche({ ...u, actif: true }).entites.map((code) => (
                     <Badge
-                      key={entite.code}
+                      key={code}
                       variant="outline"
-                      className={`border-l-2 ${ENTITES_UI[entite.code].couleurBordure}`}
+                      className={`border-l-2 ${ENTITES_UI[code].couleurBordure}`}
                     >
-                      {ENTITES_UI[entite.code].libelle}
+                      {ENTITES_UI[code].libelle}
                     </Badge>
                   ))}
                 </span>

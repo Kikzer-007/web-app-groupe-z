@@ -11,6 +11,7 @@ import { env } from "@/env";
 import { clientPourAdaptateurAuth, transactionPour, type ContexteAcces } from "@/lib/db";
 import { journaliserEvenement } from "@/lib/audit";
 import { contexteDepuisEntetes } from "@/lib/requete/contexte";
+import { droitsDeFiche, SELECTION_DROITS } from "@/lib/authz/chargement";
 import { decouperNom, verifierAuthentificationForte } from "./mfa";
 
 /** Identifiant unique du fournisseur, identique pour Entra et pour le serveur fictif. */
@@ -170,7 +171,7 @@ export const auth = betterAuth({
          */
         after: async (session, ctx) => {
           const contexte = contexteSso(ctx?.headers);
-          const selection = { id: true, actif: true, role: { select: { code: true } } } as const;
+          const selection = { id: true, ...SELECTION_DROITS } as const;
           const utilisateur = await transactionPour(contexte, async (tx) => {
             const existant = await tx.utilisateur.findUnique({
               where: { id: session.userId },
@@ -210,13 +211,15 @@ export const auth = betterAuth({
               select: selection,
             });
           });
+          // Compte en attente (sans rôle) : contexte sans droit, qui suffit à écrire dans le journal.
+          const droits = droitsDeFiche(utilisateur);
           await journaliserEvenement(
             {
               type: "utilisateur",
               utilisateurId: utilisateur.id,
-              // Compte en attente (sans rôle) : un rôle sans entité suffit à écrire dans le journal.
-              role: utilisateur.role?.code ?? "administrateur",
-              entites: [],
+              roles: droits.roles,
+              entites: droits.entites,
+              permissions: droits.permissions,
               requete: contexte.requete,
             },
             {
@@ -225,7 +228,7 @@ export const auth = betterAuth({
               ressourceId: session.id,
               details: {
                 actif: utilisateur.actif,
-                role: utilisateur.role?.code ?? null,
+                roles: droits.roles,
                 fournisseur: FOURNISSEUR_SSO,
               },
             },

@@ -27,15 +27,6 @@ enum EntiteCode {
   informatique
 }
 
-enum RoleCode {
-  courtier
-  fiduciaire
-  informaticien
-  back_office
-  direction
-  administrateur
-}
-
 /// Une des trois entités du groupe.
 model Entite {
   id                  String     @id @default(uuid(7))
@@ -78,17 +69,58 @@ model Entite {
 
 /// Rôle applicatif d'un collaborateur. La web-app est maître des rôles
 /// (Entra ID authentifie seulement).
+/// Rôle (FMS, lot 0, étape 0.2) : administrable, ses permissions sont en base
+/// (`role_permission`). Les six rôles de départ sont `systeme` (non
+/// supprimables). Un utilisateur peut en avoir plusieurs (`utilisateur_role`).
 model Role {
   id          String   @id @default(uuid(7))
-  code        RoleCode @unique
+  code        String   @unique
   libelle     String
   description String?
+  actif       Boolean  @default(true)
+  systeme     Boolean  @default(false)
   createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @default(now()) @updatedAt @map("updated_at")
 
   entites      RoleEntite[]
-  utilisateurs Utilisateur[]
+  permissions  RolePermission[]
+  utilisateurs UtilisateurRole[]
 
   @@map("role")
+}
+
+/// Permission portée par un rôle (remplace la matrice du code, qui ne sert
+/// plus qu'aux rôles de départ du seed et des migrations).
+model RolePermission {
+  id         String   @id @default(uuid(7))
+  roleId     String   @map("role_id")
+  permission String
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  role       Role                @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  definition PermissionCatalogue @relation(fields: [permission], references: [code], onDelete: Restrict, onUpdate: Cascade)
+
+  @@unique([roleId, permission])
+  @@index([permission])
+  @@map("role_permission")
+}
+
+/// Rôle attribué à un utilisateur (plusieurs rôles possibles : D5).
+model UtilisateurRole {
+  id            String   @id @default(uuid(7))
+  utilisateurId String   @map("utilisateur_id")
+  roleId        String   @map("role_id")
+  motif         String?
+  attribueParId String?  @map("attribue_par_id")
+  createdAt     DateTime @default(now()) @map("created_at")
+
+  utilisateur Utilisateur  @relation("RolesDe", fields: [utilisateurId], references: [id], onDelete: Cascade)
+  role        Role         @relation(fields: [roleId], references: [id], onDelete: Restrict)
+  attribuePar Utilisateur? @relation("RoleAttribuePar", fields: [attribueParId], references: [id], onDelete: SetNull)
+
+  @@unique([utilisateurId, roleId])
+  @@index([roleId])
+  @@map("utilisateur_role")
 }
 
 /// Entités auxquelles un rôle donne accès (courtier → courtage, etc.).
@@ -116,7 +148,6 @@ model Utilisateur {
   prenom            String
   /// Identifiant `oid` fourni par Microsoft Entra ID.
   entraObjectId     String?   @unique @map("entra_object_id")
-  roleId            String?   @map("role_id")
   /// Un compte créé au premier SSO reste inactif jusqu'à activation par un
   /// administrateur.
   actif             Boolean   @default(false)
@@ -124,9 +155,10 @@ model Utilisateur {
   createdAt         DateTime  @default(now()) @map("created_at")
   updatedAt         DateTime  @updatedAt @map("updated_at")
 
-  role         Role?          @relation(fields: [roleId], references: [id], onDelete: SetNull)
-  affectations Affectation[]
-  journal      JournalAudit[]
+  roles          UtilisateurRole[] @relation("RolesDe")
+  rolesAttribues UtilisateurRole[] @relation("RoleAttribuePar")
+  affectations   Affectation[]
+  journal        JournalAudit[]
 
   clientsCrees               Client[]                @relation("ClientCreePar")
   activites                  Activite[]
@@ -153,7 +185,6 @@ model Utilisateur {
   piecesPermanentesModifiees PiecePermanente[]       @relation("PiecePermanenteModifiePar")
   accesModifies              Acces[]                 @relation("AccesModifiePar")
 
-  @@index([roleId])
   @@map("utilisateur")
 }
 
@@ -204,6 +235,7 @@ model PermissionCatalogue {
 
   moduleRef    Module                  @relation(fields: [module], references: [code], onDelete: Restrict, onUpdate: Cascade)
   utilisateurs PermissionUtilisateur[]
+  roles        RolePermission[]
 
   @@index([module])
   @@map("permission")
