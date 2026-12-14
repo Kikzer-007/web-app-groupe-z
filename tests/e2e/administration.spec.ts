@@ -58,7 +58,8 @@ test("un administrateur ne peut pas désactiver son propre compte", async ({ pag
   await page.goto("/administration/utilisateurs");
   await page.getByRole("link", { name: "Admin Alex" }).click();
   await expect(page.getByLabel("Compte actif")).toBeDisabled();
-  await expect(page.getByLabel("Rôle", { exact: true })).toBeDisabled();
+  await expect(page.getByRole("checkbox", { name: "Administrateur" })).toBeDisabled();
+  await expect(page.getByRole("checkbox", { name: "Administrateur" })).toBeChecked();
   await expect(page.getByRole("button", { name: "Enregistrer le compte" })).toBeDisabled();
 });
 

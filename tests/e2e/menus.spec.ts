@@ -59,7 +59,9 @@ for (const cas of CAS) {
   });
 }
 
-test("la direction voit les trois entités, le journal et les règles", async ({ page }) => {
+test("la direction voit les trois entités, le journal, les règles et les pièces", async ({
+  page,
+}) => {
   await seConnecter(page, "direction@groupe-z.test");
   await attendreAccueil(page, "Dominique");
   expect(await libellesMenu(page)).toEqual([
@@ -73,13 +75,19 @@ test("la direction voit les trois entités, le journal et les règles", async ({
     "Informatique",
     "Journal d'audit",
     "Règles d'automatisation",
+    "Pièces du dossier permanent",
   ]);
 });
 
 test("l'administrateur voit l'administration et aucune entité", async ({ page }) => {
   await seConnecter(page, "admin@groupe-z.test");
   await attendreAccueil(page, "Alex");
-  expect(await libellesMenu(page)).toEqual(["Accueil", "Journal d'audit", "Administration"]);
+  expect(await libellesMenu(page)).toEqual([
+    "Accueil",
+    "Journal d'audit",
+    "Administration",
+    "Accès du groupe",
+  ]);
   await page.goto("/courtage");
   await expect(page).toHaveURL(/\/acces-refuse/);
 });
