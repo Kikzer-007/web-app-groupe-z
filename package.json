@@ -24,6 +24,7 @@
     "db:studio": "dotenv -e .env.local -- prisma studio",
     "postinstall": "prisma generate",
     "oidc:mock": "tsx scripts/oidc-mock.ts",
+    "acces:catalogue-sql": "tsx scripts/catalogue-sql.ts",
     "test:e2e:ui": "dotenv -e .env.test -- playwright test --ui",
     "audit:prod": "audit-ci --config audit-ci.jsonc"
   },
