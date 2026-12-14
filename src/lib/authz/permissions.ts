@@ -1,4 +1,5 @@
 import type { EntiteCode, RoleCode } from "@/generated/prisma/enums";
+import { CATALOGUE_PERMISSIONS } from "./catalogue";
 
 /**
  * Permissions de la web-app. Union fermée : une permission inconnue est une
@@ -42,44 +43,18 @@ export type Permission =
   | "acces.gerer"
   | "acces.interne";
 
-/** Toutes les permissions hors entités, pour les écrans d'administration et la validation. */
-export const PERMISSIONS: readonly Exclude<Permission, PermissionEntite>[] = [
-  "client.lire",
-  "client.ecrire",
-  "client.supprimer",
-  "utilisateur.lire",
-  "utilisateur.gerer",
-  "role.gerer",
-  "audit.lire",
-  "audit.lire_tout",
-  "activite.gerer",
-  "tache.gerer",
-  "document.lire",
-  "document.ecrire",
-  "document.supprimer",
-  "consentement.gerer",
-  "sensibilite.sante.lire",
-  "sensibilite.salaire.lire",
-  "sensibilite.fiscal.lire",
-  "nlpd.exporter",
-  "nlpd.effacer",
-  "evenement.saisir",
-  "regle.lire",
-  "regle.gerer",
-  "opportunite.gerer",
-  "echeance.gerer",
-  "piece.demander",
-  "validation.traiter",
-  "sync.lire",
-  "dossier.gerer",
-  "rubrique.gerer",
-  "acces.gerer",
-  "acces.interne",
-];
+/**
+ * Toutes les permissions hors entités, dans l'ordre du catalogue
+ * (`catalogue.ts`, rangées par module), pour l'administration et la validation.
+ */
+export const PERMISSIONS = Object.keys(CATALOGUE_PERMISSIONS) as readonly Exclude<
+  Permission,
+  PermissionEntite
+>[];
 
 /** Vrai si `valeur` est une permission connue hors entités (validation des saisies et de la base). */
 export function estPermission(valeur: string): valeur is Exclude<Permission, PermissionEntite> {
-  return (PERMISSIONS as readonly string[]).includes(valeur);
+  return Object.hasOwn(CATALOGUE_PERMISSIONS, valeur);
 }
 
 /**
@@ -89,43 +64,14 @@ export function estPermission(valeur: string): valeur is Exclude<Permission, Per
  * à l'unité ; l'accès aux entités découle toujours du rôle.
  */
 export const PERMISSIONS_INDIVIDUELLES: readonly Exclude<Permission, PermissionEntite>[] =
-  PERMISSIONS.filter((p) => !p.startsWith("nlpd."));
+  PERMISSIONS.filter((p) => CATALOGUE_PERMISSIONS[p].attribuableIndividuellement);
 
 /** Libellés français des permissions, pour l'administration et le journal. */
 export const LIBELLES_PERMISSIONS: Readonly<Record<Exclude<Permission, PermissionEntite>, string>> =
-  {
-    "client.lire": "Consulter les fiches clients",
-    "client.ecrire": "Créer et modifier les fiches clients",
-    "client.supprimer": "Supprimer des fiches clients",
-    "utilisateur.lire": "Consulter les collaborateurs",
-    "utilisateur.gerer": "Gérer les collaborateurs (rôles, activation, permissions)",
-    "role.gerer": "Gérer les rôles",
-    "audit.lire": "Consulter son propre journal d'audit",
-    "audit.lire_tout": "Consulter tout le journal d'audit",
-    "activite.gerer": "Gérer les activités",
-    "tache.gerer": "Gérer les tâches",
-    "document.lire": "Consulter les documents",
-    "document.ecrire": "Déposer des documents",
-    "document.supprimer": "Supprimer des documents",
-    "consentement.gerer": "Gérer les consentements",
-    "sensibilite.sante.lire": "Données sensibles : santé",
-    "sensibilite.salaire.lire": "Données sensibles : salaires",
-    "sensibilite.fiscal.lire": "Données sensibles : fiscal",
-    "nlpd.exporter": "nLPD : exporter les données d'un client",
-    "nlpd.effacer": "nLPD : effacer un client",
-    "evenement.saisir": "Signaler un événement métier sur une fiche",
-    "regle.lire": "Consulter les règles d'automatisation et leurs déclenchements",
-    "regle.gerer": "Activer les règles d'automatisation et régler leurs seuils",
-    "opportunite.gerer": "Gérer les opportunités (pipeline) et recommander",
-    "echeance.gerer": "Gérer les échéances et leurs relances",
-    "piece.demander": "Demander des pièces au client et les valider",
-    "validation.traiter": "Traiter la file de validation (écritures Abacus)",
-    "sync.lire": "Consulter les ordres externes et les synchronisations",
-    "dossier.gerer": "Tenir le dossier permanent (numéros, affiliations sociales, pièces)",
-    "rubrique.gerer": "Tenir la liste des pièces du dossier permanent",
-    "acces.gerer": "Gérer les accès en ligne de tous les clients de ses entités",
-    "acces.interne": "Consulter et gérer les accès en ligne du groupe",
-  };
+  Object.fromEntries(PERMISSIONS.map((p) => [p, CATALOGUE_PERMISSIONS[p].libelle])) as Record<
+    Exclude<Permission, PermissionEntite>,
+    string
+  >;
 
 /** Sensibilité d'un document → permission requise (normale : aucune). */
 export const PERMISSION_PAR_SENSIBILITE = {

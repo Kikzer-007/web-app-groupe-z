@@ -157,6 +157,58 @@ model Utilisateur {
   @@map("utilisateur")
 }
 
+/// Action d'une permission (FMS, lot 0) : sert à ranger les permissions
+/// d'un module dans la matrice d'administration.
+enum ActionPermission {
+  consulter
+  creer
+  modifier
+  supprimer
+  exporter
+  valider
+  attribuer
+  administrer
+}
+
+/// Module fonctionnel (FMS, lot 0, étape 0.1). Miroir du catalogue du code
+/// (src/lib/authz/catalogue.ts), tenu à jour par migration. `actif` est réglé
+/// par le super-administrateur (étape 0.5) ; un module `systeme` ne se
+/// désactive pas.
+model Module {
+  code        String   @id
+  libelle     String
+  description String
+  ordre       Int
+  actif       Boolean  @default(true)
+  systeme     Boolean  @default(false)
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @default(now()) @updatedAt @map("updated_at")
+
+  permissions PermissionCatalogue[]
+
+  @@map("module")
+}
+
+/// Permission fonctionnelle (miroir du catalogue du code). Les codes sont
+/// ceux que lisent les politiques RLS (`app_a_permission`).
+model PermissionCatalogue {
+  code                        String           @id
+  module                      String
+  action                      ActionPermission
+  libelle                     String
+  sensible                    Boolean          @default(false)
+  attribuableIndividuellement Boolean          @default(true) @map("attribuable_individuellement")
+  reserveeSuperAdmin          Boolean          @default(false) @map("reservee_super_admin")
+  createdAt                   DateTime         @default(now()) @map("created_at")
+  updatedAt                   DateTime         @default(now()) @updatedAt @map("updated_at")
+
+  moduleRef    Module                  @relation(fields: [module], references: [code], onDelete: Restrict, onUpdate: Cascade)
+  utilisateurs PermissionUtilisateur[]
+
+  @@index([module])
+  @@map("permission")
+}
+
 /// Permission accordée individuellement, en plus du rôle (module d'autorisation
 /// par collaborateur, docs/questions.md Q14). Le code est validé par
 /// l'application (src/lib/authz/permissions.ts) ; le motif est obligatoire.
@@ -168,8 +220,9 @@ model PermissionUtilisateur {
   accordeeParId String?  @map("accordee_par_id")
   createdAt     DateTime @default(now()) @map("created_at")
 
-  utilisateur Utilisateur  @relation("PermissionDe", fields: [utilisateurId], references: [id], onDelete: Cascade)
-  accordeePar Utilisateur? @relation("PermissionAccordeePar", fields: [accordeeParId], references: [id], onDelete: SetNull)
+  utilisateur Utilisateur         @relation("PermissionDe", fields: [utilisateurId], references: [id], onDelete: Cascade)
+  accordeePar Utilisateur?        @relation("PermissionAccordeePar", fields: [accordeeParId], references: [id], onDelete: SetNull)
+  definition  PermissionCatalogue @relation(fields: [permission], references: [code], onDelete: Restrict, onUpdate: Cascade)
 
   @@unique([utilisateurId, permission])
   @@map("permission_utilisateur")

@@ -343,3 +343,11 @@ Conception dans `evolutions/fms-conception.md` (D1 à D5).
 - **Un mandat global** par client et par entité, prestations en lignes ; les affectations fiduciaires deviennent l'équipe du mandat.
 - **Département = entité**, équipes administrables dans chaque entité.
 - **Droits** : restriction > octroi individuel > rôles ; l'administrateur attribue, seul le super-administrateur crée ou modifie un rôle ; titulaires du super-administrateur à désigner.
+
+## 14.12.2026 — FMS lot 0, étape 0.1 : catalogue des accès synchronisé par migration
+
+- **Le code déclare, la base reflète.** Modules et permissions sont définis dans `src/lib/authz/catalogue.ts` ; les tables `module` et `permission` en sont le miroir, pour les clés étrangères (dès maintenant `permission_utilisateur`, à l'étape 0.2 `role_permission`) et pour l'écran de matrice.
+- **Synchronisation par migration plutôt qu'au démarrage** : le déploiement (image `migrateur`, Vercel) ne lance que `prisma migrate deploy`. Chaque changement du catalogue ajoute à une migration le SQL produit par `npm run acces:catalogue-sql` ; le test d'intégration `catalogue-acces` échoue si la base et le code divergent. Rien à ajouter au déploiement, et l'historique des changements du catalogue est dans les migrations.
+- **Jamais de suppression automatique** : une permission retirée du code se retire par une migration écrite à la main, après revue de ses attributions.
+- **15 modules** : les 13 de GU-2, plus le dossier permanent et les accès en ligne codés le 14.12.2026. Les codes de permission existants sont conservés (les politiques RLS les lisent).
+- Le modèle Prisma s'appelle `PermissionCatalogue` (table `permission`) pour ne pas se confondre avec le type `Permission` du code.
