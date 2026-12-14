@@ -6,6 +6,8 @@ import {
   Calculator,
   CalendarDays,
   ClipboardCheck,
+  FolderCheck,
+  KeyRound,
   Home,
   KanbanSquare,
   ListTodo,
@@ -32,6 +34,8 @@ const ICONES = {
   pipeline: KanbanSquare,
   echeances: CalendarDays,
   validation: ClipboardCheck,
+  rubriques: FolderCheck,
+  acces: KeyRound,
 } as const;
 
 const ACCENTS: Record<NonNullable<ElementMenu["entite"]>, string> = {

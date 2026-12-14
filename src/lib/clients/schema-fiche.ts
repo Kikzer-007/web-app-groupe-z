@@ -59,6 +59,7 @@ export const ONGLETS = [
   "evenements",
   "documents",
   "pieces",
+  "acces",
   "consentements",
 ] as const;
 export type Onglet = (typeof ONGLETS)[number];
@@ -72,6 +73,7 @@ export const LIBELLES_ONGLET: Readonly<Record<Onglet, string>> = {
   evenements: "Événements",
   documents: "Documents",
   pieces: "Pièces",
+  acces: "Accès",
   consentements: "Consentements",
 };
 export const schemaOnglet = z.enum(ONGLETS).catch("apercu");

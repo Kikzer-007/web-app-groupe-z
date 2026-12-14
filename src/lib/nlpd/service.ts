@@ -137,6 +137,15 @@ export async function chargerDossierClient(db: Lecteur, clientId: string) {
         },
         orderBy: { approuveLe: "asc" },
       },
+      // Dossier permanent (14.12.2026).
+      donneesEntreprise: true,
+      affiliations: { orderBy: { createdAt: "asc" } },
+      piecesPermanentes: {
+        include: { rubrique: { select: { code: true, libelle: true } } },
+        orderBy: { createdAt: "asc" },
+      },
+      // Accès en ligne (14.12.2026) : identifiants et liens, jamais de mot de passe.
+      acces: { orderBy: { createdAt: "asc" } },
       effacements: { orderBy: { demandeLe: "desc" } },
       journal: {
         orderBy: { horodatage: "asc" },
@@ -166,6 +175,10 @@ export function comptagesDossier(dossier: DossierClient): Comptages {
     demande_piece: dossier.demandesPiece.length,
     element_validation: dossier.elementsValidation.length,
     ordre_externe: dossier.ordresExternes.length,
+    donnees_entreprise: dossier.donneesEntreprise ? 1 : 0,
+    affiliation_sociale: dossier.affiliations.length,
+    piece_permanente: dossier.piecesPermanentes.length,
+    acces: dossier.acces.length,
     journal: dossier.journal.length,
   };
 }
@@ -366,6 +379,18 @@ export async function executerEffacement(
       ).count;
       tables["evenement_metier"] = (
         await tx.evenementMetier.deleteMany({ where: { clientId: dossier.id } })
+      ).count;
+      // Accès en ligne : avant les assurances (un accès peut en référencer une).
+      tables["acces"] = (await tx.acces.deleteMany({ where: { clientId: dossier.id } })).count;
+      // Dossier permanent : avant les documents (une pièce peut en référencer un).
+      tables["piece_permanente"] = (
+        await tx.piecePermanente.deleteMany({ where: { clientId: dossier.id } })
+      ).count;
+      tables["affiliation_sociale"] = (
+        await tx.affiliationSociale.deleteMany({ where: { clientId: dossier.id } })
+      ).count;
+      tables["donnees_entreprise"] = (
+        await tx.donneesEntreprise.deleteMany({ where: { clientId: dossier.id } })
       ).count;
 
       // Documents.

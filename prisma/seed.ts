@@ -29,6 +29,7 @@ import type {
 import { CATALOGUE_REGLES } from "../src/lib/regles/catalogue";
 import { empreinteTexte } from "../src/lib/consentements/regles";
 import { planifierRelances } from "../src/lib/echeances/regles";
+import { RUBRIQUES_DEPART } from "../src/lib/dossier/regles";
 import { genererJeuFictif, type JeuFictif } from "./donnees-fictives";
 
 if (process.env["NODE_ENV"] === "production" || process.env["APP_ENV"] === "production") {
@@ -274,6 +275,166 @@ export async function chargerReferentielsPhase3(entites: Map<EntiteCode, string>
   }
 }
 
+/**
+ * Dossier permanent (évolution du 14.12.2026) : liste de départ des pièces.
+ * Une rubrique existante n'est pas modifiée : la direction tient la liste.
+ */
+export async function chargerRubriquesPermanentes() {
+  for (const [i, r] of RUBRIQUES_DEPART.entries()) {
+    await prisma.rubriquePermanente.upsert({
+      where: { code: r.code },
+      update: {},
+      create: {
+        code: r.code,
+        libelle: r.libelle,
+        description: r.description ?? null,
+        categorieDocument: r.categorieDocument,
+        ordre: (i + 1) * 10,
+      },
+    });
+  }
+}
+
+/** Assureurs fictifs (aucun vrai nom de compagnie dans le dépôt). */
+const ASSUREURS_FICTIFS = ["Helvetia Fictive", "Assurances du Lac", "Mutuelle Exemple"];
+const TYPES_AFFILIATION_FICTIFS = [
+  { type: "laa", taux: ["1.200", "0.450"] },
+  { type: "indemnites_journalieres", taux: ["0.800", "0.800"] },
+  { type: "allocations_familiales", taux: null },
+  { type: "prevoyance_professionnelle", taux: ["5.000", "5.500"] },
+] as const;
+
+/**
+ * Dossiers permanents fictifs pour les sociétés suivies par la fiduciaire :
+ * déterministes (ordre des numéros groupe), régénérés à chaque seed. Une
+ * affiliation sur trois est « externe » pour montrer la mise en avant.
+ */
+async function chargerDossiersPermanentsFictifs(
+  jeu: JeuFictif,
+  clients: Map<string, string>,
+  entites: Map<EntiteCode, string>,
+  auteurId: string,
+) {
+  const fiduciaire = new Set(
+    jeu.clientEntites.filter((c) => c.entite === "fiduciaire").map((c) => c.numeroGroupe),
+  );
+  const societes = jeu.clients
+    .filter((c) => c.type === "societe" && c.statut !== "efface" && fiduciaire.has(c.numeroGroupe))
+    .map((c) => c.numeroGroupe)
+    .toSorted()
+    .slice(0, 8);
+  const entiteId = entites.get("fiduciaire")!;
+  const rubriques = await prisma.rubriquePermanente.findMany({
+    where: { active: true },
+    orderBy: { ordre: "asc" },
+    select: { id: true },
+  });
+  for (const [i, numero] of societes.entries()) {
+    const clientId = clients.get(numero);
+    if (!clientId) continue;
+    const suffixe = numero.replace(/\D/g, "");
+    await prisma.donneesEntreprise.upsert({
+      where: { clientId },
+      update: {},
+      create: {
+        clientId,
+        entiteId,
+        numeroRc: `CH-550.0.${suffixe.slice(-3)}.${String(100 + i).padStart(3, "0")}-${i % 10}`,
+        numeroRee: `9${suffixe.padStart(7, "0")}`,
+        caisseCompensation: i % 2 === 0 ? "Caisse AVS fictive 1" : "Caisse AVS fictive 2",
+        numeroMembreAvs: `${100 + i}.${suffixe.slice(-3)}`,
+        communeTravail: ["Lausanne", "Fribourg", "Neuchâtel", "Sion"][i % 4]!,
+        modifieParId: auteurId,
+      },
+    });
+    await prisma.affiliationSociale.deleteMany({ where: { clientId } });
+    for (const [j, a] of TYPES_AFFILIATION_FICTIFS.entries()) {
+      const rang = i * TYPES_AFFILIATION_FICTIFS.length + j;
+      await prisma.affiliationSociale.create({
+        data: {
+          clientId,
+          entiteId,
+          type: a.type,
+          assureur: ASSUREURS_FICTIFS[rang % ASSUREURS_FICTIFS.length]!,
+          numeroClient: `C-${suffixe}-${j + 1}`,
+          numeroContrat: `K-${suffixe}${j + 1}`,
+          tauxEmploye: a.taux?.[0] ?? null,
+          tauxEmployeur: a.taux?.[1] ?? null,
+          placement: rang % 3 === 0 ? "externe" : rang % 3 === 1 ? "groupe" : "inconnu",
+          modifieParId: auteurId,
+        },
+      });
+    }
+    await prisma.piecePermanente.deleteMany({ where: { clientId } });
+    for (const [k, rubrique] of rubriques.entries()) {
+      const choix = (i + k) % 4;
+      if (choix === 3) continue; // reste « à vérifier »
+      await prisma.piecePermanente.create({
+        data: {
+          clientId,
+          entiteId,
+          rubriqueId: rubrique.id,
+          statut: choix === 0 ? "fournie" : choix === 1 ? "manquante" : "non_concernee",
+          modifieParId: auteurId,
+        },
+      });
+    }
+    // Accès en ligne fictifs (14.12.2026) : identifiant et liens, jamais de mot de passe.
+    await prisma.acces.deleteMany({ where: { clientId } });
+    const laa = await prisma.affiliationSociale.findFirst({
+      where: { clientId, type: "laa" },
+      select: { id: true },
+    });
+    await prisma.acces.createMany({
+      data: [
+        {
+          clientId,
+          entiteId,
+          categorie: "assurance",
+          libelle: "Portail LAA",
+          identifiant: `laa-${suffixe}`,
+          urlSite: "https://www.example.com/portail-laa",
+          urlCoffre: `https://vault.bitwarden.eu/#/vault?itemId=00000000-0000-4000-8000-${suffixe.padStart(12, "0")}`,
+          affiliationId: laa?.id ?? null,
+          modifieParId: auteurId,
+        },
+        {
+          clientId,
+          entiteId,
+          categorie: "avs_caisses",
+          libelle: "Connect AVS",
+          identifiant: `avs.${suffixe}@example.com`,
+          urlSite: "https://www.example.com/connect-avs",
+          modifieParId: auteurId,
+        },
+      ],
+    });
+  }
+}
+
+/** Accès internes fictifs du groupe (page « Accès du groupe »). */
+async function chargerAccesGroupeFictifs(auteurId: string) {
+  await prisma.acces.deleteMany({ where: { clientId: null } });
+  await prisma.acces.createMany({
+    data: (
+      [
+        {
+          categorie: "logiciel",
+          libelle: "Logiciel de comptabilité",
+          identifiant: "admin@groupe-z.test",
+        },
+        { categorie: "fournisseur", libelle: "Fournisseur d'impression", identifiant: "groupe-z" },
+        { categorie: "administration", libelle: "Portail fiscal (fictif)", identifiant: "GZ-0001" },
+      ] as const
+    ).map((a) => ({
+      ...a,
+      urlSite: "https://www.example.com",
+      urlCoffre: "https://vault.bitwarden.eu/#/vault",
+      modifieParId: auteurId,
+    })),
+  });
+}
+
 async function contexteSeed() {
   await prisma.$executeRaw`SELECT set_config('app.acteur_type', 'systeme', false), set_config('app.acteur_libelle', 'seed', false)`;
 }
@@ -486,6 +647,13 @@ export async function chargerDonneesFictives(
       },
     });
   }
+  await chargerDossiersPermanentsFictifs(
+    jeu,
+    clients,
+    entites,
+    utilisateurs.get("fiduciaire@groupe-z.test")!,
+  );
+  await chargerAccesGroupeFictifs(utilisateurs.get("fiduciaire@groupe-z.test")!);
   // Les affectations des clients fictifs sont recalculées en bloc : jeu de référence, pas historique.
   await prisma.affectation.deleteMany({ where: { clientId: { in: [...clients.values()] } } });
   await prisma.affectation.createMany({
@@ -504,6 +672,7 @@ export async function seed() {
   await chargerReferentielsPhase1();
   await chargerCollaborateurs(roles);
   await chargerReferentielsPhase3(entites);
+  await chargerRubriquesPermanentes();
   const jeu = genererJeuFictif(COLLABORATEURS);
   await chargerDonneesFictives(jeu, roles, entites);
   return jeu;

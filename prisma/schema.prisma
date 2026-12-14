@@ -68,6 +68,10 @@ model Entite {
   demandesPiece        DemandePiece[]
   elementsValidation   ElementValidation[]
   ordresExternes       OrdreExterne[]
+  donneesEntreprise    DonneesEntreprise[]
+  affiliations         AffiliationSociale[]
+  piecesPermanentes    PiecePermanente[]
+  acces                Acces[]
 
   @@map("entite")
 }
@@ -124,26 +128,30 @@ model Utilisateur {
   affectations Affectation[]
   journal      JournalAudit[]
 
-  clientsCrees             Client[]                @relation("ClientCreePar")
-  activites                Activite[]
-  tachesResponsable        Tache[]                 @relation("TacheResponsable")
-  tachesCreees             Tache[]                 @relation("TacheCreePar")
-  documentsDeposes         Document[]
-  consentementsEnregistres Consentement[]
-  effacementsDemandes      EffacementClient[]
-  permissions              PermissionUtilisateur[] @relation("PermissionDe")
-  permissionsAccordees     PermissionUtilisateur[] @relation("PermissionAccordeePar")
-  entitesResponsable       Entite[]                @relation("EntiteResponsableDefaut")
-  evenementsSaisis         EvenementMetier[]
-  reglesModifiees          Regle[]
-  opportunitesResponsable  Opportunite[]           @relation("OpportuniteResponsable")
-  opportunitesRecommandees Opportunite[]           @relation("OpportuniteRecommandePar")
-  echeancesResponsable     Echeance[]              @relation("EcheanceResponsable")
-  echeancesCreees          Echeance[]              @relation("EcheanceCreePar")
-  demandesPiece            DemandePiece[]
-  elementsCrees            ElementValidation[]     @relation("ElementCreePar")
-  elementsTraites          ElementValidation[]     @relation("ElementTraitePar")
-  ordresApprouves          OrdreExterne[]
+  clientsCrees               Client[]                @relation("ClientCreePar")
+  activites                  Activite[]
+  tachesResponsable          Tache[]                 @relation("TacheResponsable")
+  tachesCreees               Tache[]                 @relation("TacheCreePar")
+  documentsDeposes           Document[]
+  consentementsEnregistres   Consentement[]
+  effacementsDemandes        EffacementClient[]
+  permissions                PermissionUtilisateur[] @relation("PermissionDe")
+  permissionsAccordees       PermissionUtilisateur[] @relation("PermissionAccordeePar")
+  entitesResponsable         Entite[]                @relation("EntiteResponsableDefaut")
+  evenementsSaisis           EvenementMetier[]
+  reglesModifiees            Regle[]
+  opportunitesResponsable    Opportunite[]           @relation("OpportuniteResponsable")
+  opportunitesRecommandees   Opportunite[]           @relation("OpportuniteRecommandePar")
+  echeancesResponsable       Echeance[]              @relation("EcheanceResponsable")
+  echeancesCreees            Echeance[]              @relation("EcheanceCreePar")
+  demandesPiece              DemandePiece[]
+  elementsCrees              ElementValidation[]     @relation("ElementCreePar")
+  elementsTraites            ElementValidation[]     @relation("ElementTraitePar")
+  ordresApprouves            OrdreExterne[]
+  donneesEntrepriseModifiees DonneesEntreprise[]     @relation("DonneesEntrepriseModifiePar")
+  affiliationsModifiees      AffiliationSociale[]    @relation("AffiliationModifiePar")
+  piecesPermanentesModifiees PiecePermanente[]       @relation("PiecePermanenteModifiePar")
+  accesModifies              Acces[]                 @relation("AccesModifiePar")
 
   @@index([roleId])
   @@map("utilisateur")
@@ -265,6 +273,10 @@ model Client {
   demandesPiece        DemandePiece[]
   elementsValidation   ElementValidation[]
   ordresExternes       OrdreExterne[]
+  donneesEntreprise    DonneesEntreprise?
+  affiliations         AffiliationSociale[]
+  piecesPermanentes    PiecePermanente[]
+  acces                Acces[]
 
   @@index([email])
   @@index([nomFamille, dateNaissance])
@@ -547,11 +559,12 @@ model Document {
   createdAt          DateTime          @default(now()) @map("created_at")
   updatedAt          DateTime          @updatedAt @map("updated_at")
 
-  client       Client        @relation(fields: [clientId], references: [id], onDelete: Cascade)
-  entite       Entite?       @relation(fields: [entiteId], references: [id], onDelete: Restrict)
-  deposePar    Utilisateur   @relation(fields: [deposeParId], references: [id], onDelete: Restrict)
-  consentement Consentement?
-  demandePiece DemandePiece?
+  client            Client            @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  entite            Entite?           @relation(fields: [entiteId], references: [id], onDelete: Restrict)
+  deposePar         Utilisateur       @relation(fields: [deposeParId], references: [id], onDelete: Restrict)
+  consentement      Consentement?
+  demandePiece      DemandePiece?
+  piecesPermanentes PiecePermanente[]
 
   @@index([clientId, categorie])
   @@index([entiteId])
@@ -972,6 +985,178 @@ model DemandePiece {
   @@index([clientId, statut])
   @@index([entiteId])
   @@map("demande_piece")
+}
+
+// ---------------------------------------------------------------------------
+// Dossier permanent (évolution du 14.12.2026, evolutions/fiche-mandat-et-polices.md)
+// ---------------------------------------------------------------------------
+
+/// Type d'affiliation sociale de l'entreprise (formulaire « Données d'entreprise »).
+enum TypeAffiliation {
+  laa
+  laa_complementaire
+  indemnites_journalieres
+  allocations_familiales
+  prevoyance_professionnelle
+}
+
+/// Où l'affiliation est placée : chez le courtage du groupe, ailleurs, ou inconnu.
+/// « externe » est seulement mis en avant : aucune opportunité n'est créée (décision du 14.12.2026).
+enum PlacementAffiliation {
+  groupe
+  externe
+  inconnu
+}
+
+/// État d'une pièce du dossier permanent. Sans ligne, la pièce est « à vérifier ».
+enum StatutPiecePermanente {
+  fournie
+  manquante
+  non_concernee
+}
+
+/// Numéros d'entreprise tenus par la fiduciaire : une ligne par client au plus.
+/// L'IDE reste sur la fiche (`client.ide`).
+model DonneesEntreprise {
+  id                 String   @id @default(uuid(7))
+  clientId           String   @unique @map("client_id")
+  entiteId           String   @map("entite_id")
+  numeroRc           String?  @map("numero_rc")
+  numeroRee          String?  @map("numero_ree")
+  caisseCompensation String?  @map("caisse_compensation")
+  numeroMembreAvs    String?  @map("numero_membre_avs")
+  communeTravail     String?  @map("commune_travail")
+  modifieParId       String   @map("modifie_par_id")
+  createdAt          DateTime @default(now()) @map("created_at")
+  updatedAt          DateTime @updatedAt @map("updated_at")
+
+  client     Client      @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  entite     Entite      @relation(fields: [entiteId], references: [id], onDelete: Restrict)
+  modifiePar Utilisateur @relation("DonneesEntrepriseModifiePar", fields: [modifieParId], references: [id], onDelete: Restrict)
+
+  @@index([entiteId])
+  @@map("donnees_entreprise")
+}
+
+/// Affiliation sociale de l'entreprise (LAA, LAAC, IJM, allocations familiales, LPP).
+/// Plusieurs lignes par type possibles (contrat 1, contrat 2).
+model AffiliationSociale {
+  id             String               @id @default(uuid(7))
+  clientId       String               @map("client_id")
+  entiteId       String               @map("entite_id")
+  type           TypeAffiliation
+  assureur       String
+  numeroAssureur String?              @map("numero_assureur")
+  numeroClient   String?              @map("numero_client")
+  numeroContrat  String?              @map("numero_contrat")
+  /// Taux en pour cent (0 à 100, trois décimales).
+  tauxEmploye    Decimal?             @map("taux_employe") @db.Decimal(6, 3)
+  tauxEmployeur  Decimal?             @map("taux_employeur") @db.Decimal(6, 3)
+  placement      PlacementAffiliation @default(inconnu)
+  /// Lien vers le portail ou la page de l'assureur (http ou https), ouvert dans un nouvel onglet.
+  lien           String?
+  remarque       String?
+  modifieParId   String               @map("modifie_par_id")
+  createdAt      DateTime             @default(now()) @map("created_at")
+  updatedAt      DateTime             @updatedAt @map("updated_at")
+
+  client     Client      @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  entite     Entite      @relation(fields: [entiteId], references: [id], onDelete: Restrict)
+  modifiePar Utilisateur @relation("AffiliationModifiePar", fields: [modifieParId], references: [id], onDelete: Restrict)
+  acces      Acces[]
+
+  @@index([clientId, type])
+  @@index([entiteId])
+  @@map("affiliation_sociale")
+}
+
+/// Rubrique de la liste des pièces permanentes, tenue par la direction.
+/// Une rubrique retirée est désactivée, jamais supprimée (les pièces la gardent).
+model RubriquePermanente {
+  id                String            @id @default(uuid(7))
+  code              String            @unique
+  libelle           String
+  description       String?
+  /// Catégorie proposée pour demander ou rattacher la pièce.
+  categorieDocument DocumentCategorie @map("categorie_document")
+  ordre             Int
+  active            Boolean           @default(true)
+  createdAt         DateTime          @default(now()) @map("created_at")
+  updatedAt         DateTime          @updatedAt @map("updated_at")
+
+  pieces PiecePermanente[]
+
+  @@index([active, ordre])
+  @@map("rubrique_permanente")
+}
+
+/// État d'une rubrique du dossier permanent pour un client.
+model PiecePermanente {
+  id           String                @id @default(uuid(7))
+  clientId     String                @map("client_id")
+  entiteId     String                @map("entite_id")
+  rubriqueId   String                @map("rubrique_id")
+  statut       StatutPiecePermanente
+  documentId   String?               @map("document_id")
+  remarque     String?
+  modifieParId String                @map("modifie_par_id")
+  createdAt    DateTime              @default(now()) @map("created_at")
+  updatedAt    DateTime              @updatedAt @map("updated_at")
+
+  client     Client             @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  entite     Entite             @relation(fields: [entiteId], references: [id], onDelete: Restrict)
+  rubrique   RubriquePermanente @relation(fields: [rubriqueId], references: [id], onDelete: Restrict)
+  document   Document?          @relation(fields: [documentId], references: [id], onDelete: SetNull)
+  modifiePar Utilisateur        @relation("PiecePermanenteModifiePar", fields: [modifieParId], references: [id], onDelete: Restrict)
+
+  @@unique([clientId, rubriqueId])
+  @@index([entiteId])
+  @@index([documentId])
+  @@map("piece_permanente")
+}
+
+// ---------------------------------------------------------------------------
+// Accès en ligne (évolution du 14.12.2026, evolutions/acces-et-coffre.md).
+// Aucun mot de passe : seulement le site, l'identifiant et le lien Bitwarden.
+// ---------------------------------------------------------------------------
+
+enum CategorieAcces {
+  assurance
+  avs_caisses
+  impots
+  banque
+  logiciel
+  administration
+  fournisseur
+  autre
+}
+
+/// Accès en ligne d'un client (client_id renseigné, entité obligatoire) ou du
+/// groupe (client_id vide). Le mot de passe reste dans Bitwarden.
+model Acces {
+  id            String         @id @default(uuid(7))
+  clientId      String?        @map("client_id")
+  entiteId      String?        @map("entite_id")
+  categorie     CategorieAcces
+  libelle       String
+  identifiant   String?
+  urlSite       String?        @map("url_site")
+  urlCoffre     String?        @map("url_coffre")
+  affiliationId String?        @map("affiliation_id")
+  remarque      String?
+  modifieParId  String         @map("modifie_par_id")
+  createdAt     DateTime       @default(now()) @map("created_at")
+  updatedAt     DateTime       @updatedAt @map("updated_at")
+
+  client      Client?             @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  entite      Entite?             @relation(fields: [entiteId], references: [id], onDelete: Restrict)
+  affiliation AffiliationSociale? @relation(fields: [affiliationId], references: [id], onDelete: SetNull)
+  modifiePar  Utilisateur         @relation("AccesModifiePar", fields: [modifieParId], references: [id], onDelete: Restrict)
+
+  @@index([clientId])
+  @@index([entiteId])
+  @@index([affiliationId])
+  @@map("acces")
 }
 
 // ---------------------------------------------------------------------------
