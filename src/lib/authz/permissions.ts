@@ -1,4 +1,4 @@
-import type { EntiteCode } from "@/generated/prisma/enums";
+import type { EntiteCode, Perimetre } from "@/generated/prisma/enums";
 import { CATALOGUE_PERMISSIONS } from "./catalogue";
 
 /**
@@ -195,3 +195,19 @@ export const ROLES_DE_DEPART: Readonly<Record<CodeRoleDepart, readonly Permissio
 export function permissionsDeDepart(role: CodeRoleDepart): Permission[] {
   return [...new Set(ROLES_DE_DEPART[role])].sort();
 }
+
+/**
+ * Périmètres des rôles de départ (étape 0.3) : « entite » partout, sauf
+ * l'annuaire des collaborateurs, que la direction et l'administrateur voient
+ * en entier (comme avant, quand la base lisait leur nom de rôle).
+ */
+export const PERIMETRES_DE_DEPART: Readonly<
+  Record<CodeRoleDepart, readonly { module: string; perimetre: Perimetre }[]>
+> = {
+  courtier: [],
+  fiduciaire: [],
+  informaticien: [],
+  back_office: [],
+  direction: [{ module: "administration", perimetre: "tout" }],
+  administrateur: [{ module: "administration", perimetre: "tout" }],
+};

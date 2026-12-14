@@ -2,8 +2,11 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { dbPour, transactionPour, type ContexteAcces } from "@/lib/db";
 import type { EntiteCode } from "@/generated/prisma/enums";
 import { permissionsDeDepart, type CodeRoleDepart } from "@/lib/authz/permissions";
+import { acteurDeDepart } from "@/lib/authz/decider";
 import { prismaBase } from "@/lib/db/client";
 import { fermer, insererReferentiels, viderTables } from "./aide";
+
+const PERIMETRES_HORS_DEFAUT = (role: CodeRoleDepart) => acteurDeDepart(role, []).perimetres;
 
 /**
  * Recette phase 0 : « un utilisateur courtage ne peut pas lire une donnée
@@ -74,6 +77,7 @@ async function preparer() {
     roles: [role],
     entites: entitesCodes,
     permissions: permissionsDeDepart(role),
+    perimetres: PERIMETRES_HORS_DEFAUT(role),
   });
 
   return {

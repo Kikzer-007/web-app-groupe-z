@@ -56,6 +56,7 @@ export default async function PageUtilisateur({ params, searchParams }: Props) {
         select: {
           id: true,
           permission: true,
+          effet: true,
           motif: true,
           createdAt: true,
           accordeePar: { select: { nom: true, prenom: true } },
@@ -242,6 +243,11 @@ export default async function PageUtilisateur({ params, searchParams }: Props) {
                 <li key={p.id} className="flex flex-wrap items-start justify-between gap-3 py-3">
                   <div className="text-sm">
                     <p className="font-medium">
+                      {p.effet === "restriction" ? (
+                        <Badge variant="destructive" className="mr-2">
+                          Retirée
+                        </Badge>
+                      ) : null}
                       {estPermission(p.permission)
                         ? LIBELLES_PERMISSIONS[p.permission]
                         : p.permission}{" "}
@@ -250,7 +256,8 @@ export default async function PageUtilisateur({ params, searchParams }: Props) {
                     <p className="text-muted-foreground mt-0.5">
                       Motif : {p.motif}
                       {" · "}
-                      accordée le {formaterDateHeure(p.createdAt)}
+                      {p.effet === "restriction" ? "retirée" : "accordée"} le{" "}
+                      {formaterDateHeure(p.createdAt)}
                       {p.accordeePar ? ` par ${p.accordeePar.prenom} ${p.accordeePar.nom}` : ""}
                     </p>
                   </div>

@@ -42,6 +42,7 @@ model Entite {
   responsableDefaut Utilisateur? @relation("EntiteResponsableDefaut", fields: [responsableDefautId], references: [id], onDelete: SetNull)
 
   roles        RoleEntite[]
+  utilisateurs UtilisateurEntite[]
   affectations Affectation[]
   journal      JournalAudit[]
 
@@ -84,9 +85,80 @@ model Role {
 
   entites      RoleEntite[]
   permissions  RolePermission[]
+  perimetres   RolePerimetre[]
   utilisateurs UtilisateurRole[]
 
   @@map("role")
+}
+
+/// Étendue des données d'un module (FMS, lot 0, étape 0.3). Sans ligne, le
+/// périmètre est « entite » : le comportement d'avant le lot 0.
+enum Perimetre {
+  tout
+  entite
+  equipe
+  clients_attribues
+  mandats_attribues
+  propre
+}
+
+/// Effet d'une permission individuelle : un octroi s'ajoute aux rôles, une
+/// restriction la retire quels que soient les rôles (D5).
+enum EffetPermission {
+  octroi
+  restriction
+}
+
+/// Périmètre d'un rôle sur un module ; plusieurs rôles : le plus large l'emporte.
+model RolePerimetre {
+  id        String    @id @default(uuid(7))
+  roleId    String    @map("role_id")
+  module    String
+  perimetre Perimetre
+  createdAt DateTime  @default(now()) @map("created_at")
+
+  role      Role   @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  moduleRef Module @relation(fields: [module], references: [code], onDelete: Restrict, onUpdate: Cascade)
+
+  @@unique([roleId, module])
+  @@map("role_perimetre")
+}
+
+/// Périmètre individuel : prime sur les rôles (élargir ou restreindre), avec motif.
+model UtilisateurPerimetre {
+  id            String    @id @default(uuid(7))
+  utilisateurId String    @map("utilisateur_id")
+  module        String
+  perimetre     Perimetre
+  motif         String
+  attribueParId String?   @map("attribue_par_id")
+  createdAt     DateTime  @default(now()) @map("created_at")
+
+  utilisateur Utilisateur  @relation("PerimetreDe", fields: [utilisateurId], references: [id], onDelete: Cascade)
+  attribuePar Utilisateur? @relation("PerimetreAttribuePar", fields: [attribueParId], references: [id], onDelete: SetNull)
+  moduleRef   Module       @relation(fields: [module], references: [code], onDelete: Restrict, onUpdate: Cascade)
+
+  @@unique([utilisateurId, module])
+  @@index([module])
+  @@map("utilisateur_perimetre")
+}
+
+/// Entité ajoutée à un utilisateur en plus de celles de ses rôles (GU-1).
+model UtilisateurEntite {
+  id            String   @id @default(uuid(7))
+  utilisateurId String   @map("utilisateur_id")
+  entiteId      String   @map("entite_id")
+  motif         String
+  attribueParId String?  @map("attribue_par_id")
+  createdAt     DateTime @default(now()) @map("created_at")
+
+  utilisateur Utilisateur  @relation("EntiteAjouteeA", fields: [utilisateurId], references: [id], onDelete: Cascade)
+  attribuePar Utilisateur? @relation("EntiteAjouteePar", fields: [attribueParId], references: [id], onDelete: SetNull)
+  entite      Entite       @relation(fields: [entiteId], references: [id], onDelete: Restrict)
+
+  @@unique([utilisateurId, entiteId])
+  @@index([entiteId])
+  @@map("utilisateur_entite")
 }
 
 /// Permission portée par un rôle (remplace la matrice du code, qui ne sert
@@ -155,10 +227,14 @@ model Utilisateur {
   createdAt         DateTime  @default(now()) @map("created_at")
   updatedAt         DateTime  @updatedAt @map("updated_at")
 
-  roles          UtilisateurRole[] @relation("RolesDe")
-  rolesAttribues UtilisateurRole[] @relation("RoleAttribuePar")
-  affectations   Affectation[]
-  journal        JournalAudit[]
+  roles               UtilisateurRole[]      @relation("RolesDe")
+  rolesAttribues      UtilisateurRole[]      @relation("RoleAttribuePar")
+  entitesAjoutees     UtilisateurEntite[]    @relation("EntiteAjouteeA")
+  entitesAttribuees   UtilisateurEntite[]    @relation("EntiteAjouteePar")
+  perimetres          UtilisateurPerimetre[] @relation("PerimetreDe")
+  perimetresAttribues UtilisateurPerimetre[] @relation("PerimetreAttribuePar")
+  affectations        Affectation[]
+  journal             JournalAudit[]
 
   clientsCrees               Client[]                @relation("ClientCreePar")
   activites                  Activite[]
@@ -215,7 +291,9 @@ model Module {
   createdAt   DateTime @default(now()) @map("created_at")
   updatedAt   DateTime @default(now()) @updatedAt @map("updated_at")
 
-  permissions PermissionCatalogue[]
+  permissions            PermissionCatalogue[]
+  perimetresRoles        RolePerimetre[]
+  perimetresUtilisateurs UtilisateurPerimetre[]
 
   @@map("module")
 }
@@ -245,12 +323,14 @@ model PermissionCatalogue {
 /// par collaborateur, docs/questions.md Q14). Le code est validé par
 /// l'application (src/lib/authz/permissions.ts) ; le motif est obligatoire.
 model PermissionUtilisateur {
-  id            String   @id @default(uuid(7))
-  utilisateurId String   @map("utilisateur_id")
+  id            String          @id @default(uuid(7))
+  utilisateurId String          @map("utilisateur_id")
   permission    String
+  /// Octroi (s'ajoute aux rôles) ou restriction (retire, quels que soient les rôles).
+  effet         EffetPermission @default(octroi)
   motif         String
-  accordeeParId String?  @map("accordee_par_id")
-  createdAt     DateTime @default(now()) @map("created_at")
+  accordeeParId String?         @map("accordee_par_id")
+  createdAt     DateTime        @default(now()) @map("created_at")
 
   utilisateur Utilisateur         @relation("PermissionDe", fields: [utilisateurId], references: [id], onDelete: Cascade)
   accordeePar Utilisateur?        @relation("PermissionAccordeePar", fields: [accordeeParId], references: [id], onDelete: SetNull)

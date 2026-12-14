@@ -49,6 +49,7 @@ function connecte(
     entites,
     permissions,
     libellesRoles: [role],
+    perimetres: {},
     permissionsSupplementaires: supplementaires,
     sessionId: "session-test",
     contexte: { type: "utilisateur", utilisateurId: u.id, roles: [role], entites, permissions },

@@ -19,6 +19,8 @@ export type ContexteAcces =
        * lues par les politiques RLS (`app_a_permission`).
        */
       permissions: readonly string[];
+      /** Périmètres hors défaut par module (calculerDroits) ; absent : « entite ». */
+      perimetres?: Readonly<Record<string, string>>;
       requete?: ContexteRequete;
     }
   | {
@@ -52,6 +54,7 @@ export type ParametresSession = {
   "app.roles": string;
   "app.entites": string;
   "app.permissions": string;
+  "app.perimetres": string;
   "app.requete_id": string;
   "app.ip": string;
   "app.user_agent": string;
@@ -73,6 +76,11 @@ export function parametresPour(ctx: ContexteAcces): ParametresSession {
         "app.roles": [...new Set(ctx.roles)].sort().join(","),
         "app.entites": [...new Set(ctx.entites)].sort().join(","),
         "app.permissions": [...new Set(ctx.permissions)].sort().join(","),
+        "app.perimetres": Object.entries(ctx.perimetres ?? {})
+          .filter(([, perimetre]) => perimetre !== "entite")
+          .map(([module, perimetre]) => `${module}:${perimetre}`)
+          .sort()
+          .join(","),
         ...communs,
       };
     case "service":
@@ -83,6 +91,7 @@ export function parametresPour(ctx: ContexteAcces): ParametresSession {
         "app.roles": "",
         "app.entites": "courtage,fiduciaire,informatique",
         "app.permissions": "",
+        "app.perimetres": "",
         ...communs,
       };
     case "systeme":
@@ -93,6 +102,7 @@ export function parametresPour(ctx: ContexteAcces): ParametresSession {
         "app.roles": "",
         "app.entites": "courtage,fiduciaire,informatique",
         "app.permissions": "",
+        "app.perimetres": "",
         ...communs,
       };
   }

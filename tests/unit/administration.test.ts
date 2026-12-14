@@ -8,35 +8,38 @@ import {
 import { permissionsDeDepart } from "@/lib/authz/permissions";
 
 describe("administration des collaborateurs : règles", () => {
-  it("un administrateur ne peut pas se désactiver ni se retirer son rôle", () => {
-    expect(
-      verifierChangementCompte("a1", {
-        utilisateurId: "a1",
-        roles: ["administrateur"],
-        actif: false,
-      }),
-    ).toBe("propre_compte_desactive");
-    expect(
-      verifierChangementCompte("a1", { utilisateurId: "a1", roles: ["direction"], actif: true }),
-    ).toBe("propre_role_retire");
-    expect(verifierChangementCompte("a1", { utilisateurId: "a1", roles: [], actif: true })).toBe(
-      "propre_role_retire",
+  const admin = permissionsDeDepart("administrateur");
+
+  it("un administrateur ne peut ni se désactiver ni se retirer l'administration", () => {
+    const changement = (roles: string[], actif = true) => ({ utilisateurId: "a1", roles, actif });
+    expect(verifierChangementCompte("a1", changement(["administrateur"], false), admin)).toBe(
+      "propre_compte_desactive",
     );
     expect(
-      verifierChangementCompte("a1", {
-        utilisateurId: "a1",
-        roles: ["administrateur"],
-        actif: true,
-      }),
+      verifierChangementCompte("a1", changement(["direction"]), permissionsDeDepart("direction")),
+    ).toBe("propre_role_retire");
+    expect(verifierChangementCompte("a1", changement([]), [])).toBe("propre_role_retire");
+    expect(verifierChangementCompte("a1", changement(["administrateur"]), admin)).toBeNull();
+  });
+
+  it("décide par permission : un autre rôle qui administre les collaborateurs suffit", () => {
+    expect(
+      verifierChangementCompte("a1", { utilisateurId: "a1", roles: ["rh"], actif: true }, [
+        "utilisateur.gerer",
+      ]),
     ).toBeNull();
   });
 
   it("un administrateur peut désactiver ou changer le rôle d'un autre collaborateur", () => {
-    expect(verifierChangementCompte("a1", { utilisateurId: "u2", roles: [], actif: false })).toBe(
-      null,
-    );
     expect(
-      verifierChangementCompte("a1", { utilisateurId: "u2", roles: ["fiduciaire"], actif: true }),
+      verifierChangementCompte("a1", { utilisateurId: "u2", roles: [], actif: false }, []),
+    ).toBeNull();
+    expect(
+      verifierChangementCompte(
+        "a1",
+        { utilisateurId: "u2", roles: ["fiduciaire"], actif: true },
+        [],
+      ),
     ).toBeNull();
   });
 

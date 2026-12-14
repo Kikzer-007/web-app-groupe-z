@@ -25,7 +25,11 @@ import type {
   EntiteCode,
   PointDepartConservation,
 } from "../src/generated/prisma/enums";
-import { permissionsDeDepart, type CodeRoleDepart } from "../src/lib/authz/permissions";
+import {
+  PERIMETRES_DE_DEPART,
+  permissionsDeDepart,
+  type CodeRoleDepart,
+} from "../src/lib/authz/permissions";
 import { CATALOGUE_REGLES } from "../src/lib/regles/catalogue";
 import { empreinteTexte } from "../src/lib/consentements/regles";
 import { planifierRelances } from "../src/lib/echeances/regles";
@@ -470,6 +474,10 @@ export async function chargerReferentiels() {
     await prisma.rolePermission.deleteMany({ where: { roleId: ligne.id } });
     await prisma.rolePermission.createMany({
       data: permissionsDeDepart(r.code).map((permission) => ({ roleId: ligne.id, permission })),
+    });
+    await prisma.rolePerimetre.deleteMany({ where: { roleId: ligne.id } });
+    await prisma.rolePerimetre.createMany({
+      data: PERIMETRES_DE_DEPART[r.code].map((p) => ({ roleId: ligne.id, ...p })),
     });
   }
   return { entites, roles };

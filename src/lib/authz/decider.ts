@@ -1,9 +1,11 @@
-import type { EntiteCode } from "@/generated/prisma/enums";
+import type { EntiteCode, Perimetre } from "@/generated/prisma/enums";
+import { CATALOGUE_PERMISSIONS } from "./catalogue";
 import {
   ENTITES,
   entiteDePermission,
   estPermission,
   estPermissionEntite,
+  PERIMETRES_DE_DEPART,
   ROLES_DE_DEPART,
   type CodeRoleDepart,
   type Permission,
@@ -18,13 +20,25 @@ export type RoleCharge = {
   actif: boolean;
   permissions: readonly string[];
   entites: readonly EntiteCode[];
+  /** Périmètres du rôle par module ; module absent : « entite ». */
+  perimetres?: readonly PerimetreModule[];
 };
+
+export type PerimetreModule = { module: string; perimetre: Perimetre };
 
 export type EntreeDroits = {
   actif: boolean;
   roles: readonly RoleCharge[];
-  /** Permissions accordées individuellement (table permission_utilisateur). */
+  /** Permissions accordées individuellement (octrois). */
   octrois: readonly string[];
+  /** Permissions retirées individuellement, quels que soient les rôles (D5). */
+  restrictions?: readonly string[];
+  /** Entités ajoutées à l'utilisateur en plus de celles de ses rôles (GU-1). */
+  entitesAjoutees?: readonly EntiteCode[];
+  /** Périmètres individuels : priment sur ceux des rôles. */
+  perimetres?: readonly PerimetreModule[];
+  /** Codes des modules désactivés : leurs permissions sont retirées à tous. */
+  modulesInactifs?: readonly string[];
 };
 
 /** Droits effectifs d'un utilisateur. */
@@ -33,34 +47,87 @@ export type Droits = {
   roles: string[];
   permissions: Permission[];
   entites: EntiteCode[];
+  /** Périmètres différents de « entite » (valeur par défaut), par module. */
+  perimetres: Record<string, Perimetre>;
 };
 
+/** Du plus large au plus étroit : plusieurs rôles, le plus large l'emporte. */
+export const ORDRE_PERIMETRES: readonly Perimetre[] = [
+  "tout",
+  "entite",
+  "equipe",
+  "clients_attribues",
+  "mandats_attribues",
+  "propre",
+];
+
+const AUCUN_DROIT: Droits = { roles: [], permissions: [], entites: [], perimetres: {} };
+
 /**
- * Droits effectifs (FMS, lot 0, étape 0.2) : union des permissions et des
- * entités des rôles actifs, plus les octrois individuels. Compte inactif :
- * aucun droit. Fonction pure ; restrictions, entités ajoutées et périmètres
- * arrivent à l'étape 0.3.
+ * Droits effectifs (FMS, lot 0, docs/plans/fms-lot-0.md § 3.2). Fonction pure.
+ *
+ * 1. Compte inactif ou sans rôle actif : aucun droit.
+ * 2. Permissions = union des rôles actifs ∪ octrois − restrictions − modules
+ *    désactivés. Une restriction n'est jamais levée par un rôle ni un octroi.
+ * 3. Entités = union des entités des rôles ∪ entités ajoutées.
+ * 4. Périmètre d'un module = le plus large des rôles (« entite » par défaut),
+ *    sauf périmètre individuel, qui l'emporte.
  */
 export function calculerDroits(entree: EntreeDroits): Droits {
   if (!entree.actif) {
-    return { roles: [], permissions: [], entites: [] };
+    return AUCUN_DROIT;
   }
   const roles = entree.roles.filter((r) => r.actif);
   if (roles.length === 0) {
-    return { roles: [], permissions: [], entites: [] };
+    return AUCUN_DROIT;
   }
+  const restrictions = new Set(entree.restrictions ?? []);
+  const inactifs = new Set(entree.modulesInactifs ?? []);
   const permissions = new Set<Permission>();
   for (const p of [...roles.flatMap((r) => r.permissions), ...entree.octrois]) {
-    if (estPermission(p)) {
+    if (
+      estPermission(p) &&
+      !restrictions.has(p) &&
+      !inactifs.has(CATALOGUE_PERMISSIONS[p].module)
+    ) {
       permissions.add(p);
     }
   }
-  const entites = new Set(roles.flatMap((r) => r.entites));
+  const entites = new Set([...roles.flatMap((r) => r.entites), ...(entree.entitesAjoutees ?? [])]);
   return {
     roles: [...new Set(roles.map((r) => r.code))].sort(),
     permissions: [...permissions].sort(),
     entites: ENTITES.filter((e) => entites.has(e)),
+    perimetres: calculerPerimetres(roles, entree.perimetres ?? []),
   };
+}
+
+function calculerPerimetres(
+  roles: readonly RoleCharge[],
+  individuels: readonly PerimetreModule[],
+): Record<string, Perimetre> {
+  const rang = (p: Perimetre) => ORDRE_PERIMETRES.indexOf(p);
+  const modules = new Set([
+    ...roles.flatMap((r) => (r.perimetres ?? []).map((p) => p.module)),
+    ...individuels.map((p) => p.module),
+  ]);
+  const resultat: Record<string, Perimetre> = {};
+  for (const code of [...modules].sort()) {
+    const individuel = individuels.find((p) => p.module === code);
+    let perimetre: Perimetre;
+    if (individuel) {
+      perimetre = individuel.perimetre;
+    } else {
+      // Un rôle sans ligne pour ce module compte pour « entite ».
+      perimetre = roles
+        .map((r) => r.perimetres?.find((p) => p.module === code)?.perimetre ?? "entite")
+        .reduce((a, b) => (rang(a) <= rang(b) ? a : b));
+    }
+    if (perimetre !== "entite") {
+      resultat[code] = perimetre;
+    }
+  }
+  return resultat;
 }
 
 /** Ce que le décideur a besoin de savoir d'un acteur. */
@@ -70,6 +137,8 @@ export type Acteur = {
   entites: readonly EntiteCode[];
   /** Permissions effectives (calculerDroits). */
   permissions: readonly Permission[];
+  /** Périmètres hors défaut (calculerDroits) ; absent : « entite » partout. */
+  perimetres?: Readonly<Record<string, Perimetre>>;
 };
 
 export type Decision =
@@ -123,7 +192,15 @@ export function acteurDeDepart(
   const actif = options.actif ?? true;
   const droits = calculerDroits({
     actif,
-    roles: [{ code: role, actif: true, permissions: ROLES_DE_DEPART[role], entites }],
+    roles: [
+      {
+        code: role,
+        actif: true,
+        permissions: ROLES_DE_DEPART[role],
+        entites,
+        perimetres: PERIMETRES_DE_DEPART[role],
+      },
+    ],
     octrois: options.octrois ?? [],
   });
   return { actif, ...droits };

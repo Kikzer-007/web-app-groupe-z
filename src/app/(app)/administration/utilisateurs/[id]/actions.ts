@@ -11,6 +11,7 @@ import {
   verifierPermissionIndividuelle,
 } from "@/lib/administration/regles";
 import { avecAutorisation } from "@/lib/authz";
+import { droitsDeFiche, SELECTION_DROITS } from "@/lib/authz/chargement";
 import { transactionPour } from "@/lib/db";
 
 /**
@@ -48,17 +49,30 @@ export async function modifierCompte(formData: FormData): Promise<void> {
   await avecAutorisation(
     "utilisateur.gerer",
     async ({ contexte, utilisateur }) => {
-      const refus = verifierChangementCompte(utilisateur.id, changement);
-      if (refus) {
-        retour(changement.utilisateurId, "erreur", MESSAGES_REFUS[refus]);
-      }
       const erreur = await transactionPour(contexte, async (tx) => {
         const roles = await tx.role.findMany({
           where: { code: { in: changement.roles } },
-          select: { id: true, code: true },
+          select: { id: true, ...SELECTION_DROITS.roles.select.role.select },
         });
         if (roles.length !== changement.roles.length) {
           return "Rôle inconnu.";
+        }
+        // Ses propres droits après le changement : il ne peut pas se retirer l'administration.
+        let permissionsApres: readonly string[] = [];
+        if (changement.utilisateurId === utilisateur.id) {
+          const fiche = await tx.utilisateur.findUniqueOrThrow({
+            where: { id: utilisateur.id },
+            select: SELECTION_DROITS,
+          });
+          permissionsApres = droitsDeFiche({
+            ...fiche,
+            actif: changement.actif,
+            roles: roles.map((role) => ({ role })),
+          }).permissions;
+        }
+        const refus = verifierChangementCompte(utilisateur.id, changement, permissionsApres);
+        if (refus) {
+          return MESSAGES_REFUS[refus];
         }
         const resultat = await tx.utilisateur.updateMany({
           where: { id: changement.utilisateurId },
@@ -133,10 +147,11 @@ export async function accorderPermission(formData: FormData): Promise<void> {
         create: {
           utilisateurId: saisie.utilisateurId,
           permission: saisie.permission,
+          effet: "octroi",
           motif: saisie.motif,
           accordeeParId: utilisateur.id,
         },
-        update: { motif: saisie.motif, accordeeParId: utilisateur.id },
+        update: { effet: "octroi", motif: saisie.motif, accordeeParId: utilisateur.id },
       });
     },
     `/administration/utilisateurs/${saisie.utilisateurId}`,
