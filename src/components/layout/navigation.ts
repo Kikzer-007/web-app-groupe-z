@@ -22,7 +22,9 @@ export type ElementMenu = {
     | "regles"
     | "pipeline"
     | "echeances"
-    | "validation";
+    | "validation"
+    | "rubriques"
+    | "acces";
 };
 
 export type SectionMenu = { titre?: string; elements: ElementMenu[] };
@@ -77,6 +79,17 @@ export function construireMenu(acteur: Acteur): SectionMenu[] {
       libelle: "Règles d'automatisation",
       icone: "regles",
     });
+  }
+  if (!decider(acteur, "utilisateur.gerer").ok && decider(acteur, "rubrique.gerer").ok) {
+    // La direction tient la liste des pièces du dossier permanent sans l'administration complète.
+    gestion.push({
+      href: "/administration/rubriques",
+      libelle: "Pièces du dossier permanent",
+      icone: "rubriques",
+    });
+  }
+  if (decider(acteur, "acces.interne").ok) {
+    gestion.push({ href: "/acces", libelle: "Accès du groupe", icone: "acces" });
   }
   if (gestion.length > 0) {
     sections.push({ titre: "Gestion", elements: gestion });

@@ -110,6 +110,12 @@ export const TABLES_EFFACEES = [
   "demande_piece",
   "element_validation",
   "ordre_externe",
+  // Dossier permanent (14.12.2026).
+  "donnees_entreprise",
+  "affiliation_sociale",
+  "piece_permanente",
+  // Accès en ligne (14.12.2026).
+  "acces",
 ] as const;
 export type TableEffacee = (typeof TABLES_EFFACEES)[number];
 export const LIBELLES_TABLE: Readonly<Record<TableEffacee, string>> = {
@@ -127,6 +133,10 @@ export const LIBELLES_TABLE: Readonly<Record<TableEffacee, string>> = {
   demande_piece: "Demandes de pièces",
   element_validation: "Éléments de validation",
   ordre_externe: "Ordres externes",
+  donnees_entreprise: "Numéros d'entreprise",
+  affiliation_sociale: "Assurances sociales",
+  piece_permanente: "Pièces permanentes",
+  acces: "Accès en ligne",
 };
 
 export type Comptages = Record<TableEffacee, number> & { journal: number };

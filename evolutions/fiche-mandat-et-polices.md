@@ -1,6 +1,6 @@
 # Fiche client : mandat fiduciaire et polices d'assurance
 
-Statut : **idée** (09.12.2026). Rien n'est codé. Les données d'exemple ci-dessous sont **fictives** : aucune vraie donnée client ne doit figurer dans le dépôt.
+Statut : **en partie codé** (idée du 09.12.2026 ; dossier permanent codé le 14.12.2026, voir ci-dessous). Rien n'est codé. Les données d'exemple ci-dessous sont **fictives** : aucune vraie donnée client ne doit figurer dans le dépôt.
 
 ## Besoin
 
@@ -72,6 +72,21 @@ Copie en lecture seule, synchronisée depuis Brokinsoft (phase 2), une ligne par
 | Sinistres liés                    | Numéro, date, statut, montant annoncé et réglé                                     |
 
 Les polices actives tiennent aussi à jour les services du courtage (décision du 09.12.2026, voir [services](catalogue-services.md)). Avant la synchronisation, rien n'est saisi à la main : le courtier continue de consulter Brokinsoft.
+
+### 5. Dossier permanent (codé le 14.12.2026)
+
+Ajouté d'après le formulaire « Données d'entreprise » et le dossier `0_Permanent` du serveur. Il est dans l'onglet _Fiduciaire_ de la fiche :
+
+- **Numéros d'entreprise** : registre du commerce, REE, caisse AVS et n° de membre, commune du lieu de travail (l'IDE reste sur la fiche).
+- **Assurances sociales** : LAA, LAAC, indemnités journalières, allocations familiales, LPP, avec assureur, numéros, taux employé et employeur, et placement (_chez nous_, _externe_, _non renseigné_).
+- **Pièces permanentes** : une liste de rubriques tenue par la direction (`/administration/rubriques`), avec pour chaque client l'état _à vérifier_, _fournie_, _manquante_ ou _non concernée_, le document rattaché et un bouton « Demander au client ».
+
+Décisions du 14.12.2026 :
+
+- **Nouvelle liste propre** des pièces, sans la numérotation des dossiers du serveur, modifiable par la direction.
+- **Affiliations « externes » mises en avant, sans rien déclencher** pour le moment : aucune opportunité n'est créée pour le courtage.
+
+Reste à faire : le volet « Mandat » (§ 1), les contacts (§ 2), l'historique (§ 3) et les polices (§ 4).
 
 ## Cloisonnement
 

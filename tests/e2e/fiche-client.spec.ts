@@ -35,6 +35,7 @@ test("un courtier consulte une fiche : onglets de ses entités seulement, lien, 
     "Événements",
     "Documents",
     "Pièces",
+    "Accès",
     "Consentements",
   ]);
   expect(

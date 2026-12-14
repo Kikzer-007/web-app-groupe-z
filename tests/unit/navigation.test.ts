@@ -28,7 +28,7 @@ describe("construireMenu", () => {
       libelles(construireMenu({ actif: true, role: "informaticien", entites: ["informatique"] })),
     ).toEqual(["Accueil", "Clients", "Mes tâches", "Pipeline", "Échéances", "Informatique"]);
   });
-  it("la direction voit les trois entités, le journal et les règles, pas l'administration", () => {
+  it("la direction voit les trois entités, le journal, les règles et les pièces, pas l'administration", () => {
     expect(
       libelles(
         construireMenu({
@@ -48,6 +48,7 @@ describe("construireMenu", () => {
       "Informatique",
       "Journal d'audit",
       "Règles d'automatisation",
+      "Pièces du dossier permanent",
     ]);
   });
   it("l'administrateur voit le journal et l'administration, aucune entité", () => {
@@ -55,6 +56,7 @@ describe("construireMenu", () => {
       "Accueil",
       "Journal d'audit",
       "Administration",
+      "Accès du groupe",
     ]);
   });
   it("un compte inactif ne voit que l'accueil", () => {

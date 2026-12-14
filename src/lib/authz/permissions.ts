@@ -36,7 +36,11 @@ export type Permission =
   | "echeance.gerer"
   | "piece.demander"
   | "validation.traiter"
-  | "sync.lire";
+  | "sync.lire"
+  | "dossier.gerer"
+  | "rubrique.gerer"
+  | "acces.gerer"
+  | "acces.interne";
 
 /** Toutes les permissions hors entités, pour les écrans d'administration et la validation. */
 export const PERMISSIONS: readonly Exclude<Permission, PermissionEntite>[] = [
@@ -67,6 +71,10 @@ export const PERMISSIONS: readonly Exclude<Permission, PermissionEntite>[] = [
   "piece.demander",
   "validation.traiter",
   "sync.lire",
+  "dossier.gerer",
+  "rubrique.gerer",
+  "acces.gerer",
+  "acces.interne",
 ];
 
 /** Vrai si `valeur` est une permission connue hors entités (validation des saisies et de la base). */
@@ -113,6 +121,10 @@ export const LIBELLES_PERMISSIONS: Readonly<Record<Exclude<Permission, Permissio
     "piece.demander": "Demander des pièces au client et les valider",
     "validation.traiter": "Traiter la file de validation (écritures Abacus)",
     "sync.lire": "Consulter les ordres externes et les synchronisations",
+    "dossier.gerer": "Tenir le dossier permanent (numéros, affiliations sociales, pièces)",
+    "rubrique.gerer": "Tenir la liste des pièces du dossier permanent",
+    "acces.gerer": "Gérer les accès en ligne de tous les clients de ses entités",
+    "acces.interne": "Consulter et gérer les accès en ligne du groupe",
   };
 
 /** Sensibilité d'un document → permission requise (normale : aucune). */
@@ -154,6 +166,16 @@ export function entiteDePermission(p: PermissionEntite): EntiteCode {
  * pièces ; le back-office lit les règles ; la direction et l'administrateur
  * les règlent. La fiduciaire traite la file de validation (étape 6) ;
  * l'administrateur consulte les ordres externes.
+ *
+ * Dossier permanent (évolution du 14.12.2026) : la fiduciaire et le
+ * back-office le tiennent ; la direction et l'administrateur tiennent la
+ * liste des pièces (rubriques).
+ *
+ * Accès en ligne (évolution du 14.12.2026) : le responsable du mandat
+ * (conseiller principal, vérifié en base) gère les accès de ses clients ;
+ * `acces.gerer` (direction, administrateur) ceux de tous les clients de ses
+ * entités. Les accès du groupe (`acces.interne`) sont réservés à
+ * l'administrateur et aux personnes à qui il les accorde.
  */
 const METIER: readonly Permission[] = [
   "client.lire",
@@ -178,9 +200,10 @@ export const MATRICE: Readonly<Record<RoleCode, readonly Permission[]>> = {
     "sensibilite.salaire.lire",
     "sensibilite.fiscal.lire",
     "validation.traiter",
+    "dossier.gerer",
   ],
   informaticien: [...METIER],
-  back_office: [...METIER, "document.supprimer", "regle.lire"],
+  back_office: [...METIER, "document.supprimer", "regle.lire", "dossier.gerer"],
   direction: [
     ...METIER,
     "document.supprimer",
@@ -188,6 +211,8 @@ export const MATRICE: Readonly<Record<RoleCode, readonly Permission[]>> = {
     "audit.lire_tout",
     "regle.lire",
     "regle.gerer",
+    "rubrique.gerer",
+    "acces.gerer",
   ],
   administrateur: [
     "utilisateur.lire",
@@ -200,5 +225,8 @@ export const MATRICE: Readonly<Record<RoleCode, readonly Permission[]>> = {
     "regle.lire",
     "regle.gerer",
     "sync.lire",
+    "rubrique.gerer",
+    "acces.gerer",
+    "acces.interne",
   ],
 };

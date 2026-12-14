@@ -1,3 +1,4 @@
+import { LIBELLES_CATEGORIE_ACCES } from "@/lib/acces/regles";
 import "server-only";
 import { Document, Page, renderToBuffer, StyleSheet, Text, View } from "@react-pdf/renderer";
 import { ENTITES_UI } from "@/lib/auth/libelles";
@@ -10,6 +11,12 @@ import {
   LIBELLES_SYSTEME_EXTERNE,
   LIBELLES_TYPE_LIEN,
 } from "@/lib/clients/referentiels";
+import {
+  formaterTaux,
+  LIBELLES_ETAT_PIECE,
+  LIBELLES_PLACEMENT,
+  LIBELLES_TYPE_AFFILIATION,
+} from "@/lib/dossier/regles";
 import { formaterDate, formaterDateHeure, nomCollaborateur } from "@/lib/format";
 import {
   LIBELLES_STATUT_DEMANDE,
@@ -260,6 +267,43 @@ export function DocumentExport({
           lignes={dossier.ordresExternes.map(
             (o) =>
               `${formaterDateHeure(o.approuveLe)} · ${LIBELLES_SYSTEME_ORDRE[o.systeme]} · ${o.type} · ${entite(o.entite.code)} · ${LIBELLES_STATUT_ORDRE[o.statut]} · approuvé par ${nomCollaborateur(o.approuvePar)}${o.reponse ? ` — ${JSON.stringify(o.reponse)}` : ""}`,
+          )}
+        />
+        <Section
+          titre="Numéros d'entreprise"
+          lignes={
+            dossier.donneesEntreprise
+              ? [
+                  [
+                    `RC ${dossier.donneesEntreprise.numeroRc ?? "—"}`,
+                    `REE ${dossier.donneesEntreprise.numeroRee ?? "—"}`,
+                    `caisse AVS ${dossier.donneesEntreprise.caisseCompensation ?? "—"}`,
+                    `membre AVS ${dossier.donneesEntreprise.numeroMembreAvs ?? "—"}`,
+                    `commune ${dossier.donneesEntreprise.communeTravail ?? "—"}`,
+                  ].join(" · "),
+                ]
+              : []
+          }
+        />
+        <Section
+          titre="Assurances sociales"
+          lignes={dossier.affiliations.map(
+            (a) =>
+              `${LIBELLES_TYPE_AFFILIATION[a.type]} · ${a.assureur} · ${LIBELLES_PLACEMENT[a.placement]} · assureur ${a.numeroAssureur ?? "—"} · client ${a.numeroClient ?? "—"} · contrat ${a.numeroContrat ?? "—"} · taux employé ${formaterTaux(a.tauxEmploye)} · employeur ${formaterTaux(a.tauxEmployeur)}${a.lien ? ` · ${a.lien}` : ""}${a.remarque ? ` — ${a.remarque}` : ""}`,
+          )}
+        />
+        <Section
+          titre="Pièces permanentes"
+          lignes={dossier.piecesPermanentes.map(
+            (p) =>
+              `${p.rubrique.libelle} · ${LIBELLES_ETAT_PIECE[p.statut]} · mis à jour le ${formaterDate(p.updatedAt)}${p.remarque ? ` — ${p.remarque}` : ""}`,
+          )}
+        />
+        <Section
+          titre="Accès en ligne"
+          lignes={dossier.acces.map(
+            (a) =>
+              `${LIBELLES_CATEGORIE_ACCES[a.categorie]} · ${a.libelle} · identifiant ${a.identifiant ?? "—"}${a.urlSite ? ` · ${a.urlSite}` : ""}${a.remarque ? ` — ${a.remarque}` : ""}`,
           )}
         />
         <Section

@@ -313,3 +313,33 @@ Chaque entrée : date, décision, raison, alternatives écartées.
 - **Un ordre externe confirmé est effacé comme le reste** : sa charge utile contient l'identité du client. La trace de l'écriture dans Abacus vit dans Abacus et dans le journal d'audit pseudonymisé (événement conservé, contenu remplacé par son empreinte), ce qui suffit à prouver qui a validé quoi sans garder l'identité.
 - **Aucune migration** : les politiques RLS des tables de la phase 3 laissaient déjà la lecture et la suppression au titulaire de `nlpd.exporter` / `nlpd.effacer` (`app_est_nlpd()`), ce que le test d'intégration vérifie en exécutant l'effacement sous le contexte de l'administrateur.
 - **La recette 3A rejoue le brief critère par critère** (`docs/recette/phase-3a.md`) et dit lesquels seront rejoués à la reprise de la phase 2 (saisie réelle dans la paie Abacus de test, script Windmill d'écriture) ; le rapport intermédiaire (`docs/rapports/phase-3a.md`) tient lieu de point d'avancement avant le lot 3B, qui attend Q30.
+
+## 14.12.2026 — Dossier permanent dans l'onglet Fiduciaire, liste des pièces tenue par la direction
+
+- **Dans l'onglet Fiduciaire plutôt qu'un onglet à part** : l'onglet affichait seulement « Données disponibles en phase 2 », il est déjà réservé aux collaborateurs de l'entité, et le volet « Mandat » prévu ira au même endroit. Un onglet de plus aurait demandé un second contrôle d'entité dans la navigation de la fiche.
+- **Données structurées, pas un formulaire PDF** : les numéros et les affiliations sont des champs, pour être relus, filtrés et réutilisés (salaires, potentiel groupe), et ils entrent dans l'export nLPD. Plusieurs affiliations du même type sont permises, comme les lignes (1) et (2) du formulaire.
+- **« Externe » est mis en avant, sans automatisme** (décision du 14.12.2026) : un bandeau et une ligne colorée, aucune opportunité ni événement. Le jour où on le voudra, le placement est déjà une colonne que le moteur de règles pourra lire.
+- **Les taux ne sont pas une donnée sensible « salaire »** : ce sont les taux de cotisation de l'entreprise, pas le salaire d'une personne. Le cloisonnement par entité suffit.
+- **« À vérifier » = pas de ligne** : une fiche n'a rien à créer quand la direction ajoute une rubrique ; elle apparaît « à vérifier » partout. Remettre une pièce « à vérifier » efface sa ligne (journalisé).
+- **Une liste propre, sans la numérotation des dossiers du serveur** (décision du 14.12.2026) : onze rubriques de départ, ordonnées par un champ `ordre` que la direction règle. Une rubrique retirée est désactivée, jamais supprimée, pour garder l'historique des fiches.
+- **Permissions** : `dossier.gerer` (fiduciaire, back-office) et `rubrique.gerer` (direction, administrateur), toutes deux attribuables à l'unité. La direction lit le dossier sans pouvoir l'écrire.
+- **Écarté :** stocker le formulaire rempli comme document ; un dossier par entité (seule la fiduciaire tient ces pièces aujourd'hui) ; montrer les affiliations au courtier (à décider avec l'automatisme sur « externe »).
+
+## 14.12.2026 — Accès en ligne : liens vers Bitwarden, aucun mot de passe dans la web-app
+
+- **Coffre externe** : les mots de passe restent dans Bitwarden (coffres par entité). Une web-app qui les stockerait deviendrait la cible : piratée, elle livrerait tous les accès des clients. Bitwarden assure partage, révocation, double authentification et historique.
+- **L'identifiant est noté** dans la web-app (décision du 14.12.2026), pour le retrouver et le copier vite ; le mot de passe jamais. La remarque refuse un texte qui ressemble à un secret.
+- **Liens contrôlés** : site en http ou https, fiche du coffre en https sur `vault.bitwarden.com` ou `vault.bitwarden.eu` ; contraintes en base en plus du formulaire.
+- **Qui écrit** : le responsable du mandat (conseiller principal du client dans l'entité) ou la direction et l'administrateur (`acces.gerer`). La règle est en base (`app_responsable_mandat`, `SECURITY DEFINER`) et dans le service. Les collègues de l'entité lisent.
+- **Accès du groupe** : `acces.interne`, portée par l'administrateur et attribuable à l'unité aux « personnes autorisées » (décision du 14.12.2026).
+- **Écarté :** un coffre chiffré dans la web-app ; l'intégration à l'API Bitwarden (à revoir si on veut créer la fiche du coffre depuis la web-app).
+
+## 14.12.2026 — FMS : périmètre, client et société, mandat global, équipes, priorité des droits
+
+Conception dans `evolutions/fms-conception.md` (D1 à D5).
+
+- **Périmètre mixte** : modules métier fiduciaires, socle commun au groupe (accès, collaborateurs, temps, tâches, cockpit), pour ne pas construire deux fois.
+- **Client = personne ou société facturable** : pas de table « société » séparée, qui aurait cassé la fiche groupe, l'IDE unique, les identifiants Abacus et la nLPD ; table `contact` ajoutée.
+- **Un mandat global** par client et par entité, prestations en lignes ; les affectations fiduciaires deviennent l'équipe du mandat.
+- **Département = entité**, équipes administrables dans chaque entité.
+- **Droits** : restriction > octroi individuel > rôles ; l'administrateur attribue, seul le super-administrateur crée ou modifie un rôle ; titulaires du super-administrateur à désigner.

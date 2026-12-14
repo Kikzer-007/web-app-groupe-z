@@ -1,6 +1,13 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ArrowRightLeft, CalendarClock, ShieldCheck, Users, Workflow } from "lucide-react";
+import {
+  ArrowRightLeft,
+  CalendarClock,
+  FolderCheck,
+  ShieldCheck,
+  Users,
+  Workflow,
+} from "lucide-react";
 import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { exiger } from "@/lib/authz";
 
@@ -12,6 +19,7 @@ export default async function PageAdministration() {
   const peutEffacer = utilisateur.permissions.includes("nlpd.effacer");
   const peutLireRegles = utilisateur.permissions.includes("regle.lire");
   const peutLireOrdres = utilisateur.permissions.includes("sync.lire");
+  const peutGererRubriques = utilisateur.permissions.includes("rubrique.gerer");
   const [total, enAttente] = await Promise.all([
     db.utilisateur.count(),
     db.utilisateur.count({ where: { OR: [{ actif: false }, { roleId: null }] } }),
@@ -61,6 +69,27 @@ export default async function PageAdministration() {
                   <CardDescription>
                     Événements d&apos;une entité qui créent tâches, alertes et opportunités chez une
                     autre : activation, seuils, déclenchements.
+                  </CardDescription>
+                </CardHeader>
+              </Card>
+            </Link>
+          </li>
+        ) : null}
+        {peutGererRubriques ? (
+          <li>
+            <Link
+              href="/administration/rubriques"
+              className="focus-visible:ring-ring block rounded-xl focus-visible:ring-2 focus-visible:outline-none"
+            >
+              <Card className="hover:bg-muted/50 h-full transition-colors">
+                <CardHeader>
+                  <CardTitle className="flex items-center gap-2">
+                    <FolderCheck className="size-4" aria-hidden="true" />
+                    Pièces du dossier permanent
+                  </CardTitle>
+                  <CardDescription>
+                    Liste des pièces que la fiduciaire suit pour chaque client : ordre, catégorie,
+                    rubriques retirées.
                   </CardDescription>
                 </CardHeader>
               </Card>

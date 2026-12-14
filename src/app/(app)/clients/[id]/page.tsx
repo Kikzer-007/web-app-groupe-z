@@ -9,6 +9,7 @@ import { FormulaireActivite } from "@/components/clients/formulaire-activite";
 import { DocumentsFiche } from "@/components/documents/documents-fiche";
 import { DemandesPieces } from "@/components/echeances/demandes-pieces";
 import { AbacusFiche } from "@/components/validation/abacus-fiche";
+import { DossierPermanent } from "@/components/dossier/dossier-permanent";
 import { EnTeteFiche } from "@/components/clients/en-tete-fiche";
 import { HistoriqueFiche } from "@/components/clients/historique-fiche";
 import { OngletsFiche } from "@/components/clients/onglets-fiche";
@@ -25,6 +26,10 @@ import { chargerTextesEnVigueur } from "@/lib/consentements/service";
 import { chargerConsentementsSansScan, chargerDocumentsClient } from "@/lib/documents/service";
 import { chargerDemandesClient, chargerEcheancesClient } from "@/lib/echeances/service";
 import { chargerElementsClient } from "@/lib/validation/service";
+import { chargerDossierPermanent } from "@/lib/dossier/service";
+import { chargerAccesClient, entitesGerablesPour } from "@/lib/acces/service";
+import { ListeAcces } from "@/components/acces/liste-acces";
+import type { UtilisateurConnecte } from "@/lib/authz";
 import { TYPES_EVENEMENT } from "@/lib/regles/evenements";
 import { typesSaisissablesPour } from "@/lib/regles/saisie";
 import { chargerEvenementsClient } from "@/lib/regles/service";
@@ -46,7 +51,14 @@ import { signalerEvenementAction } from "./evenements/actions";
 import { deposerDocumentAction, supprimerDocumentAction } from "./documents/actions";
 import { demanderPieceAction, traiterDemandeAction } from "./pieces/actions";
 import { proposerAbacusAction } from "./validation/actions";
+import {
+  enregistrerAffiliationAction,
+  enregistrerDonneesEntrepriseAction,
+  enregistrerPieceAction,
+  supprimerAffiliationAction,
+} from "./dossier/actions";
 import { changerStatutTacheAction, creerTacheAction } from "../../taches/actions";
+import { enregistrerAccesClientAction, supprimerAccesClientAction } from "./acces/actions";
 
 const schemaParams = z.object({ id: z.uuid() });
 const schemaRecherche = z.object({
@@ -119,6 +131,8 @@ export default async function PageClient({ params, searchParams }: Props) {
     utilisateur.permissions.includes("piece.demander") && client.statut !== "efface";
   const peutValider =
     utilisateur.permissions.includes("validation.traiter") && client.statut !== "efface";
+  const peutGererDossier =
+    utilisateur.permissions.includes("dossier.gerer") && client.statut !== "efface";
 
   return (
     <section aria-labelledby="titre" className="space-y-6">
@@ -182,7 +196,18 @@ export default async function PageClient({ params, searchParams }: Props) {
             />
           ) : null}
           {onglet === "apercu" && peutValider ? <Abacus clientId={client.id} db={db} /> : null}
-          {onglet in ENTITES_UI ? <VoletEntite code={onglet as EntiteCode} /> : null}
+          {onglet in ENTITES_UI && onglet !== "fiduciaire" ? (
+            <VoletEntite code={onglet as EntiteCode} />
+          ) : null}
+          {onglet === "fiduciaire" ? (
+            <Dossier
+              clientId={client.id}
+              ide={client.ide}
+              db={db}
+              peutGerer={peutGererDossier}
+              peutDemander={peutDemanderPieces}
+            />
+          ) : null}
           {onglet === "historique" ? (
             <HistoriqueFiche
               historique={await chargerHistorique(db, client.id)}
@@ -232,6 +257,9 @@ export default async function PageClient({ params, searchParams }: Props) {
               entites={utilisateur.entites}
               peutDemander={peutDemanderPieces}
             />
+          ) : null}
+          {onglet === "acces" ? (
+            <AccesClient clientId={client.id} db={db} utilisateur={utilisateur} />
           ) : null}
           {onglet === "consentements" ? (
             <ConsentementsFiche
@@ -412,6 +440,80 @@ async function Pieces({
       entites={entites}
       peutDemander={peutDemander}
       actions={{ demander: demanderPieceAction, traiter: traiterDemandeAction }}
+    />
+  );
+}
+
+async function Dossier({
+  clientId,
+  ide,
+  db,
+  peutGerer,
+  peutDemander,
+}: {
+  clientId: string;
+  ide: string | null;
+  db: Parameters<typeof chargerDossierPermanent>[0];
+  peutGerer: boolean;
+  peutDemander: boolean;
+}) {
+  const [dossier, documents, acces] = await Promise.all([
+    chargerDossierPermanent(db, clientId),
+    peutGerer ? chargerDocumentsClient(db, clientId) : Promise.resolve([]),
+    chargerAccesClient(db, clientId),
+  ]);
+  const coffres: Record<string, string> = {};
+  for (const a of acces) {
+    if (a.affiliation && a.urlCoffre) {
+      coffres[a.affiliation.id] ??= a.urlCoffre;
+    }
+  }
+  return (
+    <DossierPermanent
+      clientId={clientId}
+      ide={ide}
+      dossier={dossier}
+      coffres={coffres}
+      documents={documents}
+      peutGerer={peutGerer}
+      peutDemander={peutDemander}
+      actions={{
+        donnees: enregistrerDonneesEntrepriseAction,
+        affiliation: enregistrerAffiliationAction,
+        supprimerAffiliation: supprimerAffiliationAction,
+        piece: enregistrerPieceAction,
+        demanderPiece: demanderPieceAction,
+      }}
+    />
+  );
+}
+
+async function AccesClient({
+  clientId,
+  db,
+  utilisateur,
+}: {
+  clientId: string;
+  db: Parameters<typeof chargerAccesClient>[0];
+  utilisateur: UtilisateurConnecte;
+}) {
+  const [acces, gerables, affiliations] = await Promise.all([
+    chargerAccesClient(db, clientId),
+    entitesGerablesPour(utilisateur, clientId),
+    db.affiliationSociale.findMany({
+      where: { clientId },
+      select: { id: true, type: true, assureur: true },
+      orderBy: { type: "asc" },
+    }),
+  ]);
+  return (
+    <ListeAcces
+      acces={acces}
+      clientId={clientId}
+      gerables={gerables}
+      entitesChoix={utilisateur.entites}
+      affiliations={affiliations}
+      actions={{ enregistrer: enregistrerAccesClientAction, supprimer: supprimerAccesClientAction }}
     />
   );
 }
