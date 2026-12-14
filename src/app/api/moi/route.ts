@@ -14,7 +14,7 @@ export const GET = withAuthz("utilisateur.lire", async (_request, { utilisateur 
       email: utilisateur.email,
       prenom: utilisateur.prenom,
       nom: utilisateur.nom,
-      role: utilisateur.role,
+      roles: utilisateur.roles,
       entites: utilisateur.entites,
     },
     { headers: { "Cache-Control": "no-store" } },

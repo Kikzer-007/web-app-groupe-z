@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import type { EntiteCode, RoleCode } from "@/generated/prisma/enums";
+import type { EntiteCode } from "@/generated/prisma/enums";
+import type { CodeRoleDepart } from "@/lib/authz/permissions";
 import { permissionsEffectives } from "@/lib/authz/decider";
 import type { Permission } from "@/lib/authz/permissions";
 import { dbPour, transactionPour, type ContexteAcces } from "@/lib/db";
@@ -17,14 +18,14 @@ type Jeu = Awaited<ReturnType<typeof preparer>>;
 
 function ctx(
   u: { id: string },
-  role: RoleCode,
+  role: CodeRoleDepart,
   entites: EntiteCode[],
   supplementaires: Permission[] = [],
 ): ContexteAcces {
   return {
     type: "utilisateur",
     utilisateurId: u.id,
-    role,
+    roles: [role],
     entites,
     permissions: permissionsEffectives({
       actif: true,
@@ -44,7 +45,7 @@ async function preparer() {
         email,
         nom: "Test",
         prenom: email.split("@")[0] ?? "",
-        roleId: roles[role]?.id,
+        roles: { create: { roleId: roles[role]!.id } },
         actif: true,
       },
     });

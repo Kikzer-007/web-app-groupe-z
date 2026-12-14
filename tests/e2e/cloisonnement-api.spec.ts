@@ -53,7 +53,7 @@ test.describe("cloisonnement par l'API", () => {
     }
     const moi = await page.request.get("/api/moi");
     expect(moi.status()).toBe(200);
-    expect((await moi.json()).role).toBe("administrateur");
+    expect((await moi.json()).roles).toEqual(["administrateur"]);
   });
 
   test("la direction accède aux trois entités", async ({ page }) => {

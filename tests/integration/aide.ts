@@ -1,6 +1,7 @@
 import { Pool } from "pg";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "@/generated/prisma/client";
+import { permissionsDeDepart } from "@/lib/authz/permissions";
 
 /**
  * Outils des tests d'intégration.
@@ -24,11 +25,11 @@ export const migrator = new PrismaClient({ adapter: new PrismaPg(poolMigrator) }
  */
 export async function viderTables(): Promise<void> {
   await migrator.$executeRawUnsafe(
-    'TRUNCATE TABLE "journal_audit", "acces", "piece_permanente", "rubrique_permanente", "affiliation_sociale", "donnees_entreprise", "element_validation", "ordre_externe", "demande_piece", "relance", "echeance", "opportunite", "declenchement_regle", "evenement_metier", "regle", "effacement_client", "duree_conservation", "document", "tache", "activite", "consentement", "texte_consentement", "identifiant_externe", "client_lien", "client_entite", "affectation", "client", "permission_utilisateur", "utilisateur", "role_entite", "role", "entite", "auth_session", "auth_account", "auth_verification", "auth_user" CASCADE',
+    'TRUNCATE TABLE "journal_audit", "acces", "piece_permanente", "rubrique_permanente", "affiliation_sociale", "donnees_entreprise", "element_validation", "ordre_externe", "demande_piece", "relance", "echeance", "opportunite", "declenchement_regle", "evenement_metier", "regle", "effacement_client", "duree_conservation", "document", "tache", "activite", "consentement", "texte_consentement", "identifiant_externe", "client_lien", "client_entite", "affectation", "client", "permission_utilisateur", "utilisateur_role", "utilisateur", "role_permission", "role_entite", "role", "entite", "auth_session", "auth_account", "auth_verification", "auth_user" CASCADE',
   );
 }
 
-/** Insère les référentiels (entités, rôles, liens rôle → entités). */
+/** Insère les référentiels (entités, rôles de départ avec leurs entités et permissions). */
 export async function insererReferentiels() {
   const entites = await Promise.all(
     (
@@ -59,7 +60,9 @@ export async function insererReferentiels() {
       data: {
         code,
         libelle,
+        systeme: true,
         entites: { create: codesEntites.map((c) => ({ entiteId: parCode[c].id })) },
+        permissions: { create: permissionsDeDepart(code).map((permission) => ({ permission })) },
       },
     });
   }

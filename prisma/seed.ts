@@ -24,8 +24,8 @@ import type {
   DocumentCategorie,
   EntiteCode,
   PointDepartConservation,
-  RoleCode,
 } from "../src/generated/prisma/enums";
+import { permissionsDeDepart, type CodeRoleDepart } from "../src/lib/authz/permissions";
 import { CATALOGUE_REGLES } from "../src/lib/regles/catalogue";
 import { empreinteTexte } from "../src/lib/consentements/regles";
 import { planifierRelances } from "../src/lib/echeances/regles";
@@ -50,8 +50,9 @@ export const ENTITES: ReadonlyArray<{ code: EntiteCode; nom: string; couleur: st
   { code: "informatique", nom: "Netzys", couleur: "informatique" },
 ];
 
+/** Rôles de départ (rôles `systeme`) ; leurs permissions : ROLES_DE_DEPART. */
 export const ROLES: ReadonlyArray<{
-  code: RoleCode;
+  code: CodeRoleDepart;
   libelle: string;
   description: string;
   entites: EntiteCode[];
@@ -99,7 +100,7 @@ export const COLLABORATEURS: ReadonlyArray<{
   email: string;
   prenom: string;
   nom: string;
-  role: RoleCode;
+  role: CodeRoleDepart;
 }> = [
   { email: "courtier@groupe-z.test", prenom: "Claire", nom: "Courtier", role: "courtier" },
   { email: "fiduciaire@groupe-z.test", prenom: "Fabien", nom: "Fiduciaire", role: "fiduciaire" },
@@ -449,58 +450,72 @@ export async function chargerReferentiels() {
     });
     entites.set(e.code, ligne.id);
   }
-  const roles = new Map<RoleCode, string>();
+  const roles = new Map<CodeRoleDepart, string>();
   for (const r of ROLES) {
     const ligne = await prisma.role.upsert({
       where: { code: r.code },
-      update: { libelle: r.libelle, description: r.description },
-      create: { code: r.code, libelle: r.libelle, description: r.description },
+      update: { libelle: r.libelle, description: r.description, systeme: true, actif: true },
+      create: {
+        code: r.code,
+        libelle: r.libelle,
+        description: r.description,
+        systeme: true,
+      },
     });
     roles.set(r.code, ligne.id);
     await prisma.roleEntite.deleteMany({ where: { roleId: ligne.id } });
     await prisma.roleEntite.createMany({
       data: r.entites.map((code) => ({ roleId: ligne.id, entiteId: entites.get(code)! })),
     });
+    await prisma.rolePermission.deleteMany({ where: { roleId: ligne.id } });
+    await prisma.rolePermission.createMany({
+      data: permissionsDeDepart(r.code).map((permission) => ({ roleId: ligne.id, permission })),
+    });
   }
   return { entites, roles };
 }
 
-export async function chargerCollaborateurs(roles: Map<RoleCode, string>) {
-  for (const c of COLLABORATEURS) {
-    await prisma.utilisateur.upsert({
-      where: { email: c.email },
-      update: { prenom: c.prenom, nom: c.nom, roleId: roles.get(c.role), actif: true },
-      create: {
-        email: c.email,
-        prenom: c.prenom,
-        nom: c.nom,
-        roleId: roles.get(c.role),
-        actif: true,
-      },
+/** Donne à l'utilisateur exactement ce rôle de départ (idempotent). */
+async function attribuerRoleUnique(utilisateurId: string, roleId: string | undefined) {
+  await prisma.utilisateurRole.deleteMany({
+    where: { utilisateurId, ...(roleId ? { roleId: { not: roleId } } : {}) },
+  });
+  if (roleId) {
+    await prisma.utilisateurRole.upsert({
+      where: { utilisateurId_roleId: { utilisateurId, roleId } },
+      update: {},
+      create: { utilisateurId, roleId, motif: "Données de démonstration" },
     });
+  }
+}
+
+export async function chargerCollaborateurs(roles: Map<CodeRoleDepart, string>) {
+  for (const c of COLLABORATEURS) {
+    const ligne = await prisma.utilisateur.upsert({
+      where: { email: c.email },
+      update: { prenom: c.prenom, nom: c.nom, actif: true },
+      create: { email: c.email, prenom: c.prenom, nom: c.nom, actif: true },
+      select: { id: true },
+    });
+    await attribuerRoleUnique(ligne.id, roles.get(c.role));
   }
 }
 
 /** Collaborateurs générés, clients et affectations. Idempotent : upsert par clé naturelle. */
 export async function chargerDonneesFictives(
   jeu: JeuFictif,
-  roles: Map<RoleCode, string>,
+  roles: Map<CodeRoleDepart, string>,
   entites: Map<EntiteCode, string>,
 ) {
   const utilisateurs = new Map<string, string>();
   for (const c of jeu.collaborateurs) {
     const ligne = await prisma.utilisateur.upsert({
       where: { email: c.email },
-      update: { prenom: c.prenom, nom: c.nom, roleId: roles.get(c.role), actif: c.actif },
-      create: {
-        email: c.email,
-        prenom: c.prenom,
-        nom: c.nom,
-        roleId: roles.get(c.role),
-        actif: c.actif,
-      },
+      update: { prenom: c.prenom, nom: c.nom, actif: c.actif },
+      create: { email: c.email, prenom: c.prenom, nom: c.nom, actif: c.actif },
       select: { id: true, email: true },
     });
+    await attribuerRoleUnique(ligne.id, roles.get(c.role));
     utilisateurs.set(ligne.email, ligne.id);
   }
   const clients = new Map<string, string>();

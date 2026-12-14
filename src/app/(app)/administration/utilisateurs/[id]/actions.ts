@@ -11,6 +11,7 @@ import {
   verifierPermissionIndividuelle,
 } from "@/lib/administration/regles";
 import { avecAutorisation } from "@/lib/authz";
+import { transactionPour } from "@/lib/db";
 
 /**
  * Server Actions de la fiche collaborateur. Chaque action : permission
@@ -27,7 +28,6 @@ function retour(utilisateurId: string, cle: "message" | "erreur", texte: string)
 
 const schemaFormulaireCompte = z.object({
   utilisateurId: z.string().min(1),
-  role: z.string(),
   actif: z.string().optional(),
 });
 
@@ -38,7 +38,7 @@ export async function modifierCompte(formData: FormData): Promise<void> {
   }
   const lu = schemaCompte.safeParse({
     utilisateurId: brut.data.utilisateurId,
-    role: brut.data.role === "" ? null : brut.data.role,
+    roles: [...new Set(formData.getAll("roles").map(String))],
     actif: brut.data.actif === "on",
   });
   if (!lu.success) {
@@ -47,23 +47,43 @@ export async function modifierCompte(formData: FormData): Promise<void> {
   const changement = lu.data;
   await avecAutorisation(
     "utilisateur.gerer",
-    async ({ db, utilisateur }) => {
+    async ({ contexte, utilisateur }) => {
       const refus = verifierChangementCompte(utilisateur.id, changement);
       if (refus) {
         retour(changement.utilisateurId, "erreur", MESSAGES_REFUS[refus]);
       }
-      const role = changement.role
-        ? await db.role.findUniqueOrThrow({
-            where: { code: changement.role },
-            select: { id: true },
-          })
-        : null;
-      const resultat = await db.utilisateur.updateMany({
-        where: { id: changement.utilisateurId },
-        data: { roleId: role?.id ?? null, actif: changement.actif },
+      const erreur = await transactionPour(contexte, async (tx) => {
+        const roles = await tx.role.findMany({
+          where: { code: { in: changement.roles } },
+          select: { id: true, code: true },
+        });
+        if (roles.length !== changement.roles.length) {
+          return "Rôle inconnu.";
+        }
+        const resultat = await tx.utilisateur.updateMany({
+          where: { id: changement.utilisateurId },
+          data: { actif: changement.actif },
+        });
+        if (resultat.count === 0) {
+          return "Collaborateur introuvable.";
+        }
+        const ids = roles.map((r) => r.id);
+        // Rôles retirés, puis rôles ajoutés : chaque ligne est journalisée par trigger.
+        await tx.utilisateurRole.deleteMany({
+          where: { utilisateurId: changement.utilisateurId, roleId: { notIn: ids } },
+        });
+        await tx.utilisateurRole.createMany({
+          data: ids.map((roleId) => ({
+            utilisateurId: changement.utilisateurId,
+            roleId,
+            attribueParId: utilisateur.id,
+          })),
+          skipDuplicates: true,
+        });
+        return null;
       });
-      if (resultat.count === 0) {
-        retour(changement.utilisateurId, "erreur", "Collaborateur introuvable.");
+      if (erreur) {
+        retour(changement.utilisateurId, "erreur", erreur);
       }
     },
     `/administration/utilisateurs/${changement.utilisateurId}`,
@@ -87,12 +107,19 @@ export async function accorderPermission(formData: FormData): Promise<void> {
     async ({ db, utilisateur }) => {
       const cible = await db.utilisateur.findUnique({
         where: { id: saisie.utilisateurId },
-        select: { role: { select: { code: true } } },
+        select: {
+          roles: {
+            select: { role: { select: { permissions: { select: { permission: true } } } } },
+          },
+        },
       });
       if (!cible) {
         retour(saisie.utilisateurId, "erreur", "Collaborateur introuvable.");
       }
-      const refus = verifierPermissionIndividuelle(cible.role?.code ?? null, saisie.permission);
+      const refus = verifierPermissionIndividuelle(
+        cible.roles.flatMap(({ role }) => role.permissions.map((p) => p.permission)),
+        saisie.permission,
+      );
       if (refus) {
         retour(saisie.utilisateurId, "erreur", MESSAGES_REFUS[refus]);
       }

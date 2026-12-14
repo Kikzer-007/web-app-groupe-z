@@ -1,19 +1,23 @@
 import { describe, expect, it } from "vitest";
 import { construireMenu } from "@/components/layout/navigation";
+import { acteurDeDepart } from "@/lib/authz/decider";
 
 const libelles = (sections: ReturnType<typeof construireMenu>) =>
   sections.flatMap((s) => s.elements.map((e) => e.libelle));
 
 describe("construireMenu", () => {
   it("un courtier voit l'accueil et le courtage seulement", () => {
-    expect(
-      libelles(construireMenu({ actif: true, role: "courtier", entites: ["courtage"] })),
-    ).toEqual(["Accueil", "Clients", "Mes tâches", "Pipeline", "Échéances", "Courtage"]);
+    expect(libelles(construireMenu(acteurDeDepart("courtier", ["courtage"])))).toEqual([
+      "Accueil",
+      "Clients",
+      "Mes tâches",
+      "Pipeline",
+      "Échéances",
+      "Courtage",
+    ]);
   });
   it("un fiduciaire voit en plus la file de validation", () => {
-    expect(
-      libelles(construireMenu({ actif: true, role: "fiduciaire", entites: ["fiduciaire"] })),
-    ).toEqual([
+    expect(libelles(construireMenu(acteurDeDepart("fiduciaire", ["fiduciaire"])))).toEqual([
       "Accueil",
       "Clients",
       "Mes tâches",
@@ -24,18 +28,19 @@ describe("construireMenu", () => {
     ]);
   });
   it("un informaticien voit l'informatique", () => {
-    expect(
-      libelles(construireMenu({ actif: true, role: "informaticien", entites: ["informatique"] })),
-    ).toEqual(["Accueil", "Clients", "Mes tâches", "Pipeline", "Échéances", "Informatique"]);
+    expect(libelles(construireMenu(acteurDeDepart("informaticien", ["informatique"])))).toEqual([
+      "Accueil",
+      "Clients",
+      "Mes tâches",
+      "Pipeline",
+      "Échéances",
+      "Informatique",
+    ]);
   });
   it("la direction voit les trois entités, le journal, les règles et les pièces, pas l'administration", () => {
     expect(
       libelles(
-        construireMenu({
-          actif: true,
-          role: "direction",
-          entites: ["courtage", "fiduciaire", "informatique"],
-        }),
+        construireMenu(acteurDeDepart("direction", ["courtage", "fiduciaire", "informatique"])),
       ),
     ).toEqual([
       "Accueil",
@@ -52,7 +57,7 @@ describe("construireMenu", () => {
     ]);
   });
   it("l'administrateur voit le journal et l'administration, aucune entité", () => {
-    expect(libelles(construireMenu({ actif: true, role: "administrateur", entites: [] }))).toEqual([
+    expect(libelles(construireMenu(acteurDeDepart("administrateur", [])))).toEqual([
       "Accueil",
       "Journal d'audit",
       "Administration",
@@ -61,7 +66,7 @@ describe("construireMenu", () => {
   });
   it("un compte inactif ne voit que l'accueil", () => {
     expect(
-      libelles(construireMenu({ actif: false, role: "direction", entites: ["courtage"] })),
+      libelles(construireMenu(acteurDeDepart("direction", ["courtage"], { actif: false }))),
     ).toEqual(["Accueil"]);
   });
 });

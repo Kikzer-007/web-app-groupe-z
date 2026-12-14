@@ -85,7 +85,7 @@ export async function creerTache(
     const responsableId = saisie.responsableId ?? utilisateur.id;
     if (responsableId !== utilisateur.id) {
       const responsable = await tx.utilisateur.findFirst({
-        where: { id: responsableId, actif: true, roleId: { not: null } },
+        where: { id: responsableId, actif: true, roles: { some: { role: { actif: true } } } },
         select: { id: true },
       });
       if (!responsable) {
@@ -199,7 +199,10 @@ export async function chargerTachesClient(db: DbContextuel, clientId: string) {
 /** Collaborateurs actifs visibles (même entité, ou tous pour la direction) : responsables possibles. */
 export async function chargerCollaborateurs(db: DbContextuel) {
   return db.utilisateur.findMany({
-    where: { actif: true, roleId: { not: null }, role: { code: { not: "administrateur" } } },
+    where: {
+      actif: true,
+      roles: { some: { role: { actif: true, code: { not: "administrateur" } } } },
+    },
     select: { id: true, prenom: true, nom: true },
     orderBy: [{ nom: "asc" }, { prenom: "asc" }],
   });

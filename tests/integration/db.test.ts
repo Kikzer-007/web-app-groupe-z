@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { permissionsDeDepart } from "@/lib/authz/permissions";
 import { dbPour, transactionPour } from "@/lib/db";
 import { prismaBase } from "@/lib/db/client";
 import { fermer, insererReferentiels, viderTables } from "./aide";
@@ -18,14 +19,15 @@ describe("couche base de données", () => {
       {
         type: "utilisateur",
         utilisateurId: "u-test",
-        role: "courtier",
+        roles: ["courtier"],
         entites: ["courtage"],
+        permissions: permissionsDeDepart("courtier"),
         requete: { requeteId: "req-1" },
       },
       (tx) =>
         tx.$queryRaw<{ u: string; r: string; e: string; q: string }[]>`
           SELECT current_setting('app.utilisateur_id', true) AS u,
-                 current_setting('app.role', true) AS r,
+                 current_setting('app.roles', true) AS r,
                  current_setting('app.entites', true) AS e,
                  current_setting('app.requete_id', true) AS q`,
     );

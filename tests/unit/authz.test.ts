@@ -1,13 +1,20 @@
 import { describe, expect, it } from "vitest";
-import type { RoleCode } from "@/generated/prisma/enums";
-import { decider, deciderToutes, permissionsEffectives, type Acteur } from "@/lib/authz/decider";
-import { MATRICE, permissionEntite, type Permission } from "@/lib/authz/permissions";
+import type { CodeRoleDepart } from "@/lib/authz/permissions";
+import {
+  acteurDeDepart,
+  calculerDroits,
+  decider,
+  deciderToutes,
+  type Acteur,
+} from "@/lib/authz/decider";
+import { permissionEntite, ROLES_DE_DEPART, type Permission } from "@/lib/authz/permissions";
 
-const acteur = (role: RoleCode | null, entites: Acteur["entites"] = [], actif = true): Acteur => ({
-  role,
-  entites,
-  actif,
-});
+const acteur = (
+  role: CodeRoleDepart | null,
+  entites: Acteur["entites"] = [],
+  actif = true,
+): Acteur =>
+  role ? acteurDeDepart(role, entites, { actif }) : { actif, roles: [], entites, permissions: [] };
 
 const courtier = acteur("courtier", ["courtage"]);
 const fiduciaire = acteur("fiduciaire", ["fiduciaire"]);
@@ -106,9 +113,9 @@ describe("decider — matrice", () => {
       "back_office",
       "direction",
       "administrateur",
-    ] as RoleCode[]) {
+    ] as CodeRoleDepart[]) {
       for (const p of sensibles) {
-        expect(MATRICE[role]).not.toContain(p);
+        expect(ROLES_DE_DEPART[role]).not.toContain(p);
       }
     }
   });
@@ -145,18 +152,86 @@ describe("decider — phase 1 : sensibilité, nLPD, permissions individuelles", 
     expect(decider(admin, "client.lire").ok).toBe(false);
   });
   it("une permission individuelle s'ajoute au rôle et apparaît dans les permissions effectives", () => {
-    const directionFiscal: Acteur = {
-      ...direction,
-      permissionsSupplementaires: ["sensibilite.fiscal.lire"],
-    };
+    const entites = ["courtage", "fiduciaire", "informatique"] as const;
+    const directionFiscal = acteurDeDepart("direction", entites, {
+      octrois: ["sensibilite.fiscal.lire"],
+    });
+    expect(decider(direction, "sensibilite.fiscal.lire").ok).toBe(false);
     expect(decider(directionFiscal, "sensibilite.fiscal.lire").ok).toBe(true);
-    expect(permissionsEffectives(directionFiscal)).toContain("sensibilite.fiscal.lire");
-    expect(permissionsEffectives(directionFiscal)).toContain("client.supprimer");
-    expect(permissionsEffectives({ ...directionFiscal, actif: false })).toEqual([]);
+    expect(directionFiscal.permissions).toContain("sensibilite.fiscal.lire");
+    expect(directionFiscal.permissions).toContain("client.supprimer");
+    expect(
+      acteurDeDepart("direction", entites, { actif: false, octrois: ["sensibilite.fiscal.lire"] })
+        .permissions,
+    ).toEqual([]);
     // Jamais de doublon, toujours trié : la base reçoit une liste stable.
-    const avecDoublon: Acteur = { ...courtier, permissionsSupplementaires: ["client.lire"] };
-    const liste = permissionsEffectives(avecDoublon);
+    const liste = acteurDeDepart("courtier", ["courtage"], {
+      octrois: ["client.lire"],
+    }).permissions;
     expect(new Set(liste).size).toBe(liste.length);
     expect([...liste].sort()).toEqual(liste);
+  });
+});
+
+describe("calculerDroits — plusieurs rôles (lot 0, étape 0.2)", () => {
+  const role = (code: string, permissions: string[], entites: Acteur["entites"], actif = true) => ({
+    code,
+    actif,
+    permissions,
+    entites,
+  });
+
+  it("additionne permissions et entités de tous les rôles actifs", () => {
+    const droits = calculerDroits({
+      actif: true,
+      roles: [
+        role("courtier", ["client.lire", "sensibilite.sante.lire"], ["courtage"]),
+        role("fiduciaire", ["client.lire", "sensibilite.salaire.lire"], ["fiduciaire"]),
+      ],
+      octrois: [],
+    });
+    expect(droits.roles).toEqual(["courtier", "fiduciaire"]);
+    expect(droits.entites).toEqual(["courtage", "fiduciaire"]);
+    expect(droits.permissions).toEqual([
+      "client.lire",
+      "sensibilite.salaire.lire",
+      "sensibilite.sante.lire",
+    ]);
+  });
+
+  it("ignore un rôle désactivé, et un compte sans rôle actif n'a aucun droit", () => {
+    const droits = calculerDroits({
+      actif: true,
+      roles: [
+        role("courtier", ["client.lire"], ["courtage"]),
+        role("ancien", ["client.supprimer"], ["informatique"], false),
+      ],
+      octrois: [],
+    });
+    expect(droits.permissions).toEqual(["client.lire"]);
+    expect(droits.entites).toEqual(["courtage"]);
+    const seulementDesactive = calculerDroits({
+      actif: true,
+      roles: [role("ancien", ["client.lire"], ["courtage"], false)],
+      octrois: ["sensibilite.fiscal.lire"],
+    });
+    expect(seulementDesactive).toEqual({ roles: [], permissions: [], entites: [] });
+  });
+
+  it("ignore les permissions inconnues du catalogue", () => {
+    const droits = calculerDroits({
+      actif: true,
+      roles: [role("courtier", ["client.lire", "inconnue.lire"], ["courtage"])],
+      octrois: ["toString"],
+    });
+    expect(droits.permissions).toEqual(["client.lire"]);
+  });
+
+  it("un rôle de départ calculé donne exactement sa liste validée", () => {
+    for (const code of Object.keys(ROLES_DE_DEPART) as CodeRoleDepart[]) {
+      expect(acteurDeDepart(code, []).permissions).toEqual(
+        [...new Set(ROLES_DE_DEPART[code])].sort(),
+      );
+    }
   });
 });

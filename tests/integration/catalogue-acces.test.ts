@@ -22,7 +22,7 @@ describe("catalogue des accès en base", () => {
         email: "admin@test.local",
         nom: "Test",
         prenom: "Admin",
-        roleId: roles["administrateur"]?.id,
+        roles: { create: { roleId: roles["administrateur"]!.id } },
         actif: true,
       },
     });
@@ -31,7 +31,7 @@ describe("catalogue des accès en base", () => {
     contexte = {
       type: "utilisateur",
       utilisateurId: u.id,
-      role: "administrateur",
+      roles: ["administrateur"],
       entites: [],
       permissions,
     };

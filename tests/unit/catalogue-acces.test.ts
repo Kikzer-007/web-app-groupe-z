@@ -13,7 +13,7 @@ import {
 } from "@/lib/authz/catalogue";
 import {
   LIBELLES_PERMISSIONS,
-  MATRICE,
+  ROLES_DE_DEPART,
   PERMISSIONS,
   PERMISSIONS_INDIVIDUELLES,
   estPermission,
@@ -69,7 +69,7 @@ describe("catalogue des modules et permissions", () => {
   });
 
   it("couvre toutes les permissions de la matrice des rôles", () => {
-    for (const permissions of Object.values(MATRICE)) {
+    for (const permissions of Object.values(ROLES_DE_DEPART)) {
       for (const p of permissions) {
         expect(codesPermissions, p).toContain(p);
       }

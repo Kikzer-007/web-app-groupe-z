@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { dbPour, transactionPour, type ContexteAcces } from "@/lib/db";
-import type { EntiteCode, RoleCode } from "@/generated/prisma/enums";
+import type { EntiteCode } from "@/generated/prisma/enums";
+import { permissionsDeDepart, type CodeRoleDepart } from "@/lib/authz/permissions";
 import { prismaBase } from "@/lib/db/client";
 import { fermer, insererReferentiels, viderTables } from "./aide";
 
@@ -23,7 +24,7 @@ async function preparer() {
         email,
         nom: "Test",
         prenom: email.split("@")[0] ?? "",
-        roleId: roles[role]?.id,
+        roles: { create: { roleId: roles[role]!.id } },
         actif: true,
       },
     });
@@ -63,11 +64,16 @@ async function preparer() {
     },
   });
 
-  const ctx = (u: { id: string }, role: RoleCode, entitesCodes: EntiteCode[]): ContexteAcces => ({
+  const ctx = (
+    u: { id: string },
+    role: CodeRoleDepart,
+    entitesCodes: EntiteCode[],
+  ): ContexteAcces => ({
     type: "utilisateur",
     utilisateurId: u.id,
-    role,
+    roles: [role],
     entites: entitesCodes,
+    permissions: permissionsDeDepart(role),
   });
 
   return {
@@ -176,8 +182,9 @@ describe("Row Level Security", () => {
       const db = dbPour({
         type: "utilisateur",
         utilisateurId: "",
-        role: "direction",
+        roles: ["direction"],
         entites: ["courtage", "fiduciaire", "informatique"],
+        permissions: permissionsDeDepart("direction"),
       });
       expect(await db.affectation.count()).toBe(0);
     });

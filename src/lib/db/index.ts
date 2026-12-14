@@ -25,7 +25,7 @@ function requeteContexte(ctx: ContexteAcces): Prisma.Sql {
     set_config('app.acteur_type', ${p["app.acteur_type"]}, true),
     set_config('app.acteur_libelle', ${p["app.acteur_libelle"]}, true),
     set_config('app.utilisateur_id', ${p["app.utilisateur_id"]}, true),
-    set_config('app.role', ${p["app.role"]}, true),
+    set_config('app.roles', ${p["app.roles"]}, true),
     set_config('app.entites', ${p["app.entites"]}, true),
     set_config('app.permissions', ${p["app.permissions"]}, true),
     set_config('app.requete_id', ${p["app.requete_id"]}, true),
