@@ -1,6 +1,6 @@
 # Module de gestion des utilisateurs
 
-Statut : **idée** (09.12.2026). Rien n'est codé ; un plan détaillé sera rédigé avant de commencer.
+Statut : **idée, décisions en cours** (09.12.2026, décisions GU-1 à GU-3 le 14.12.2026). Rien n'est codé ; un plan détaillé sera rédigé avant de commencer.
 
 ## Besoin
 
@@ -27,12 +27,61 @@ Pouvoir, depuis la web-app : créer un compte, gérer ses accès, modifier son m
 
 - **Collaborateurs** : le mot de passe appartient à Microsoft. La web-app peut seulement renvoyer vers la page Microsoft de changement de mot de passe. En gérer un elle-même affaiblirait la sécurité (pas de SSO, pas d'accès conditionnel) et contredirait la règle « SSO Entra ID avec 2FA ».
 - **Clients (espace client, lot 3B)** : ils auront un vrai mot de passe avec double authentification, donc des pages « créer mon compte », « mot de passe oublié » et « modifier mon mot de passe ». Elles sont déjà prévues dans le plan du lot 3B.
-- **Comptes sans Microsoft** (stagiaire, partenaire externe) : à trancher. Soit leur créer un compte invité Entra, soit ouvrir des comptes locaux avec mot de passe et 2FA, ce qui demande une seconde porte d'entrée à sécuriser.
+- **Comptes sans Microsoft** (stagiaire, partenaire externe) : décidé le 14.12.2026 (GU-3), la web-app offre **les deux connexions** : Microsoft pour les collaborateurs du tenant, compte local (e-mail, mot de passe, double authentification) pour les autres. Voir « Connexion par compte local » ci-dessous.
 
-## Questions à trancher avant de coder
+## Décisions du 14.12.2026
 
-- **GU-1** : un collaborateur peut-il avoir des entités différentes de celles de son rôle ? Qui l'autorise ?
-- **GU-2** : quelle liste de modules, et un module se donne-t-il par entité ou pour tout le groupe ?
-- **GU-3** : comptes sans compte Microsoft : invité Entra ou compte local ?
-- **GU-4** : qui crée les comptes : l'administrateur seul, ou aussi la direction ?
+### GU-1 : entités ajoutées au rôle
+
+**Oui.** Un collaborateur peut recevoir des entités **en plus** de celles de son rôle (par exemple un courtier qui épaule la fiduciaire). Les entités du rôle restent la base ; l'ajout se fait par utilisateur, avec un motif, une date et un auteur, comme les permissions individuelles d'aujourd'hui (`permission_utilisateur`). Le cloisonnement en base (RLS) suit sans changement de principe : il lit déjà les entités posées dans le contexte de session, qui deviendront « entités du rôle + entités ajoutées ».
+
+Proposition à confirmer : seul l'administrateur ajoute une entité (lié à GU-4), et le retrait d'une entité ajoutée est immédiat (sessions ouvertes comprises).
+
+### GU-2 : liste des modules, d'après l'existant
+
+Un module regroupe les permissions et les écrans qui existent déjà. Chaque module se coche en **Lecture** ou en **Gestion** ; les cases remplacent la liste de permissions techniques, qui reste visible en détail pour l'administrateur.
+
+| Module                   | Écrans existants                                          | Lecture                                                    | Gestion (en plus)                                          |
+| ------------------------ | --------------------------------------------------------- | ---------------------------------------------------------- | ---------------------------------------------------------- |
+| Clients                  | `/clients`, fiche client, ouverture d'un client           | `client.lire`                                              | `client.ecrire` (`client.supprimer` : option)              |
+| Historique et tâches     | onglet Historique, `/taches`, « Mes tâches » de l'accueil | (lecture avec la fiche)                                    | `activite.gerer`, `tache.gerer`                            |
+| Documents                | onglet Documents                                          | `document.lire`                                            | `document.ecrire` (`document.supprimer` : option)          |
+| Données sensibles        | documents santé, salaire, fiscal                          | `sensibilite.sante/salaire/fiscal.lire`, une case par type | —                                                          |
+| Consentements            | onglet Consentements                                      | (lecture avec la fiche)                                    | `consentement.gerer`                                       |
+| Événements               | onglet Événements, « Signaler un événement »              | (lecture avec la fiche)                                    | `evenement.saisir`                                         |
+| Pipeline                 | `/pipeline`, recommandations                              | —                                                          | `opportunite.gerer`                                        |
+| Échéances et pièces      | `/echeances`, onglet Pièces                               | —                                                          | `echeance.gerer`, `piece.demander`                         |
+| Validation (Abacus)      | `/validation`, `/validation/ordres`                       | `sync.lire` (ordres externes)                              | `validation.traiter`                                       |
+| Règles d'automatisation  | `/administration/regles`                                  | `regle.lire`                                               | `regle.gerer`                                              |
+| Journal d'audit          | `/journal`                                                | `audit.lire` (son journal)                                 | `audit.lire_tout`                                          |
+| Administration des accès | `/administration/utilisateurs`                            | `utilisateur.lire`                                         | `utilisateur.gerer`, `role.gerer`                          |
+| nLPD                     | `/administration/nlpd`, `/administration/conservation`    | —                                                          | `nlpd.exporter`, `nlpd.effacer` (administrateur seul, Q18) |
+
+Proposition à confirmer : un module se donne **pour tout le groupe**, et les entités de l'utilisateur (GU-1) limitent ce qu'il y voit. Exemple : « Pipeline, Gestion » + entités Courtage et Fiduciaire = le pipeline de ces deux entités. C'est ce que fait déjà la base (RLS par entité) ; un module par entité multiplierait les cases (13 modules × 3 entités) pour peu d'usage.
+
+Les modules à venir (espace client, bons, pièces manquantes, Asana…) s'ajouteront à cette liste quand ils seront codés.
+
+### GU-3 : deux connexions, Microsoft et compte local
+
+**Les deux.** La page de connexion propose « Se connecter avec Microsoft » et « Se connecter avec un e-mail et un mot de passe ».
+
+#### Connexion par compte local
+
+- **Mot de passe** stocké haché par better-auth (déjà utilisé pour le SSO), longueur minimale de 12 caractères, refus des mots de passe connus comme compromis.
+- **Double authentification obligatoire** dès la première connexion, comme pour Microsoft (règle « 2FA imposée ») : code TOTP par application (Microsoft Authenticator, Google Authenticator…), codes de secours à usage unique.
+- **Pages** : activer mon compte (lien d'invitation envoyé par l'administrateur, valable 72 heures), mot de passe oublié, modifier mon mot de passe dans « Mon compte ».
+- **Protection** : limitation du nombre d'essais, verrouillage temporaire, réponse identique que l'e-mail existe ou non, journalisation de chaque connexion et de chaque échec.
+- **Réutilisation** : le plan du lot 3B prévoit déjà ces mécanismes pour l'espace client (étape 9, `phase-3/portail-auth`). Ils seront écrits une fois et servis aux deux publics, avec des comptes et des sessions séparés (un client ne peut jamais ouvrir l'application interne).
+
+#### Conséquences à connaître
+
+- **L'envoi de courriels doit être activé** (`COURRIEL_FOURNISSEUR=microsoft-graph`) : sans lui, ni l'invitation ni « mot de passe oublié » ne partent. Aujourd'hui rien n'est envoyé (mode `journal`).
+- **Un compte local échappe à l'accès conditionnel Microsoft** (appareil géré, pays, risque) : c'est la web-app qui porte seule sa sécurité. La revue de sécurité prévue pour le portail (étape 12) couvrira aussi cette porte.
+
+## Questions encore ouvertes
+
+- **GU-4** : qui crée les comptes et ajoute des entités : l'administrateur seul, ou aussi la direction ?
 - **GU-5** : fréquence de la revue des accès et destinataire.
+- **GU-6** : un compte a-t-il **une seule** méthode de connexion, choisie à la création (proposition : oui, Microsoft pour toute adresse du tenant, compte local sinon), ou un collaborateur Microsoft peut-il aussi avoir un mot de passe local ?
+- **GU-7** : confirmer les deux propositions ci-dessus : modules donnés pour tout le groupe (et limités par les entités), ajout d'entité réservé à l'administrateur.
+- **GU-8** : faut-il ce module **avant** l'espace client (lot 3B), ce qui avance le travail sur la connexion locale, ou après ?
