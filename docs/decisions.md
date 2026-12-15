@@ -474,3 +474,13 @@ Conception dans `evolutions/fms-conception.md` (D1 à D5).
 - **Relation client ↔ entité** : suit le statut du mandat par trigger (préparation : « souhaité » si absente ; en cours : « actif » ; terminé : « terminé » avec date de fin).
 - **nLPD** : mandats, prestations et équipes dans l'export (JSON et PDF), l'aperçu et l'effacement. Le journal des prestations et de l'équipe porte le client et l'entité du mandat (`audit_modification` les retrouve par `mandat_id`) : il entre dans le journal exporté du client.
 - Seed : 8 mandats fictifs (dont un suspendu et un en préparation), équipe reprise des affectations fiduciaires.
+
+## 15.12.2026 — FMS lot 1, étape 1.3 : création et fiche du mandat
+
+- **Création** depuis l'onglet Fiduciaire de la fiche client (`/mandats/nouveau?client=…`, `mandat.creer`) : responsable (par défaut soi-même), premières prestations « réalisées par nous », remarques ; toujours en préparation. Si un mandat est déjà ouvert, la page renvoie vers lui.
+- **Fiche** `/mandats/[id]` (`mandat.consulter`, périmètre en base) : onglets Aperçu, Prestations, Équipe, Historique ; l'onglet « Tâches et échéances » arrive avec les rattachements (étape 1.6), le portefeuille et le menu avec l'étape 1.5.
+- **Droits à l'écran** : les formulaires suivent un miroir des fonctions de la base (`app_peut_modifier_mandat`, `app_peut_attribuer_mandat`) ; la base tranche toujours. Les refus des triggers, rédigés pour l'utilisateur, sont repris tels quels (`src/lib/mandats/erreurs.ts`).
+- **Statut** : un formulaire par transition admise (motif, date de début ou de fin selon le cas) ; « Terminer » n'apparaît qu'au responsable et aux titulaires de `mandat.cloturer`.
+- **Responsable** : le désigner remplace la personne sur la ligne du responsable (jamais de mandat sans responsable) ; l'ancien reste dans l'équipe comme gestionnaire.
+- **Historique** : journal du mandat, de ses prestations et de son équipe, avec les champs changés ; il suit les droits du journal (ses propres lignes, ou tout pour l'audit), comme l'historique de la fiche client.
+- **Choix des personnes** : collaborateurs actifs dont un rôle donne accès à l'entité ; une entité ajoutée à titre individuel n'est pas lisible par les collègues (RLS de `utilisateur_entite`), ces personnes n'apparaissent donc pas dans la liste.
