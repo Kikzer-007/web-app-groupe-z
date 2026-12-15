@@ -11,6 +11,7 @@ import {
   verifierChangementCompte,
   verifierPermissionIndividuelle,
 } from "@/lib/administration/regles";
+import { envoyerInvitation } from "@/lib/auth/invitation";
 import { avecAutorisation } from "@/lib/authz";
 import { droitsDeFiche, SELECTION_DROITS } from "@/lib/authz/chargement";
 import { transactionPour } from "@/lib/db";
@@ -209,4 +210,48 @@ export async function retirerPermission(formData: FormData): Promise<void> {
     `/administration/utilisateurs/${utilisateurId}`,
   );
   retour(utilisateurId, "message", "Permission retirée.");
+}
+
+const schemaInvitation = z.object({
+  utilisateurId: z.string().min(1),
+  reinitialiser: z.string().optional(),
+});
+
+/**
+ * Compte local (étape 0.8) : envoie l'invitation, ou réinitialise l'accès
+ * (mot de passe, double authentification et sessions retirés, nouvelle
+ * invitation). Permission `utilisateur.gerer` (GU-4 : l'administrateur seul).
+ */
+export async function inviterCompteLocal(formData: FormData): Promise<void> {
+  const lu = schemaInvitation.safeParse(Object.fromEntries(formData));
+  if (!lu.success) {
+    redirect("/administration/utilisateurs");
+  }
+  const { utilisateurId } = lu.data;
+  const reinitialiser = lu.data.reinitialiser === "1";
+  let resultat: Awaited<ReturnType<typeof envoyerInvitation>> = {
+    ok: false,
+    erreur: "L'envoi a échoué.",
+  };
+  await avecAutorisation(
+    "utilisateur.gerer",
+    async ({ contexte }) => {
+      resultat = await envoyerInvitation(contexte, utilisateurId, { reinitialiser }).catch(() => ({
+        ok: false as const,
+        erreur: "L'envoi a échoué.",
+      }));
+    },
+    `/administration/utilisateurs/${utilisateurId}`,
+  );
+  const r = resultat as Awaited<ReturnType<typeof envoyerInvitation>>;
+  if (!r.ok) {
+    retour(utilisateurId, "erreur", r.erreur);
+  }
+  retour(
+    utilisateurId,
+    "message",
+    reinitialiser
+      ? "Accès réinitialisé : sessions fermées, nouvelle invitation envoyée (72 heures)."
+      : "Invitation envoyée (valable 72 heures).",
+  );
 }

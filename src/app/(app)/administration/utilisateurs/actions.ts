@@ -3,6 +3,9 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
+import { env } from "@/env";
+import { methodePourEmail } from "@/lib/auth/compte-local-regles";
+import { envoyerInvitation } from "@/lib/auth/invitation";
 import { avecAutorisation } from "@/lib/authz";
 import { transactionPour } from "@/lib/db";
 
@@ -10,7 +13,8 @@ import { transactionPour } from "@/lib/db";
  * Création d'un compte à l'avance (FMS lot 0, étape 0.5, écran 5) : la fiche
  * est reprise à la première connexion Microsoft de la même adresse (hook
  * `user.create.before`). Permission `utilisateur.gerer` ; journalisée par
- * trigger.
+ * trigger. Étape 0.8 (GU-6) : une adresse hors des domaines du tenant reçoit
+ * un compte local et une invitation par e-mail.
  */
 
 function retour(
@@ -37,7 +41,9 @@ export async function creerCompte(formData: FormData): Promise<void> {
   }
   const saisie = lu.data;
   const roles = [...new Set(formData.getAll("roles").map(String))];
+  const methode = methodePourEmail(saisie.email, env.AUTH_DOMAINES_MICROSOFT);
   let resultat: { id: string } | string = "L'enregistrement a échoué.";
+  let invitation = false;
   await avecAutorisation(
     "utilisateur.gerer",
     async ({ contexte, utilisateur }) => {
@@ -60,6 +66,7 @@ export async function creerCompte(formData: FormData): Promise<void> {
             prenom: saisie.prenom,
             nom: saisie.nom,
             actif: saisie.actif === "on",
+            methodeConnexion: methode,
             roles: {
               create: lignes.map((r) => ({
                 roleId: r.id,
@@ -71,6 +78,10 @@ export async function creerCompte(formData: FormData): Promise<void> {
           select: { id: true },
         });
       }).catch(() => "L'enregistrement a échoué.");
+      if (typeof resultat !== "string" && methode === "local") {
+        invitation = (await envoyerInvitation(contexte, resultat.id).catch(() => ({ ok: false })))
+          .ok;
+      }
     },
     "/administration/utilisateurs",
   );
@@ -80,7 +91,11 @@ export async function creerCompte(formData: FormData): Promise<void> {
   }
   retour(
     "message",
-    "Compte créé : il sera repris à la première connexion Microsoft de cette adresse.",
+    methode === "microsoft"
+      ? "Compte créé : il sera repris à la première connexion Microsoft de cette adresse."
+      : invitation
+        ? "Compte local créé : une invitation valable 72 heures a été envoyée."
+        : "Compte local créé, mais l'invitation n'a pas pu partir : renvoyez-la depuis la fiche.",
     `/administration/utilisateurs/${r.id}`,
   );
 }

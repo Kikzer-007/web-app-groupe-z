@@ -17,7 +17,13 @@ import type { Prisma } from "@/lib/db";
 import { droitsDeFiche, rolesCharges, SELECTION_DROITS } from "@/lib/authz/chargement";
 
 import { formaterDateHeure } from "@/lib/format";
-import { accorderPermission, modifierCompte, retirerPermission } from "./actions";
+import {
+  accorderPermission,
+  inviterCompteLocal,
+  modifierCompte,
+  retirerPermission,
+} from "./actions";
+import { etatCompteLocal, LIBELLES_ETAT_COMPTE_LOCAL } from "@/lib/auth/compte-local-regles";
 import { detaillerDroits, LIBELLES_PERIMETRES } from "@/lib/administration/acces";
 import { ENTITES } from "@/lib/authz/permissions";
 import {
@@ -59,6 +65,8 @@ export default async function PageUtilisateur({ params, searchParams }: Props) {
       email: true,
       actif: true,
       superAdmin: true,
+      methodeConnexion: true,
+      invitationExpireLe: true,
       derniereConnexion: true,
       createdAt: true,
       roles: SELECTION_DROITS.roles,
@@ -139,6 +147,29 @@ export default async function PageUtilisateur({ params, searchParams }: Props) {
     acteur,
   );
   const estSoiMeme = fiche.id === acteur.id;
+  // Compte local (étape 0.8) : état d'activation lu dans les tables d'authentification.
+  const compteLocal =
+    fiche.methodeConnexion === "local"
+      ? await (async () => {
+          const [motDePasse, compte] = await Promise.all([
+            db.authAccount.count({ where: { userId: fiche.id, providerId: "credential" } }),
+            db.authUser.findUnique({
+              where: { id: fiche.id },
+              select: { twoFactorEnabled: true },
+            }),
+          ]);
+          const motDePasseDefini = motDePasse > 0;
+          return {
+            motDePasseDefini,
+            etat: etatCompteLocal({
+              motDePasseDefini,
+              doubleAuthentification: compte?.twoFactorEnabled ?? false,
+              invitationExpireLe: fiche.invitationExpireLe,
+              maintenant: new Date(),
+            }),
+          };
+        })()
+      : null;
   const nomComplet = `${fiche.prenom} ${fiche.nom}`;
 
   return (
@@ -164,7 +195,8 @@ export default async function PageUtilisateur({ params, searchParams }: Props) {
           ) : null}
         </h1>
         <p className="text-muted-foreground mt-1 text-sm">
-          {fiche.email} · compte créé le {formaterDateHeure(fiche.createdAt)} · dernière connexion :{" "}
+          {fiche.email} · {fiche.methodeConnexion === "local" ? "compte local" : "compte Microsoft"}{" "}
+          · compte créé le {formaterDateHeure(fiche.createdAt)} · dernière connexion :{" "}
           {fiche.derniereConnexion ? formaterDateHeure(fiche.derniereConnexion) : "jamais"}
         </p>
       </div>
@@ -184,6 +216,45 @@ export default async function PageUtilisateur({ params, searchParams }: Props) {
         >
           {erreur}
         </p>
+      ) : null}
+
+      {compteLocal ? (
+        <Card id="connexion-locale">
+          <CardHeader>
+            <CardTitle>Connexion par e-mail et mot de passe</CardTitle>
+            <CardDescription>
+              {LIBELLES_ETAT_COMPTE_LOCAL[compteLocal.etat]}
+              {compteLocal.etat === "invitation_envoyee" && fiche.invitationExpireLe
+                ? ` (lien valable jusqu'au ${formaterDateHeure(fiche.invitationExpireLe)})`
+                : ""}
+              .
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="flex flex-wrap gap-3">
+            {compteLocal.motDePasseDefini ? (
+              <form action={inviterCompteLocal}>
+                <input type="hidden" name="utilisateurId" value={fiche.id} />
+                <input type="hidden" name="reinitialiser" value="1" />
+                <Button type="submit" variant="outline">
+                  Réinitialiser l&apos;accès
+                </Button>
+                <p className="text-muted-foreground mt-2 max-w-md text-xs">
+                  Retire le mot de passe, la double authentification et les sessions ouvertes, puis
+                  envoie une nouvelle invitation (téléphone perdu, codes de secours épuisés).
+                </p>
+              </form>
+            ) : (
+              <form action={inviterCompteLocal}>
+                <input type="hidden" name="utilisateurId" value={fiche.id} />
+                <Button type="submit">
+                  {compteLocal.etat === "invitation_a_envoyer"
+                    ? "Envoyer l'invitation"
+                    : "Renvoyer l'invitation"}
+                </Button>
+              </form>
+            )}
+          </CardContent>
+        </Card>
       ) : null}
 
       <div className="grid gap-6 lg:grid-cols-2">

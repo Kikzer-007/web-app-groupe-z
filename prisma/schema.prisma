@@ -215,24 +215,36 @@ model RoleEntite {
 // Collaborateurs
 // ---------------------------------------------------------------------------
 
+/// Méthode de connexion d'un compte (GU-6) : Microsoft (tenant) ou compte local
+/// (e-mail, mot de passe et double authentification).
+enum MethodeConnexion {
+  microsoft
+  local
+}
+
 model Utilisateur {
-  id                String    @id @default(uuid(7))
-  email             String    @unique
-  nom               String
-  prenom            String
+  id                 String           @id @default(uuid(7))
+  email              String           @unique
+  nom                String
+  prenom             String
   /// Identifiant `oid` fourni par Microsoft Entra ID.
-  entraObjectId     String?   @unique @map("entra_object_id")
+  entraObjectId      String?          @unique @map("entra_object_id")
   /// Un compte créé au premier SSO reste inactif jusqu'à activation par un
   /// administrateur.
-  actif             Boolean   @default(false)
-  derniereConnexion DateTime? @map("derniere_connexion")
+  actif              Boolean          @default(false)
+  derniereConnexion  DateTime?        @map("derniere_connexion")
   /// Super-administrateur (FMS lot 0, étape 0.4) : ne se modifie que par
   /// `app_definir_super_admin()` ou le script `npm run acces:super-admin`.
-  superAdmin        Boolean   @default(false) @map("super_admin")
+  superAdmin         Boolean          @default(false) @map("super_admin")
   /// Motif du dernier changement de statut (journalisé avec la ligne).
-  superAdminMotif   String?   @map("super_admin_motif")
-  createdAt         DateTime  @default(now()) @map("created_at")
-  updatedAt         DateTime  @updatedAt @map("updated_at")
+  superAdminMotif    String?          @map("super_admin_motif")
+  /// Méthode de connexion (FMS lot 0, étape 0.8, GU-6) : une seule par compte,
+  /// déduite du domaine à la création (AUTH_DOMAINES_MICROSOFT) et figée ensuite.
+  methodeConnexion   MethodeConnexion @default(microsoft) @map("methode_connexion")
+  /// Compte local : fin de validité de la dernière invitation envoyée.
+  invitationExpireLe DateTime?        @map("invitation_expire_le")
+  createdAt          DateTime         @default(now()) @map("created_at")
+  updatedAt          DateTime         @updatedAt @map("updated_at")
 
   roles               UtilisateurRole[]      @relation("RolesDe")
   rolesAttribues      UtilisateurRole[]      @relation("RoleAttribuePar")
@@ -1514,18 +1526,21 @@ model OrdreExterne {
 }
 
 model AuthUser {
-  id            String   @id
-  name          String
-  email         String   @unique
-  emailVerified Boolean  @default(false) @map("email_verified")
-  image         String?
+  id               String   @id
+  name             String
+  email            String   @unique
+  emailVerified    Boolean  @default(false) @map("email_verified")
+  image            String?
   /// Revendication `oid` d'Entra ID (ou `sub` du fournisseur de test).
-  entraObjectId String?  @map("entra_object_id")
-  createdAt     DateTime @default(now()) @map("created_at")
-  updatedAt     DateTime @updatedAt @map("updated_at")
+  entraObjectId    String?  @map("entra_object_id")
+  /// Double authentification du compte local (plugin two-factor de better-auth).
+  twoFactorEnabled Boolean  @default(false) @map("two_factor_enabled")
+  createdAt        DateTime @default(now()) @map("created_at")
+  updatedAt        DateTime @updatedAt @map("updated_at")
 
-  sessions AuthSession[]
-  accounts AuthAccount[]
+  sessions   AuthSession[]
+  accounts   AuthAccount[]
+  twoFactors AuthTwoFactor[]
 
   @@map("auth_user")
 }
@@ -1565,6 +1580,23 @@ model AuthAccount {
 
   @@index([userId])
   @@map("auth_account")
+}
+
+/// Secret TOTP et codes de secours (chiffrés par better-auth) d'un compte local.
+model AuthTwoFactor {
+  id                      String    @id
+  secret                  String
+  backupCodes             String    @map("backup_codes")
+  userId                  String    @map("user_id")
+  verified                Boolean   @default(true)
+  failedVerificationCount Int       @default(0) @map("failed_verification_count")
+  lockedUntil             DateTime? @map("locked_until")
+
+  user AuthUser @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([secret])
+  @@map("auth_two_factor")
 }
 
 model AuthVerification {

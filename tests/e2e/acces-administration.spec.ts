@@ -80,7 +80,7 @@ test("l'administrateur crée un compte à l'avance", async ({ page }) => {
   await page.goto("/administration/utilisateurs");
   await page.getByLabel("Prénom").fill("Rita");
   await page.getByLabel("Nom", { exact: true }).fill("Recrue");
-  await page.getByLabel("E-mail Microsoft").fill("Rita.Recrue@groupe-z.test");
+  await page.getByLabel("E-mail", { exact: true }).fill("Rita.Recrue@groupe-z.test");
   await page.getByLabel("Courtier").check();
   await page.getByRole("button", { name: "Créer le compte" }).click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Rita Recrue");

@@ -35,6 +35,25 @@ const schema = z.object({
   AUTH_MFA_EXIGER: booleen.default(true),
   /** Requêtes par minute et par adresse IP sur /api/auth/* (better-auth). Relevée pour les tests e2e. */
   AUTH_LIMITE_PAR_MINUTE: z.coerce.number().int().min(1).max(10_000).default(30),
+  /**
+   * Domaines du tenant Microsoft (séparés par des virgules), ex. `groupe-z.ch`.
+   * Une adresse de ces domaines se connecte par Microsoft ; toute autre adresse
+   * reçoit un compte local (GU-6). Vide : aucun compte local ne peut être créé.
+   */
+  AUTH_DOMAINES_MICROSOFT: z
+    .string()
+    .default("")
+    .transform((v) =>
+      v
+        .split(",")
+        .map((d) => d.trim().toLowerCase().replace(/^@/, ""))
+        .filter(Boolean),
+    ),
+  /**
+   * Refuser les mots de passe connus comme compromis (API Have I Been Pwned,
+   * k-anonymat : seuls 5 caractères de l'empreinte SHA-1 quittent le serveur).
+   */
+  AUTH_VERIFIER_FUITES: booleen.default(true),
   ENTRA_TENANT_ID: optionnelle(z.string().min(1)),
   ENTRA_CLIENT_ID: optionnelle(z.string().min(1)),
   ENTRA_CLIENT_SECRET: optionnelle(z.string().min(1)),
@@ -61,9 +80,12 @@ const schema = z.object({
 
   /**
    * Envoi d'e-mails (src/lib/courriel) : `journal` (rien n'est envoyé, une ligne
-   * de log) ou `microsoft-graph` (boîte Microsoft 365 dédiée, variables GRAPH_*).
+   * de log), `fichier` (chaque message écrit dans COURRIEL_DOSSIER, pour le
+   * développement et les tests) ou `microsoft-graph` (boîte Microsoft 365 dédiée).
    */
-  COURRIEL_FOURNISSEUR: z.enum(["journal", "microsoft-graph"]).default("journal"),
+  COURRIEL_FOURNISSEUR: z.enum(["journal", "fichier", "microsoft-graph"]).default("journal"),
+  /** Dossier des courriels du fournisseur `fichier` (développement et tests, jamais en production). */
+  COURRIEL_DOSSIER: z.string().trim().min(1).default("./courriels-dev"),
   /** Adresse de la boîte d'envoi (expéditeur), ex. notifications@groupe-z.ch. */
   COURRIEL_EXPEDITEUR: optionnelle(z.email()),
   GRAPH_TENANT_ID: optionnelle(z.string().min(1)),
@@ -125,6 +147,13 @@ const schemaVerifie = schema.superRefine((e, ctx) => {
         ctx.addIssue({ code: "custom", path: [cle], message: "requis avec DOCUMENTS_STOCKAGE=s3" });
       }
     }
+  }
+  if (e.COURRIEL_FOURNISSEUR === "fichier" && e.APP_ENV === "production") {
+    ctx.addIssue({
+      code: "custom",
+      path: ["COURRIEL_FOURNISSEUR"],
+      message: "le fournisseur de courriel « fichier » est interdit en production",
+    });
   }
   // APP_ENV et non NODE_ENV : `next build` et `next start` posent NODE_ENV=production même pour l'environnement de test.
   if (e.AUTH_OIDC_FOURNISSEUR === "mock" && e.APP_ENV === "production") {

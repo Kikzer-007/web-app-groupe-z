@@ -24,7 +24,15 @@ export type LectureAuditee = {
 };
 
 export type EvenementAudite = {
-  action: Extract<ActionAudit, "connexion" | "deconnexion" | "connexion_refusee" | "acces_refuse">;
+  /**
+   * `modification` : événement de sécurité d'un compte hors table métier
+   * (mot de passe défini ou changé, double authentification activée,
+   * invitation envoyée), sans jamais la valeur elle-même.
+   */
+  action: Extract<
+    ActionAudit,
+    "connexion" | "deconnexion" | "connexion_refusee" | "acces_refuse" | "modification"
+  >;
   /** Ce qui était visé : route, permission, écran. */
   ressource: string;
   ressourceId?: string;

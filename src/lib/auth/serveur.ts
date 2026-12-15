@@ -1,6 +1,8 @@
 import "server-only";
 import { betterAuth } from "better-auth";
+import { APIError, createAuthMiddleware } from "better-auth/api";
 import { nextCookies } from "better-auth/next-js";
+import { twoFactor } from "better-auth/plugins/two-factor";
 import {
   genericOAuth,
   microsoftEntraId,
@@ -12,7 +14,16 @@ import { clientPourAdaptateurAuth, transactionPour, type ContexteAcces } from "@
 import { journaliserEvenement } from "@/lib/audit";
 import { contexteDepuisEntetes } from "@/lib/requete/contexte";
 import { droitsDeFiche, SELECTION_DROITS } from "@/lib/authz/chargement";
+import { courriel } from "@/lib/courriel";
+import {
+  lienActivation,
+  MESSAGES_REFUS_MOT_DE_PASSE,
+  REINITIALISATION_DUREE_S,
+  VERROU_ECHECS,
+  VERROU_FENETRE_MS,
+} from "./compte-local-regles";
 import { decouperNom, verifierAuthentificationForte } from "./mfa";
+import { refusMotDePasse } from "./mot-de-passe";
 
 /** Identifiant unique du fournisseur, identique pour Entra et pour le serveur fictif. */
 export const FOURNISSEUR_SSO = "microsoft-entra-id";
@@ -53,6 +64,57 @@ function contexteSso(headers?: Headers | null): ContexteAcces {
   };
 }
 
+/** Fournisseur inscrit au journal pour une connexion par mot de passe. */
+export const FOURNISSEUR_LOCAL = "local";
+
+/** Chemins better-auth d'une connexion par mot de passe et de sa double authentification. */
+const CHEMIN_CONNEXION_LOCALE = "/sign-in/email";
+const CHEMINS_DOUBLE_AUTHENTIFICATION = new Set([
+  "/two-factor/verify-totp",
+  "/two-factor/verify-backup-code",
+]);
+/**
+ * Points d'entrée de better-auth fermés : inscription libre, désactivation de
+ * la double authentification par l'utilisateur, codes par e-mail, changement
+ * d'adresse et suppression de compte (seul l'administrateur gère les comptes).
+ */
+const CHEMINS_FERMES = new Set([
+  "/sign-up/email",
+  "/two-factor/disable",
+  "/two-factor/send-otp",
+  "/two-factor/verify-otp",
+  "/change-email",
+  "/delete-user",
+  "/set-password",
+]);
+
+async function methodeDe(utilisateurId: string) {
+  return transactionPour(contexteSso(), (tx) =>
+    tx.utilisateur.findUnique({
+      where: { id: utilisateurId },
+      select: { methodeConnexion: true, actif: true },
+    }),
+  );
+}
+
+/** Échecs récents par mot de passe pour cette adresse (verrouillage temporaire). */
+async function echecsRecents(email: string): Promise<number> {
+  const [ligne] = await transactionPour(
+    contexteSso(),
+    (tx) => tx.$queryRaw<{ n: number }[]>`
+      SELECT app_echecs_connexion_locale(${email.toLowerCase()}, ${new Date(Date.now() - VERROU_FENETRE_MS)}) AS n`,
+  );
+  return ligne?.n ?? 0;
+}
+
+function lireChaine(corps: unknown, cle: string): string | null {
+  if (corps && typeof corps === "object" && cle in corps) {
+    const valeur = (corps as Record<string, unknown>)[cle];
+    return typeof valeur === "string" ? valeur : null;
+  }
+  return null;
+}
+
 export const auth = betterAuth({
   appName: "Groupe Z",
   baseURL: env.APP_URL,
@@ -73,6 +135,26 @@ export const auth = betterAuth({
     validateUserInfo: async ({ user, source }, ctx) => {
       if (source.method !== "oauth") {
         return { error: "methode_non_autorisee" };
+      }
+      // GU-6 : une adresse dotée d'un compte local ne se connecte pas par Microsoft.
+      const fiche = user.email
+        ? await transactionPour(contexteSso(), (tx) =>
+            tx.utilisateur.findUnique({
+              where: { email: user.email!.toLowerCase() },
+              select: { methodeConnexion: true },
+            }),
+          )
+        : null;
+      if (fiche?.methodeConnexion === "local") {
+        await journaliserEvenement(contexteSso(ctx.headers), {
+          action: "connexion_refusee",
+          ressource: "sso",
+          details: { email: user.email ?? null, raison: "compte_local" },
+        });
+        return {
+          error: "compte_local",
+          errorDescription: "Ce compte se connecte par e-mail et mot de passe.",
+        };
       }
       const resultat = verifierAuthentificationForte(source.oauth?.profile, {
         exiger: env.AUTH_MFA_EXIGER,
@@ -102,7 +184,63 @@ export const auth = betterAuth({
     encryptOAuthTokens: true,
     accountLinking: { enabled: true, trustedProviders: [FOURNISSEUR_SSO] },
   },
-  verification: { modelName: "authVerification" },
+  // Jetons (invitations, réinitialisations, défis 2FA) stockés hachés.
+  verification: { modelName: "authVerification", storeIdentifier: "hashed" },
+  /**
+   * Compte local (FMS lot 0, étape 0.8, GU-3) : pas d'inscription libre, le
+   * compte est créé par un administrateur puis activé par invitation (lien de
+   * réinitialisation valable 72 h, src/lib/auth/invitation.ts).
+   */
+  emailAndPassword: {
+    enabled: true,
+    disableSignUp: true,
+    minPasswordLength: 12,
+    maxPasswordLength: 128,
+    resetPasswordTokenExpiresIn: REINITIALISATION_DUREE_S,
+    revokeSessionsOnPasswordReset: true,
+    /** « Mot de passe oublié » : seulement pour un compte local actif déjà activé. */
+    sendResetPassword: async ({ user, token }) => {
+      const fiche = await methodeDe(user.id);
+      const motDePasse = await clientPourAdaptateurAuth().authAccount.count({
+        where: { userId: user.id, providerId: "credential" },
+      });
+      if (fiche?.methodeConnexion !== "local" || !fiche.actif || motDePasse === 0) {
+        return;
+      }
+      await courriel().envoyer({
+        a: user.email,
+        sujet: "Groupe Z : réinitialisation de votre mot de passe",
+        texte: [
+          "Bonjour,",
+          "",
+          "Une réinitialisation du mot de passe de votre compte Groupe Z a été demandée.",
+          `Pour choisir un nouveau mot de passe, ouvrez ce lien (valable une heure) : ${lienActivation(env.APP_URL, token, true)}`,
+          "",
+          "Si vous n'êtes pas à l'origine de cette demande, ignorez ce message : votre mot de passe reste inchangé.",
+        ].join("\n"),
+      });
+      await journaliserEvenement(contexteSso(), {
+        action: "modification",
+        ressource: "mot_de_passe",
+        ressourceId: user.id,
+        details: { evenement: "reinitialisation_demandee" },
+      });
+    },
+    onPasswordReset: async ({ user }) => {
+      await transactionPour(contexteSso(), (tx) =>
+        tx.utilisateur.updateMany({
+          where: { id: user.id, methodeConnexion: "local" },
+          data: { invitationExpireLe: null },
+        }),
+      );
+      await journaliserEvenement(contexteSso(), {
+        action: "modification",
+        ressource: "mot_de_passe",
+        ressourceId: user.id,
+        details: { evenement: "mot_de_passe_defini" },
+      });
+    },
+  },
   advanced: {
     cookiePrefix: "groupez",
     useSecureCookies: env.APP_URL.startsWith("https://"),
@@ -114,11 +252,120 @@ export const auth = betterAuth({
     enabled: true,
     window: 60,
     max: env.AUTH_LIMITE_PAR_MINUTE,
+    customRules: {
+      "/sign-in/email": { window: 60, max: Math.min(10, env.AUTH_LIMITE_PAR_MINUTE) },
+      "/request-password-reset": { window: 300, max: Math.min(5, env.AUTH_LIMITE_PAR_MINUTE) },
+      "/two-factor/*": { window: 60, max: Math.min(10, env.AUTH_LIMITE_PAR_MINUTE) },
+    },
+  },
+  hooks: {
+    before: createAuthMiddleware(async (ctx) => {
+      if (CHEMINS_FERMES.has(ctx.path)) {
+        throw new APIError("FORBIDDEN", { message: "Opération non disponible.", code: "FERME" });
+      }
+      if (ctx.path === CHEMIN_CONNEXION_LOCALE) {
+        const email = lireChaine(ctx.body, "email");
+        if (email && (await echecsRecents(email)) >= VERROU_ECHECS) {
+          await journaliserEvenement(contexteSso(ctx.headers), {
+            action: "connexion_refusee",
+            ressource: "connexion_locale_verrou",
+            details: { email: email.toLowerCase(), raison: "verrouillage" },
+          });
+          throw new APIError("TOO_MANY_REQUESTS", {
+            message: "Trop d'essais : réessayez dans quinze minutes.",
+            code: "VERROUILLE",
+          });
+        }
+      }
+      if (CHEMINS_DOUBLE_AUTHENTIFICATION.has(ctx.path)) {
+        // Pas d'« appareil de confiance » : le code est demandé à chaque connexion.
+        const corps = ctx.body as Record<string, unknown> | undefined;
+        if (corps?.["trustDevice"]) {
+          throw new APIError("BAD_REQUEST", {
+            message: "Appareil de confiance non disponible.",
+            code: "APPAREIL_DE_CONFIANCE",
+          });
+        }
+      }
+      if (ctx.path === "/reset-password" || ctx.path === "/change-password") {
+        const refus = await refusMotDePasse(lireChaine(ctx.body, "newPassword") ?? "");
+        if (refus) {
+          throw new APIError("BAD_REQUEST", {
+            message: MESSAGES_REFUS_MOT_DE_PASSE[refus],
+            code: `MOT_DE_PASSE_${refus.toUpperCase()}`,
+          });
+        }
+      }
+    }),
+    after: createAuthMiddleware(async (ctx) => {
+      const echec = ctx.context.returned instanceof APIError;
+      if (ctx.path === CHEMIN_CONNEXION_LOCALE && echec) {
+        const erreur = ctx.context.returned as APIError;
+        if (erreur.body?.code !== "VERROUILLE") {
+          await journaliserEvenement(contexteSso(ctx.headers), {
+            action: "connexion_refusee",
+            ressource: "connexion_locale",
+            details: {
+              email: (lireChaine(ctx.body, "email") ?? "").toLowerCase(),
+              raison: "identifiants",
+            },
+          });
+        }
+      }
+      if (CHEMINS_DOUBLE_AUTHENTIFICATION.has(ctx.path) && echec) {
+        await journaliserEvenement(contexteSso(ctx.headers), {
+          action: "connexion_refusee",
+          ressource: "double_authentification",
+          details: {
+            raison: (ctx.context.returned as APIError).body?.code ?? "code_invalide",
+          },
+        });
+      }
+      if (ctx.path === "/change-password" && !echec && ctx.context.session) {
+        await journaliserEvenement(contexteSso(ctx.headers), {
+          action: "modification",
+          ressource: "mot_de_passe",
+          ressourceId: ctx.context.session.user.id,
+          details: { evenement: "mot_de_passe_modifie" },
+        });
+      }
+      if (ctx.path === "/two-factor/verify-totp" && !echec && ctx.context.session) {
+        // Fin de l'enrôlement (première vérification) : journalisée une fois.
+        const compte = ctx.context.session.user as { id: string; twoFactorEnabled?: boolean };
+        if (!compte.twoFactorEnabled) {
+          await journaliserEvenement(contexteSso(ctx.headers), {
+            action: "modification",
+            ressource: "double_authentification",
+            ressourceId: compte.id,
+            details: { evenement: "activee" },
+          });
+        }
+      }
+    }),
   },
   onAPIError: {
     errorURL: "/connexion/erreur",
   },
   databaseHooks: {
+    account: {
+      create: {
+        /**
+         * GU-6 : un seul moyen de connexion par compte. Un mot de passe n'est
+         * enregistré que pour un compte local ; un compte local ne se lie
+         * jamais à Microsoft. Toute création de compte passe par ici.
+         */
+        before: async (account) => {
+          const fiche = await methodeDe(account.userId);
+          const local = fiche?.methodeConnexion === "local";
+          if ((account.providerId === "credential") !== local) {
+            throw new APIError("FORBIDDEN", {
+              message: "Méthode de connexion non autorisée pour ce compte.",
+              code: "METHODE_CONNEXION",
+            });
+          }
+        },
+      },
+    },
     user: {
       create: {
         /**
@@ -170,8 +417,20 @@ export const auth = betterAuth({
          * sans rôle : la personne retombe sur « compte en attente ».
          */
         after: async (session, ctx) => {
+          // Connexion par mot de passe d'un compte à double authentification :
+          // better-auth crée puis supprime une session provisoire en attendant
+          // le code. Seule la session définitive est journalisée.
+          if (ctx?.path === CHEMIN_CONNEXION_LOCALE) {
+            const compte = await clientPourAdaptateurAuth().authUser.findUnique({
+              where: { id: session.userId },
+              select: { twoFactorEnabled: true },
+            });
+            if (compte?.twoFactorEnabled) {
+              return;
+            }
+          }
           const contexte = contexteSso(ctx?.headers);
-          const selection = { id: true, ...SELECTION_DROITS } as const;
+          const selection = { id: true, methodeConnexion: true, ...SELECTION_DROITS } as const;
           const utilisateur = await transactionPour(contexte, async (tx) => {
             const existant = await tx.utilisateur.findUnique({
               where: { id: session.userId },
@@ -211,6 +470,9 @@ export const auth = betterAuth({
               select: selection,
             });
           });
+          // Une seule méthode par compte (GU-6) : elle dit par où la personne est entrée.
+          const fournisseur =
+            utilisateur.methodeConnexion === "local" ? FOURNISSEUR_LOCAL : FOURNISSEUR_SSO;
           // Compte en attente (sans rôle) : contexte sans droit, qui suffit à écrire dans le journal.
           const droits = droitsDeFiche(utilisateur);
           await journaliserEvenement(
@@ -230,7 +492,7 @@ export const auth = betterAuth({
               details: {
                 actif: utilisateur.actif,
                 roles: droits.roles,
-                fournisseur: FOURNISSEUR_SSO,
+                fournisseur,
               },
             },
           );
@@ -257,6 +519,14 @@ export const auth = betterAuth({
           }),
         },
       ],
+    }),
+    twoFactor({
+      issuer: "Groupe Z",
+      schema: { twoFactor: { modelName: "authTwoFactor" } },
+      // Défi de double authentification : 5 minutes après le mot de passe.
+      twoFactorCookieMaxAge: 300,
+      accountLockout: { enabled: true, maxFailedAttempts: 5, durationSeconds: 900 },
+      backupCodeOptions: { amount: 10, length: 10 },
     }),
     nextCookies(),
   ],

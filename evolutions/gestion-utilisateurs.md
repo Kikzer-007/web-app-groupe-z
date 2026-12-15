@@ -80,8 +80,8 @@ Les modules à venir (espace client, bons, pièces manquantes, Asana…) s'ajout
 
 ## Questions encore ouvertes
 
-- **GU-4** : qui crée les comptes et ajoute des entités : l'administrateur seul, ou aussi la direction ?
+- **GU-4** : qui crée les comptes et ajoute des entités : l'administrateur seul, ou aussi la direction ? Réponse (15.12.2026) : l'administrateur seul.
 - **GU-5** : fréquence de la revue des accès et destinataire.
-- **GU-6** : un compte a-t-il **une seule** méthode de connexion, choisie à la création (proposition : oui, Microsoft pour toute adresse du tenant, compte local sinon), ou un collaborateur Microsoft peut-il aussi avoir un mot de passe local ?
+- **GU-6** : un compte a-t-il **une seule** méthode de connexion, choisie à la création (proposition : oui, Microsoft pour toute adresse du tenant, compte local sinon), ou un collaborateur Microsoft peut-il aussi avoir un mot de passe local ? Réponse (15.12.2026) : une seule méthode, selon la proposition ; codé à l'étape 0.8 du lot 0.
 - **GU-7** : confirmer les deux propositions ci-dessus : modules donnés pour tout le groupe (et limités par les entités), ajout d'entité réservé à l'administrateur.
 - **GU-8** : faut-il ce module **avant** l'espace client (lot 3B), ce qui avance le travail sur la connexion locale, ou après ?

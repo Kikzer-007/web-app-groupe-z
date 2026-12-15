@@ -7,7 +7,7 @@ export type Message = {
 };
 
 export type ResultatEnvoi = {
-  fournisseur: "journal" | "microsoft-graph";
+  fournisseur: "journal" | "fichier" | "microsoft-graph";
   /** Identifiant renvoyé par le fournisseur, quand il en donne un. */
   identifiant?: string;
 };
