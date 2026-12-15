@@ -61,7 +61,7 @@ export default async function PageTaches({ searchParams }: Props) {
         </p>
       ) : null}
 
-      <Card>
+      <Card id="nouvelle-tache" className="scroll-mt-24">
         <CardHeader>
           <CardTitle>Nouvelle tâche</CardTitle>
           <CardDescription>
