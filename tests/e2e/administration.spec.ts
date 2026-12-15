@@ -12,7 +12,12 @@ test("un administrateur accorde puis retire une permission individuelle", async 
   await attendreAccueil(page, "Alex");
 
   await page.getByRole("link", { name: "Administration" }).click();
-  await page.getByRole("link", { name: "Collaborateurs" }).click();
+  // Le menu a aussi « Collaborateurs » (l'annuaire, étape 0.7) : la carte de l'administration.
+  await page
+    .getByRole("main")
+    .getByRole("link", { name: /^Collaborateurs/ })
+    .click();
+  await expect(page).toHaveURL(/\/administration\/utilisateurs$/);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Collaborateurs");
   await expect(page.getByRole("row", { name: /Direction Dominique/ })).toBeVisible();
 
@@ -39,7 +44,10 @@ test("un administrateur accorde puis retire une permission individuelle", async 
   await expect(liste).toContainText("par Alex Admin");
 
   // La liste signale la permission supplémentaire.
-  await page.getByRole("link", { name: "Collaborateurs" }).click();
+  await page
+    .getByRole("navigation", { name: "Fil d'Ariane" })
+    .getByRole("link", { name: "Collaborateurs" })
+    .click();
   await expect(page.getByRole("row", { name: /Direction Dominique/ })).toContainText(
     "+1 permission",
   );

@@ -27,6 +27,7 @@ type PermissionFonctionnelle = keyof typeof CATALOGUE_PERMISSIONS;
 export const PERIMETRES_ADMIS: Readonly<Partial<Record<CodeModule, readonly Perimetre[]>>> = {
   clients: ["entite", "clients_attribues", "propre"],
   administration: ["entite", "tout"],
+  collaborateurs: ["propre", "equipe", "entite", "tout"],
 };
 
 export const LIBELLES_PERIMETRES: Readonly<Record<Perimetre, string>> = {

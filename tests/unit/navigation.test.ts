@@ -13,6 +13,7 @@ describe("construireMenu", () => {
       "Mes tâches",
       "Pipeline",
       "Échéances",
+      "Collaborateurs",
       "Courtage",
     ]);
   });
@@ -24,6 +25,7 @@ describe("construireMenu", () => {
       "Pipeline",
       "Échéances",
       "Validation",
+      "Collaborateurs",
       "Fiduciaire",
     ]);
   });
@@ -34,6 +36,7 @@ describe("construireMenu", () => {
       "Mes tâches",
       "Pipeline",
       "Échéances",
+      "Collaborateurs",
       "Informatique",
     ]);
   });
@@ -48,6 +51,7 @@ describe("construireMenu", () => {
       "Mes tâches",
       "Pipeline",
       "Échéances",
+      "Collaborateurs",
       "Courtage",
       "Fiduciaire",
       "Informatique",
@@ -60,6 +64,7 @@ describe("construireMenu", () => {
   it("l'administrateur voit le journal et l'administration, aucune entité", () => {
     expect(libelles(construireMenu(acteurDeDepart("administrateur", [])))).toEqual([
       "Accueil",
+      "Collaborateurs",
       "Journal d'audit",
       "Administration",
       "Accès du groupe",

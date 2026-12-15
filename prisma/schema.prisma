@@ -267,6 +267,13 @@ model Utilisateur {
   affiliationsModifiees      AffiliationSociale[]    @relation("AffiliationModifiePar")
   piecesPermanentesModifiees PiecePermanente[]       @relation("PiecePermanenteModifiePar")
   equipesDirigees            Equipe[]                @relation("EquipeResponsable")
+  collaborateur              Collaborateur?          @relation("CollaborateurUtilisateur")
+  subordonnes                Collaborateur[]         @relation("CollaborateurSuperieur")
+  collaborateursModifies     Collaborateur[]         @relation("CollaborateurModifiePar")
+  competencesEvaluees        Competence[]            @relation("CompetenceEvalueePar")
+  coutsHorairesSaisis        CoutHoraire[]           @relation("CoutHoraireSaisiPar")
+  absencesSaisies            Absence[]               @relation("AbsenceSaisiePar")
+  contratsSaisis             CollaborateurContrat[]  @relation("ContratSaisiPar")
   accesModifies              Acces[]                 @relation("AccesModifiePar")
 
   @@map("utilisateur")
@@ -1590,6 +1597,8 @@ model Equipe {
   entite      Entite       @relation(fields: [entiteId], references: [id], onDelete: Restrict)
   responsable Utilisateur? @relation("EquipeResponsable", fields: [responsableId], references: [id], onDelete: SetNull)
 
+  membres Collaborateur[]
+
   @@unique([entiteId, libelle])
   @@index([responsableId])
   @@map("equipe")
@@ -1617,6 +1626,8 @@ model Prestation {
 
   entite Entite @relation(fields: [entiteId], references: [id], onDelete: Restrict)
 
+  competences Competence[]
+
   @@index([entiteId, actif, ordre])
   @@map("prestation")
 }
@@ -1631,6 +1642,8 @@ model NiveauCompetence {
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @updatedAt @map("updated_at")
 
+  competences Competence[]
+
   @@map("niveau_competence")
 }
 
@@ -1642,4 +1655,133 @@ model Canton {
   clients Client[]
 
   @@map("canton")
+}
+
+// ---------------------------------------------------------------------------
+// Collaborateurs (FMS lot 0, étape 0.7). Une fiche par utilisateur, créée par
+// trigger ; visibilité par permission et par périmètre du module
+// « collaborateurs » (voir la migration `collaborateurs`).
+// ---------------------------------------------------------------------------
+
+enum StatutCollaborateur {
+  actif
+  absent_longue_duree
+  sorti
+}
+
+/// Fiche collaborateur (annuaire).
+model Collaborateur {
+  id            String              @id @default(uuid(7))
+  utilisateurId String              @unique @map("utilisateur_id")
+  fonction      String?
+  equipeId      String?             @map("equipe_id")
+  superieurId   String?             @map("superieur_id")
+  statut        StatutCollaborateur @default(actif)
+  modifieParId  String?             @map("modifie_par_id")
+  createdAt     DateTime            @default(now()) @map("created_at")
+  updatedAt     DateTime            @updatedAt @map("updated_at")
+
+  utilisateur Utilisateur  @relation("CollaborateurUtilisateur", fields: [utilisateurId], references: [id], onDelete: Cascade)
+  equipe      Equipe?      @relation(fields: [equipeId], references: [id], onDelete: SetNull)
+  superieur   Utilisateur? @relation("CollaborateurSuperieur", fields: [superieurId], references: [id], onDelete: SetNull)
+  modifiePar  Utilisateur? @relation("CollaborateurModifiePar", fields: [modifieParId], references: [id], onDelete: SetNull)
+
+  contrats      CollaborateurContrat[]
+  coutsHoraires CoutHoraire[]
+  competences   Competence[]
+  absences      Absence[]
+
+  @@index([equipeId])
+  @@index([superieurId])
+  @@map("collaborateur")
+}
+
+/// Contrat (données RH) : une ligne par période.
+model CollaborateurContrat {
+  id              String    @id @default(uuid(7))
+  collaborateurId String    @map("collaborateur_id")
+  dateEntree      DateTime  @map("date_entree") @db.Date
+  dateSortie      DateTime? @map("date_sortie") @db.Date
+  /// Taux d'activité en pour cent (1 à 100).
+  tauxActivite    Int       @map("taux_activite")
+  heuresHebdo     Decimal?  @map("heures_hebdo") @db.Decimal(4, 1)
+  saisiParId      String?   @map("saisi_par_id")
+  createdAt       DateTime  @default(now()) @map("created_at")
+  updatedAt       DateTime  @updatedAt @map("updated_at")
+
+  collaborateur Collaborateur @relation(fields: [collaborateurId], references: [id], onDelete: Cascade)
+  saisiPar      Utilisateur?  @relation("ContratSaisiPar", fields: [saisiParId], references: [id], onDelete: SetNull)
+
+  @@index([collaborateurId, dateEntree])
+  @@map("collaborateur_contrat")
+}
+
+/// Coût horaire (CHF), saisi par la direction ; chaque lecture est journalisée.
+model CoutHoraire {
+  id              String    @id @default(uuid(7))
+  collaborateurId String    @map("collaborateur_id")
+  valeur          Decimal   @db.Decimal(8, 2)
+  valableDu       DateTime  @map("valable_du") @db.Date
+  valableAu       DateTime? @map("valable_au") @db.Date
+  motif           String
+  saisiParId      String?   @map("saisi_par_id")
+  createdAt       DateTime  @default(now()) @map("created_at")
+  updatedAt       DateTime  @updatedAt @map("updated_at")
+
+  collaborateur Collaborateur @relation(fields: [collaborateurId], references: [id], onDelete: Cascade)
+  saisiPar      Utilisateur?  @relation("CoutHoraireSaisiPar", fields: [saisiParId], references: [id], onDelete: SetNull)
+
+  @@index([collaborateurId, valableDu])
+  @@map("cout_horaire")
+}
+
+/// Niveau d'un collaborateur sur une prestation.
+model Competence {
+  id              String   @id @default(uuid(7))
+  collaborateurId String   @map("collaborateur_id")
+  prestationId    String   @map("prestation_id")
+  niveauId        String   @map("niveau_id")
+  evalueParId     String?  @map("evalue_par_id")
+  evalueLe        DateTime @default(now()) @map("evalue_le")
+  createdAt       DateTime @default(now()) @map("created_at")
+  updatedAt       DateTime @updatedAt @map("updated_at")
+
+  collaborateur Collaborateur    @relation(fields: [collaborateurId], references: [id], onDelete: Cascade)
+  prestation    Prestation       @relation(fields: [prestationId], references: [id], onDelete: Restrict)
+  niveau        NiveauCompetence @relation(fields: [niveauId], references: [id], onDelete: Restrict)
+  evaluePar     Utilisateur?     @relation("CompetenceEvalueePar", fields: [evalueParId], references: [id], onDelete: SetNull)
+
+  @@unique([collaborateurId, prestationId])
+  @@index([prestationId])
+  @@map("competence")
+}
+
+enum TypeAbsence {
+  vacances
+  formation
+  service
+  maladie
+  autre
+}
+
+/// Absence. Le type est réservé aux RH et à l'intéressé (une maladie est une
+/// donnée de santé) ; les collègues voient « absent » par `app_absences_publiques`.
+model Absence {
+  id              String      @id @default(uuid(7))
+  collaborateurId String      @map("collaborateur_id")
+  du              DateTime    @db.Date
+  au              DateTime    @db.Date
+  /// Taux d'absence en pour cent (100 = toute la journée).
+  taux            Int         @default(100)
+  type            TypeAbsence
+  saisieParId     String?     @map("saisie_par_id")
+  createdAt       DateTime    @default(now()) @map("created_at")
+  updatedAt       DateTime    @updatedAt @map("updated_at")
+
+  collaborateur Collaborateur @relation(fields: [collaborateurId], references: [id], onDelete: Cascade)
+  saisiePar     Utilisateur?  @relation("AbsenceSaisiePar", fields: [saisieParId], references: [id], onDelete: SetNull)
+
+  @@index([collaborateurId, du])
+  @@index([du, au])
+  @@map("absence")
 }

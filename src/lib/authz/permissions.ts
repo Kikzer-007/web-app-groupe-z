@@ -18,6 +18,14 @@ export type Permission =
   | "utilisateur.gerer"
   | "role.gerer"
   | "referentiel.gerer"
+  | "collaborateur.consulter"
+  | "collaborateur.modifier"
+  | "collaborateur.rh.consulter"
+  | "collaborateur.rh.modifier"
+  | "cout_horaire.consulter"
+  | "cout_horaire.modifier"
+  | "competence.consulter"
+  | "competence.modifier"
   | "audit.lire"
   | "audit.lire_tout"
   | "activite.gerer"
@@ -152,6 +160,9 @@ const METIER: readonly Permission[] = [
   "opportunite.gerer",
   "echeance.gerer",
   "piece.demander",
+  // FMS lot 0, étape 0.7 : annuaire et compétences, pour tous.
+  "collaborateur.consulter",
+  "competence.consulter",
 ];
 
 export const ROLES_DE_DEPART: Readonly<Record<CodeRoleDepart, readonly Permission[]>> = {
@@ -175,6 +186,13 @@ export const ROLES_DE_DEPART: Readonly<Record<CodeRoleDepart, readonly Permissio
     "rubrique.gerer",
     "acces.gerer",
     "referentiel.gerer",
+    // Étape 0.7 : la direction tient les fiches collaborateurs (L0-4).
+    "collaborateur.modifier",
+    "collaborateur.rh.consulter",
+    "collaborateur.rh.modifier",
+    "cout_horaire.consulter",
+    "cout_horaire.modifier",
+    "competence.modifier",
   ],
   administrateur: [
     "utilisateur.lire",
@@ -190,6 +208,8 @@ export const ROLES_DE_DEPART: Readonly<Record<CodeRoleDepart, readonly Permissio
     "acces.gerer",
     "acces.interne",
     "referentiel.gerer",
+    "collaborateur.consulter",
+    "competence.consulter",
   ],
 };
 
@@ -210,6 +230,12 @@ export const PERIMETRES_DE_DEPART: Readonly<
   fiduciaire: [],
   informaticien: [],
   back_office: [],
-  direction: [{ module: "administration", perimetre: "tout" }],
-  administrateur: [{ module: "administration", perimetre: "tout" }],
+  direction: [
+    { module: "administration", perimetre: "tout" },
+    { module: "collaborateurs", perimetre: "tout" },
+  ],
+  administrateur: [
+    { module: "administration", perimetre: "tout" },
+    { module: "collaborateurs", perimetre: "tout" },
+  ],
 };

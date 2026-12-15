@@ -6,6 +6,7 @@ import {
   Calculator,
   CalendarDays,
   ClipboardCheck,
+  Contact,
   FolderCheck,
   ListTree,
   KeyRound,
@@ -37,6 +38,7 @@ const ICONES = {
   validation: ClipboardCheck,
   rubriques: FolderCheck,
   referentiels: ListTree,
+  collaborateurs: Contact,
   acces: KeyRound,
 } as const;
 
