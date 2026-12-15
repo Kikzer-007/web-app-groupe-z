@@ -14,6 +14,7 @@ import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select"
 import { Textarea } from "@/components/ui/textarea";
 import { ENTITES_UI, ORDRE_ENTITES } from "@/lib/auth/libelles";
 import { LIBELLES_RAISON_DOUBLON, type CandidatDoublon } from "@/lib/clients/doublons";
+import { CANTONS_PAR_LIBELLE } from "@/lib/referentiels/cantons";
 import {
   LIBELLES_FORME_JURIDIQUE,
   LIBELLES_LANGUE,
@@ -313,9 +314,25 @@ export function FormulaireOuverture({
             {champTexte("adresseRue", "Rue", { autoComplete: "address-line1", max: 120 })}
             {champTexte("adresseNumero", "N°", { max: 10 })}
           </div>
-          <div className="grid gap-4 md:grid-cols-[1fr_3fr]">
+          <div className="grid gap-4 md:grid-cols-[1fr_2fr_2fr]">
             {champTexte("npa", "NPA", { autoComplete: "postal-code", max: 10 })}
             {champTexte("localite", "Localité", { autoComplete: "address-level2", max: 80 })}
+            <Champ id={`${prefixe}-canton`} libelle="Canton" erreur={erreurs["canton"]}>
+              <NativeSelect
+                id={`${prefixe}-canton`}
+                name="canton"
+                value={valeurs["canton"] ?? ""}
+                onChange={maj("canton")}
+                className="w-full"
+              >
+                <NativeSelectOption value="">—</NativeSelectOption>
+                {CANTONS_PAR_LIBELLE.map((c) => (
+                  <NativeSelectOption key={c.code} value={c.code}>
+                    {c.libelle}
+                  </NativeSelectOption>
+                ))}
+              </NativeSelect>
+            </Champ>
           </div>
           <div className="grid gap-4 md:grid-cols-2">
             {champTexte("pays", "Pays (code à deux lettres)", { autoComplete: "country", max: 2 })}

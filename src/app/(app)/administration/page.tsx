@@ -6,6 +6,7 @@ import {
   ClipboardCheck,
   Grid3x3,
   KeyRound,
+  ListTree,
   CalendarClock,
   FolderCheck,
   ShieldCheck,
@@ -25,6 +26,7 @@ export default async function PageAdministration() {
   const peutLireOrdres = utilisateur.permissions.includes("sync.lire");
   const peutGererRubriques = utilisateur.permissions.includes("rubrique.gerer");
   const peutGererRoles = utilisateur.permissions.includes("role.gerer");
+  const peutGererReferentiels = utilisateur.permissions.includes("referentiel.gerer");
   const [total, enAttente] = await Promise.all([
     db.utilisateur.count(),
     db.utilisateur.count({
@@ -132,6 +134,24 @@ export default async function PageAdministration() {
                   <CardDescription>
                     Activer ou désactiver un module pour toute l&apos;organisation.
                   </CardDescription>
+                </CardHeader>
+              </Card>
+            </Link>
+          </li>
+        ) : null}
+        {peutGererReferentiels ? (
+          <li>
+            <Link
+              href="/administration/referentiels"
+              className="focus-visible:ring-ring block rounded-xl focus-visible:ring-2 focus-visible:outline-none"
+            >
+              <Card className="hover:bg-muted/50 h-full transition-colors">
+                <CardHeader>
+                  <CardTitle className="flex items-center gap-2">
+                    <ListTree className="size-4" aria-hidden="true" />
+                    Référentiels
+                  </CardTitle>
+                  <CardDescription>Équipes, prestations et niveaux de compétence.</CardDescription>
                 </CardHeader>
               </Card>
             </Link>

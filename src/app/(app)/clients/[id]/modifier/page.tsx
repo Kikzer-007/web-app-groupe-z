@@ -42,6 +42,7 @@ export default async function PageModifierClient({ params }: { params: Promise<{
     adresseComplement: texte(client.adresseComplement),
     npa: texte(client.npa),
     localite: texte(client.localite),
+    canton: texte(client.canton),
     pays: client.pays,
     langue: client.langue,
     remarques: texte(client.remarques),

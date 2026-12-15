@@ -43,6 +43,8 @@ model Entite {
 
   roles        RoleEntite[]
   utilisateurs UtilisateurEntite[]
+  equipes      Equipe[]
+  prestations  Prestation[]
   affectations Affectation[]
   journal      JournalAudit[]
 
@@ -264,6 +266,7 @@ model Utilisateur {
   donneesEntrepriseModifiees DonneesEntreprise[]     @relation("DonneesEntrepriseModifiePar")
   affiliationsModifiees      AffiliationSociale[]    @relation("AffiliationModifiePar")
   piecesPermanentesModifiees PiecePermanente[]       @relation("PiecePermanenteModifiePar")
+  equipesDirigees            Equipe[]                @relation("EquipeResponsable")
   accesModifies              Acces[]                 @relation("AccesModifiePar")
 
   @@map("utilisateur")
@@ -375,8 +378,13 @@ enum FormeJuridique {
   sarl
   sa
   snc
+  societe_commandite
+  societe_commandite_actions
+  cooperative
   association
   fondation
+  succursale
+  entreprise_publique
   autre
 }
 
@@ -407,6 +415,8 @@ model Client {
   /// Numéro IDE normalisé « CHE-123.456.789 », chiffre de contrôle vérifié par l'application.
   ide            String?         @unique
   formeJuridique FormeJuridique? @map("forme_juridique")
+  /// Canton du siège ou du domicile (facultatif, FMS lot 0).
+  canton         String?
 
   // Coordonnées
   email             String?
@@ -427,6 +437,7 @@ model Client {
   creePar              Utilisateur?         @relation("ClientCreePar", fields: [creeParId], references: [id], onDelete: SetNull)
   affectations         Affectation[]
   entites              ClientEntite[]
+  cantonRef            Canton?              @relation(fields: [canton], references: [code], onDelete: Restrict)
   liensSource          ClientLien[]         @relation("LienSource")
   liensCible           ClientLien[]         @relation("LienCible")
   identifiantsExternes IdentifiantExterne[]
@@ -1559,4 +1570,76 @@ model AuthVerification {
 
   @@index([identifier])
   @@map("auth_verification")
+}
+
+// ---------------------------------------------------------------------------
+// Référentiels (FMS lot 0, étape 0.6) : lus par tous, tenus avec
+// `referentiel.gerer`.
+// ---------------------------------------------------------------------------
+
+/// Équipe d'une entité (le département est l'entité, D4).
+model Equipe {
+  id            String   @id @default(uuid(7))
+  entiteId      String   @map("entite_id")
+  libelle       String
+  responsableId String?  @map("responsable_id")
+  actif         Boolean  @default(true)
+  createdAt     DateTime @default(now()) @map("created_at")
+  updatedAt     DateTime @updatedAt @map("updated_at")
+
+  entite      Entite       @relation(fields: [entiteId], references: [id], onDelete: Restrict)
+  responsable Utilisateur? @relation("EquipeResponsable", fields: [responsableId], references: [id], onDelete: SetNull)
+
+  @@unique([entiteId, libelle])
+  @@index([responsableId])
+  @@map("equipe")
+}
+
+enum UnitePrestation {
+  heure
+  forfait
+}
+
+/// Prestation vendue par une entité : compétences (lot 0), puis mandats,
+/// temps et budgets.
+model Prestation {
+  id                String          @id @default(uuid(7))
+  code              String          @unique
+  libelle           String
+  entiteId          String          @map("entite_id")
+  unite             UnitePrestation @default(heure)
+  /// Tarif horaire de vente par défaut, en CHF.
+  tarifHoraireVente Decimal?        @map("tarif_horaire_vente") @db.Decimal(8, 2)
+  ordre             Int             @default(0)
+  actif             Boolean         @default(true)
+  createdAt         DateTime        @default(now()) @map("created_at")
+  updatedAt         DateTime        @updatedAt @map("updated_at")
+
+  entite Entite @relation(fields: [entiteId], references: [id], onDelete: Restrict)
+
+  @@index([entiteId, actif, ordre])
+  @@map("prestation")
+}
+
+/// Niveau de compétence d'un collaborateur sur une prestation (rang croissant).
+model NiveauCompetence {
+  id        String   @id @default(uuid(7))
+  code      String   @unique
+  libelle   String
+  rang      Int      @unique
+  actif     Boolean  @default(true)
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@map("niveau_competence")
+}
+
+/// Les 26 cantons suisses (abréviations officielles).
+model Canton {
+  code    String @id
+  libelle String
+
+  clients Client[]
+
+  @@map("canton")
 }

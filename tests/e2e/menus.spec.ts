@@ -76,6 +76,7 @@ test("la direction voit les trois entités, le journal, les règles et les pièc
     "Journal d'audit",
     "Règles d'automatisation",
     "Pièces du dossier permanent",
+    "Référentiels",
   ]);
 });
 

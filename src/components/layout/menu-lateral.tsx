@@ -7,6 +7,7 @@ import {
   CalendarDays,
   ClipboardCheck,
   FolderCheck,
+  ListTree,
   KeyRound,
   Home,
   KanbanSquare,
@@ -35,6 +36,7 @@ const ICONES = {
   echeances: CalendarDays,
   validation: ClipboardCheck,
   rubriques: FolderCheck,
+  referentiels: ListTree,
   acces: KeyRound,
 } as const;
 

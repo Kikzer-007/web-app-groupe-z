@@ -97,8 +97,13 @@ export const LIBELLES_FORME_JURIDIQUE: Readonly<Record<FormeJuridique, string>> 
   sarl: "Sàrl",
   sa: "SA",
   snc: "SNC",
+  societe_commandite: "Société en commandite",
+  societe_commandite_actions: "Société en commandite par actions",
+  cooperative: "Société coopérative",
   association: "Association",
   fondation: "Fondation",
+  succursale: "Succursale",
+  entreprise_publique: "Entreprise publique",
   autre: "Autre",
 };
 
