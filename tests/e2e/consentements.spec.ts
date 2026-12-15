@@ -28,7 +28,11 @@ test("un courtier crée un consentement, imprime le PDF, enregistre la signature
   await expect(enTete).toContainText("Aucun consentement");
 
   // Création depuis l'onglet Consentements.
-  await page.getByRole("link", { name: "Consentements" }).click();
+  await page
+    .getByRole("navigation", { name: "Sections de la fiche" })
+    .getByRole("link", { name: "Confidentialité" })
+    .click();
+  await page.getByRole("link", { name: "Consentements", exact: true }).click();
   await page.getByLabel("Texte").selectOption("traitement_donnees");
   await page.getByRole("button", { name: "Créer le consentement" }).click();
   await expect(page.getByRole("status")).toContainText("Consentement créé");

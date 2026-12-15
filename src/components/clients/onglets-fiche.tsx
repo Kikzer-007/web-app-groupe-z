@@ -1,16 +1,14 @@
 import Link from "next/link";
 import type { EntiteCode } from "@/generated/prisma/enums";
-import { ENTITES_UI } from "@/lib/auth/libelles";
-import { LIBELLES_ONGLET, ONGLETS, type Onglet } from "@/lib/clients/schema-fiche";
+import { groupeDe, groupesVisibles } from "@/lib/clients/onglets";
+import { LIBELLES_ONGLET, type Onglet } from "@/lib/clients/schema-fiche";
 import { cn } from "@/lib/utils";
 
-const COULEUR: Record<EntiteCode, string> = {
-  courtage: "border-b-courtage text-courtage",
-  fiduciaire: "border-b-fiduciaire text-fiduciaire",
-  informatique: "border-b-informatique text-informatique",
-};
-
-/** Onglets de la fiche : liens réels (paramètre d'URL), l'onglet courant porte aria-current. */
+/**
+ * Onglets de la fiche (refonte UX) : 5 groupes en pastilles, puis les
+ * sous-sections du groupe ouvert. Liens réels (paramètre d'URL) ; l'onglet et
+ * le groupe courants portent aria-current.
+ */
 export function OngletsFiche({
   clientId,
   courant,
@@ -20,30 +18,58 @@ export function OngletsFiche({
   courant: Onglet;
   entites: readonly EntiteCode[];
 }) {
-  const visibles = ONGLETS.filter((o) => !(o in ENTITES_UI) || entites.includes(o as EntiteCode));
+  const groupes = groupesVisibles(entites);
+  const groupeCourant = groupeDe(courant);
+  const ouvert = groupes.find((g) => g.code === groupeCourant);
+  // Les services montrent toujours le nom de l'entité ; les autres groupes, dès deux sections.
+  const sousOnglets =
+    ouvert && (ouvert.code === "services" || ouvert.onglets.length > 1) ? ouvert.onglets : [];
   return (
-    <nav aria-label="Sections de la fiche" className="border-border border-b">
-      <ul className="-mb-px flex flex-wrap gap-1">
-        {visibles.map((o) => {
-          const actif = o === courant;
-          const entite = o in ENTITES_UI ? (o as EntiteCode) : null;
+    <nav aria-label="Sections de la fiche" className="space-y-3">
+      <ul className="flex w-fit max-w-full flex-wrap gap-1 rounded-full bg-white p-1 shadow-[0_1px_2px_rgba(0,0,0,0.04)] ring-1 ring-black/5">
+        {groupes.map((g) => {
+          const actif = g.code === groupeCourant;
           return (
-            <li key={o}>
+            <li key={g.code}>
               <Link
-                href={`/clients/${clientId}?onglet=${o}`}
+                href={`/clients/${clientId}?onglet=${g.onglets[0]}`}
                 aria-current={actif ? "page" : undefined}
                 className={cn(
-                  "inline-block border-b-2 border-transparent px-3 py-2 text-sm font-medium",
-                  "hover:bg-muted focus-visible:bg-muted rounded-t-md",
-                  actif && (entite ? COULEUR[entite] : "border-b-action text-action"),
+                  "inline-block rounded-full px-4 py-1.5 text-sm font-medium transition-colors",
+                  actif
+                    ? "bg-(--module-clients) text-white"
+                    : "text-muted-foreground hover:text-foreground hover:bg-muted",
                 )}
               >
-                {LIBELLES_ONGLET[o]}
+                {g.libelle}
               </Link>
             </li>
           );
         })}
       </ul>
+      {sousOnglets.length > 0 ? (
+        <ul aria-label="Sous-sections" className="border-border flex flex-wrap gap-4 border-b">
+          {sousOnglets.map((o) => {
+            const actif = o === courant;
+            return (
+              <li key={o}>
+                <Link
+                  href={`/clients/${clientId}?onglet=${o}`}
+                  aria-current={actif ? "page" : undefined}
+                  className={cn(
+                    "-mb-px inline-block border-b-2 px-1 pb-2 text-sm font-medium",
+                    actif
+                      ? "border-(--module-clients) text-(--module-clients)"
+                      : "text-muted-foreground hover:text-foreground border-transparent",
+                  )}
+                >
+                  {LIBELLES_ONGLET[o]}
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
+      ) : null}
     </nav>
   );
 }

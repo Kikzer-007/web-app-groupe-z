@@ -27,7 +27,10 @@ test("un courtier ajoute une activité et une tâche sur une fiche, puis la trai
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(nom);
 
   // Activité d'entité depuis l'onglet Historique.
-  await page.getByRole("link", { name: "Historique" }).click();
+  await page
+    .getByRole("navigation", { name: "Sections de la fiche" })
+    .getByRole("link", { name: "Activité" })
+    .click();
   await page.getByLabel("Type d'activité").selectOption("appel");
   await page.getByLabel("Visibilité").selectOption("courtage");
   await page.getByLabel("Titre de l'activité").fill("Appel de suivi (e2e)");
@@ -90,7 +93,10 @@ test("un courtier ajoute une activité et une tâche sur une fiche, puis la trai
     .first()
     .getByRole("link")
     .click();
-  await autre.getByRole("link", { name: "Historique" }).click();
+  await autre
+    .getByRole("navigation", { name: "Sections de la fiche" })
+    .getByRole("link", { name: "Activité" })
+    .click();
   await expect(autre.getByText("Appel de suivi (e2e)")).toHaveCount(0);
   await autre.getByRole("link", { name: "Tâches", exact: true }).click();
   await expect(autre.getByText("Relancer la police (e2e)")).toHaveCount(0);

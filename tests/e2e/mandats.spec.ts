@@ -28,7 +28,7 @@ test("une fiduciaire crée un mandat, l'active et règle prestations et équipe"
   await ouvrirClient(page, "Z-000017");
   await page
     .getByRole("navigation", { name: "Sections de la fiche" })
-    .getByRole("link", { name: "Fiduciaire" })
+    .getByRole("link", { name: "Services" })
     .click();
   await expect(page.getByText("Aucun mandat en cours.")).toBeVisible();
   await page.getByRole("link", { name: "Créer un mandat" }).click();

@@ -56,3 +56,9 @@ export function nomCollaborateur(
 ): string {
   return personne ? `${personne.prenom} ${personne.nom}` : "Collaborateur d'une autre entité";
 }
+
+/** Deux initiales pour un avatar : « Wehrle et Soutter » → « WS », « Grace Romy » → « GR ». */
+export function initiales(nom: string): string {
+  const mots = nom.split(/\s+/).filter((m) => m.length > 2 || /^[A-ZÀ-Ý]/.test(m));
+  return ((mots[0]?.[0] ?? "") + (mots[1]?.[0] ?? "")).toUpperCase() || "?";
+}

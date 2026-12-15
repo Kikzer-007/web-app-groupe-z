@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { UserPlus } from "lucide-react";
+import { FenetreGuidee } from "@/components/ui/fenetre-guidee";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -160,17 +162,73 @@ export function ContactsFiche({
 
         {peutGerer ? (
           <>
-            <details className="border-border rounded-lg border p-3">
-              <summary className="cursor-pointer text-sm font-medium">Nouveau contact</summary>
-              <form action={actions.creer} className="mt-3 space-y-3">
-                <input type="hidden" name="clientId" value={clientId} />
-                <ChampsContact prefixe="nouveau" />
-                <LienContact prefixe="nouveau" />
-                <Button type="submit" variant="outline">
-                  Ajouter le contact
-                </Button>
-              </form>
-            </details>
+            <FenetreGuidee
+              libelleOuvrir="Ajouter un contact"
+              iconeOuvrir={<UserPlus aria-hidden="true" />}
+              titre="Nouveau contact"
+              action={actions.creer}
+              cache={<input type="hidden" name="clientId" value={clientId} />}
+              libelleValider="Ajouter le contact"
+              etapes={[
+                {
+                  titre: "Qui est-ce ?",
+                  explication: "Le nom suffit ; le reste peut être ajouté plus tard.",
+                  contenu: (
+                    <div className="grid gap-3 sm:grid-cols-2">
+                      <Champ prefixe="nouveau" nom="prenom" libelle="Prénom" />
+                      <Champ prefixe="nouveau" nom="nom" libelle="Nom" props={{ required: true }} />
+                      <div className="sm:col-span-2">
+                        <Champ prefixe="nouveau" nom="fonction" libelle="Fonction (facultatif)" />
+                      </div>
+                    </div>
+                  ),
+                },
+                {
+                  titre: "Comment le joindre ?",
+                  explication: "Tout est facultatif.",
+                  contenu: (
+                    <div className="grid gap-3 sm:grid-cols-2">
+                      <div className="sm:col-span-2">
+                        <Champ
+                          prefixe="nouveau"
+                          nom="email"
+                          libelle="E-mail"
+                          props={{ type: "email", maxLength: 200 }}
+                        />
+                      </div>
+                      <Champ
+                        prefixe="nouveau"
+                        nom="telephone"
+                        libelle="Téléphone"
+                        props={{ type: "tel", maxLength: 30 }}
+                      />
+                      <Champ
+                        prefixe="nouveau"
+                        nom="mobile"
+                        libelle="Mobile"
+                        props={{ type: "tel", maxLength: 30 }}
+                      />
+                      <ChoixLangue prefixe="nouveau" />
+                    </div>
+                  ),
+                },
+                {
+                  titre: "Quel est son rôle ?",
+                  explication: "Cela aide vos collègues à savoir qui appeler.",
+                  contenu: (
+                    <div className="space-y-4">
+                      <LienContact prefixe="nouveau" />
+                      <Champ
+                        prefixe="nouveau"
+                        nom="remarque"
+                        libelle="Remarque (facultatif)"
+                        props={{ maxLength: 500 }}
+                      />
+                    </div>
+                  ),
+                },
+              ]}
+            />
 
             <div className="border-border space-y-3 rounded-lg border p-3">
               <form method="get" className="flex flex-wrap items-end gap-2" role="search">
@@ -273,8 +331,20 @@ type Valeurs = {
   remarque: string | null;
 };
 
-function ChampsContact({ prefixe, valeurs }: { prefixe: string; valeurs?: Valeurs }) {
-  const champ = (nom: keyof Valeurs, libelle: string, props: Record<string, unknown> = {}) => (
+function Champ({
+  prefixe,
+  nom,
+  libelle,
+  valeurs,
+  props = {},
+}: {
+  prefixe: string;
+  nom: keyof Valeurs;
+  libelle: string;
+  valeurs?: Valeurs;
+  props?: Record<string, unknown>;
+}) {
+  return (
     <div className="space-y-1">
       <Label htmlFor={`${prefixe}-${nom}`}>{libelle}</Label>
       <Input
@@ -286,32 +356,36 @@ function ChampsContact({ prefixe, valeurs }: { prefixe: string; valeurs?: Valeur
       />
     </div>
   );
+}
+
+function ChoixLangue({ prefixe, valeurs }: { prefixe: string; valeurs?: Valeurs }) {
+  return (
+    <div className="space-y-1">
+      <Label htmlFor={`${prefixe}-langue`}>Langue</Label>
+      <NativeSelect id={`${prefixe}-langue`} name="langue" defaultValue={valeurs?.langue ?? "fr"}>
+        {LANGUES_CONTACT.map((l) => (
+          <NativeSelectOption key={l} value={l}>
+            {LIBELLES_LANGUE[l]}
+          </NativeSelectOption>
+        ))}
+      </NativeSelect>
+    </div>
+  );
+}
+
+function ChampsContact({ prefixe, valeurs }: { prefixe: string; valeurs?: Valeurs }) {
+  const v = { prefixe, valeurs };
   return (
     <div className="grid gap-3 md:grid-cols-3">
-      {champ("prenom", "Prénom")}
-      {champ("nom", "Nom", { required: true })}
-      {champ("fonction", "Fonction")}
-      {champ("email", "E-mail", { type: "email", maxLength: 200 })}
-      {champ("telephone", "Téléphone", { type: "tel", maxLength: 30 })}
-      {champ("mobile", "Mobile", { type: "tel", maxLength: 30 })}
-      <div className="space-y-1">
-        <Label htmlFor={`${prefixe}-langue`}>Langue</Label>
-        <NativeSelect id={`${prefixe}-langue`} name="langue" defaultValue={valeurs?.langue ?? "fr"}>
-          {LANGUES_CONTACT.map((l) => (
-            <NativeSelectOption key={l} value={l}>
-              {LIBELLES_LANGUE[l]}
-            </NativeSelectOption>
-          ))}
-        </NativeSelect>
-      </div>
-      <div className="space-y-1 md:col-span-2">
-        <Label htmlFor={`${prefixe}-remarque`}>Remarque</Label>
-        <Input
-          id={`${prefixe}-remarque`}
-          name="remarque"
-          defaultValue={valeurs?.remarque ?? ""}
-          maxLength={500}
-        />
+      <Champ {...v} nom="prenom" libelle="Prénom" />
+      <Champ {...v} nom="nom" libelle="Nom" props={{ required: true }} />
+      <Champ {...v} nom="fonction" libelle="Fonction" />
+      <Champ {...v} nom="email" libelle="E-mail" props={{ type: "email", maxLength: 200 }} />
+      <Champ {...v} nom="telephone" libelle="Téléphone" props={{ type: "tel", maxLength: 30 }} />
+      <Champ {...v} nom="mobile" libelle="Mobile" props={{ type: "tel", maxLength: 30 }} />
+      <ChoixLangue {...v} />
+      <div className="md:col-span-2">
+        <Champ {...v} nom="remarque" libelle="Remarque" props={{ maxLength: 500 }} />
       </div>
     </div>
   );
