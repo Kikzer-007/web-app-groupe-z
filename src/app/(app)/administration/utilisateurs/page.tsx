@@ -18,8 +18,13 @@ import { formaterDateHeure } from "@/lib/format";
 export const metadata: Metadata = { title: "Collaborateurs" };
 
 export default async function PageUtilisateurs() {
-  const { db } = await exiger("utilisateur.gerer", "/administration/utilisateurs");
+  const { db, utilisateur: acteur } = await exiger(
+    "utilisateur.gerer",
+    "/administration/utilisateurs",
+  );
   const utilisateurs = await db.utilisateur.findMany({
+    // Un administrateur ne voit pas les super-administrateurs (D5).
+    where: acteur.superAdmin ? {} : { superAdmin: false },
     orderBy: [{ actif: "desc" }, { nom: "asc" }, { prenom: "asc" }],
     select: {
       id: true,
@@ -78,12 +83,19 @@ export default async function PageUtilisateurs() {
               </TableCell>
               <TableCell className="text-muted-foreground">{u.email}</TableCell>
               <TableCell>
+                {u.superAdmin ? (
+                  <Badge variant="secondary" className="mr-2">
+                    Super-administrateur
+                  </Badge>
+                ) : null}
                 {u.roles.length > 0
                   ? u.roles
                       .map(({ role }) => role.libelle)
                       .sort((a, b) => a.localeCompare(b, "fr"))
                       .join(", ")
-                  : "—"}
+                  : u.superAdmin
+                    ? null
+                    : "—"}
               </TableCell>
               <TableCell>
                 <span className="flex flex-wrap gap-1">

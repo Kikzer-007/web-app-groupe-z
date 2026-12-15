@@ -94,12 +94,13 @@ describe("permissions individuelles", () => {
     const accordee = await dbPour(jeu.ctxAdmin).permissionUtilisateur.create({
       data: {
         utilisateurId: jeu.utilisateurs.direction.id,
-        permission: "sensibilite.salaire.lire",
-        motif: "Contrôle des décomptes pendant l'absence de la fiduciaire",
+        // Étape 0.4 : l'administrateur n'accorde qu'une permission qu'il détient.
+        permission: "sync.lire",
+        motif: "Contrôle des synchronisations pendant l'absence du back-office",
         accordeeParId: jeu.utilisateurs.admin.id,
       },
     });
-    expect(accordee.permission).toBe("sensibilite.salaire.lire");
+    expect(accordee.permission).toBe("sync.lire");
     await expect(
       dbPour(jeu.ctxCourtier).permissionUtilisateur.create({
         data: {
@@ -116,7 +117,7 @@ describe("permissions individuelles", () => {
       dbPour(jeu.ctxAdmin).permissionUtilisateur.create({
         data: {
           utilisateurId: jeu.utilisateurs.courtier.id,
-          permission: "document.supprimer",
+          permission: "sync.lire",
           motif: "  ",
         },
       }),
@@ -152,8 +153,6 @@ describe("permissions individuelles", () => {
     });
     expect(lignes.map((l) => l.action)).toEqual(["creation", "suppression"]);
     expect(lignes.every((l) => l.utilisateurId === jeu.utilisateurs.admin.id)).toBe(true);
-    expect((lignes[0]?.apres as { permission?: string }).permission).toBe(
-      "sensibilite.salaire.lire",
-    );
+    expect((lignes[0]?.apres as { permission?: string }).permission).toBe("sync.lire");
   });
 });

@@ -23,18 +23,19 @@ test("un administrateur accorde puis retire une permission individuelle", async 
       .violations,
   ).toEqual([]);
 
-  // Accorder « données sensibles : salaires » avec un motif.
-  await page
-    .getByLabel("Permission", { exact: true })
-    .selectOption({ value: "sensibilite.salaire.lire" });
-  await page
-    .getByLabel("Motif")
-    .fill("Contrôle des décomptes pendant les vacances de la fiduciaire");
+  // Étape 0.4 : l'administrateur n'accorde qu'une permission qu'il détient.
+  const choix = page.getByLabel("Permission", { exact: true });
+  await expect(choix.locator('option[value="sensibilite.salaire.lire"]')).toHaveCount(0);
+  await expect(choix.locator('option[value="role.gerer"]')).toHaveCount(0);
+
+  // Accorder « consulter les synchronisations » avec un motif.
+  await choix.selectOption({ value: "sync.lire" });
+  await page.getByLabel("Motif").fill("Contrôle des synchronisations pendant les vacances");
   await page.getByRole("button", { name: "Accorder" }).click();
   await expect(page.getByRole("status")).toHaveText("Permission accordée.");
   const liste = page.getByRole("list", { name: "Permissions individuelles accordées" });
-  await expect(liste).toContainText("Données sensibles : salaires");
-  await expect(liste).toContainText("Contrôle des décomptes");
+  await expect(liste).toContainText("Consulter les ordres externes et les synchronisations");
+  await expect(liste).toContainText("Contrôle des synchronisations");
   await expect(liste).toContainText("par Alex Admin");
 
   // La liste signale la permission supplémentaire.
@@ -45,9 +46,7 @@ test("un administrateur accorde puis retire une permission individuelle", async 
 
   // Retirer.
   await page.getByRole("link", { name: "Direction Dominique" }).click();
-  await page
-    .getByRole("button", { name: /Retirer la permission sensibilite\.salaire\.lire/ })
-    .click();
+  await page.getByRole("button", { name: /Retirer la permission sync\.lire/ }).click();
   await expect(page.getByRole("status")).toHaveText("Permission retirée.");
   await expect(page.getByText("Aucune permission individuelle.")).toBeVisible();
 });

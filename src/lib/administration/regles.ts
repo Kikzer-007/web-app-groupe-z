@@ -1,4 +1,6 @@
 import { z } from "zod";
+import type { Perimetre } from "@/generated/prisma/enums";
+import { estReserveeSuperAdmin, ORDRE_PERIMETRES } from "@/lib/authz/decider";
 import {
   estPermission,
   PERMISSIONS_INDIVIDUELLES,
@@ -34,7 +36,84 @@ export type RefusAdministration =
   | "propre_compte_desactive"
   | "propre_role_retire"
   | "permission_non_accordable"
-  | "permission_deja_dans_le_role";
+  | "permission_deja_dans_le_role"
+  | "cible_super_admin"
+  | "reserve_super_admin"
+  | "permission_non_detenue"
+  | "perimetre_trop_large";
+
+/** Ce que les règles d'attribution savent de l'acteur (ses droits effectifs). */
+export type ActeurAttribution = {
+  superAdmin: boolean;
+  permissions: readonly string[];
+  /** Périmètres hors défaut ; module absent : « entite ». */
+  perimetres: Readonly<Record<string, Perimetre>>;
+};
+
+export type Attribution =
+  | { type: "role" }
+  | { type: "entite" }
+  | { type: "octroi"; permission: string }
+  | { type: "restriction"; permission: string }
+  | { type: "lever_restriction"; permission: string }
+  | { type: "perimetre"; module: string; perimetre: Perimetre }
+  | { type: "gerer_roles" }
+  | { type: "activer_module" }
+  | { type: "statut_super_admin" };
+
+/**
+ * Règles d'attribution (FMS lot 0, § 3.3 ; D5). La base applique les mêmes en
+ * RLS (migration 20261215075343_super_admin) : un appel direct ne les
+ * contourne pas.
+ *
+ * - Rôles, modules et statut : super-administrateur seulement.
+ * - Personne d'autre qu'un super-administrateur ne touche à la fiche d'un
+ *   super-administrateur.
+ * - Octroi : une permission que l'on détient soi-même, jamais une permission
+ *   réservée. Lever une restriction rend la permission : même règle.
+ * - Restriction, rôle existant, entité : toujours possibles.
+ * - Périmètre : pas plus large que le sien pour ce module.
+ */
+export function peutAttribuer(
+  acteur: ActeurAttribution,
+  cible: { superAdmin: boolean } | null,
+  attribution: Attribution,
+): RefusAdministration | null {
+  if (cible?.superAdmin && !acteur.superAdmin) {
+    return "cible_super_admin";
+  }
+  switch (attribution.type) {
+    case "gerer_roles":
+    case "activer_module":
+    case "statut_super_admin":
+      return acteur.superAdmin ? null : "reserve_super_admin";
+    case "octroi":
+      if (estReserveeSuperAdmin(attribution.permission)) {
+        return "permission_non_accordable";
+      }
+      return acteur.superAdmin || acteur.permissions.includes(attribution.permission)
+        ? null
+        : "permission_non_detenue";
+    case "lever_restriction":
+      return acteur.superAdmin || acteur.permissions.includes(attribution.permission)
+        ? null
+        : "permission_non_detenue";
+    case "perimetre": {
+      if (acteur.superAdmin) {
+        return null;
+      }
+      const sien = acteur.perimetres[attribution.module] ?? "entite";
+      // ORDRE_PERIMETRES va du plus large au plus étroit.
+      return ORDRE_PERIMETRES.indexOf(attribution.perimetre) < ORDRE_PERIMETRES.indexOf(sien)
+        ? "perimetre_trop_large"
+        : null;
+    }
+    case "restriction":
+    case "role":
+    case "entite":
+      return null;
+  }
+}
 
 /**
  * Un administrateur ne peut ni désactiver son propre compte ni se retirer le
@@ -66,7 +145,10 @@ export function verifierPermissionIndividuelle(
   permissionsDesRoles: readonly string[],
   permission: Permission,
 ): RefusAdministration | null {
-  if (!(PERMISSIONS_INDIVIDUELLES as readonly string[]).includes(permission)) {
+  if (
+    !(PERMISSIONS_INDIVIDUELLES as readonly string[]).includes(permission) ||
+    estReserveeSuperAdmin(permission)
+  ) {
     return "permission_non_accordable";
   }
   if (permissionsDesRoles.includes(permission)) {
@@ -75,14 +157,20 @@ export function verifierPermissionIndividuelle(
   return null;
 }
 
-/** Permissions encore accordables à un collaborateur, hors celles de ses rôles et déjà accordées. */
+/**
+ * Permissions encore accordables à un collaborateur par cet acteur : hors
+ * celles de ses rôles et déjà accordées, et dans la limite de peutAttribuer.
+ */
 export function permissionsAccordables(
   permissionsDesRoles: readonly string[],
   dejaAccordees: readonly string[],
+  acteur: ActeurAttribution,
 ): Exclude<Permission, PermissionEntite>[] {
   return PERMISSIONS_INDIVIDUELLES.filter(
     (p) =>
-      verifierPermissionIndividuelle(permissionsDesRoles, p) === null && !dejaAccordees.includes(p),
+      verifierPermissionIndividuelle(permissionsDesRoles, p) === null &&
+      !dejaAccordees.includes(p) &&
+      peutAttribuer(acteur, null, { type: "octroi", permission: p }) === null,
   );
 }
 
@@ -91,4 +179,8 @@ export const MESSAGES_REFUS: Readonly<Record<RefusAdministration, string>> = {
   propre_role_retire: "Vous ne pouvez pas vous retirer le droit d'administrer les collaborateurs.",
   permission_non_accordable: "Cette permission ne peut pas être accordée individuellement.",
   permission_deja_dans_le_role: "Un rôle du collaborateur porte déjà cette permission.",
+  cible_super_admin: "Seul un super-administrateur peut modifier un super-administrateur.",
+  reserve_super_admin: "Réservé au super-administrateur.",
+  permission_non_detenue: "Vous ne pouvez accorder qu'une permission que vous détenez vous-même.",
+  perimetre_trop_large: "Vous ne pouvez pas accorder un périmètre plus large que le vôtre.",
 };

@@ -43,6 +43,12 @@ export const COMPTES_FICTIFS: readonly CompteFictif[] = [
     oid: "00000000-0000-4000-8000-000000000005",
   },
   { email: "admin@groupe-z.test", nom: "Alex Admin", oid: "00000000-0000-4000-8000-000000000006" },
+  // Super-administrateur fictif (étape 0.4) : le statut seul, sans rôle.
+  {
+    email: "superadmin@groupe-z.test",
+    nom: "Sam Super",
+    oid: "00000000-0000-4000-8000-000000000007",
+  },
   // Inconnu de la web-app : arrive inactif, sans rôle.
   {
     email: "nouveau@groupe-z.test",

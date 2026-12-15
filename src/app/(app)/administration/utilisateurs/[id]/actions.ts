@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import {
   MESSAGES_REFUS,
+  peutAttribuer,
   schemaCompte,
   schemaPermissionIndividuelle,
   verifierChangementCompte,
@@ -56,6 +57,14 @@ export async function modifierCompte(formData: FormData): Promise<void> {
         });
         if (roles.length !== changement.roles.length) {
           return "Rôle inconnu.";
+        }
+        const cible = await tx.utilisateur.findUnique({
+          where: { id: changement.utilisateurId },
+          select: { superAdmin: true },
+        });
+        const refusCible = peutAttribuer(utilisateur, cible, { type: "role" });
+        if (refusCible) {
+          return MESSAGES_REFUS[refusCible];
         }
         // Ses propres droits après le changement : il ne peut pas se retirer l'administration.
         let permissionsApres: readonly string[] = [];
@@ -122,6 +131,7 @@ export async function accorderPermission(formData: FormData): Promise<void> {
       const cible = await db.utilisateur.findUnique({
         where: { id: saisie.utilisateurId },
         select: {
+          superAdmin: true,
           roles: {
             select: { role: { select: { permissions: { select: { permission: true } } } } },
           },
@@ -130,10 +140,12 @@ export async function accorderPermission(formData: FormData): Promise<void> {
       if (!cible) {
         retour(saisie.utilisateurId, "erreur", "Collaborateur introuvable.");
       }
-      const refus = verifierPermissionIndividuelle(
-        cible.roles.flatMap(({ role }) => role.permissions.map((p) => p.permission)),
-        saisie.permission,
-      );
+      const refus =
+        peutAttribuer(utilisateur, cible, { type: "octroi", permission: saisie.permission }) ??
+        verifierPermissionIndividuelle(
+          cible.roles.flatMap(({ role }) => role.permissions.map((p) => p.permission)),
+          saisie.permission,
+        );
       if (refus) {
         retour(saisie.utilisateurId, "erreur", MESSAGES_REFUS[refus]);
       }
@@ -169,7 +181,24 @@ export async function retirerPermission(formData: FormData): Promise<void> {
   const { utilisateurId, id } = lu.data;
   await avecAutorisation(
     "utilisateur.gerer",
-    async ({ db }) => {
+    async ({ db, utilisateur }) => {
+      const ligne = await db.permissionUtilisateur.findFirst({
+        where: { id, utilisateurId },
+        select: { permission: true, effet: true, utilisateur: { select: { superAdmin: true } } },
+      });
+      if (!ligne) {
+        return;
+      }
+      const refus = peutAttribuer(
+        utilisateur,
+        ligne.utilisateur,
+        ligne.effet === "restriction"
+          ? { type: "lever_restriction", permission: ligne.permission }
+          : { type: "role" },
+      );
+      if (refus) {
+        retour(utilisateurId, "erreur", MESSAGES_REFUS[refus]);
+      }
       await db.permissionUtilisateur.deleteMany({ where: { id, utilisateurId } });
     },
     `/administration/utilisateurs/${utilisateurId}`,

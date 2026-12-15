@@ -48,6 +48,7 @@ export default async function PageUtilisateur({ params, searchParams }: Props) {
       prenom: true,
       email: true,
       actif: true,
+      superAdmin: true,
       derniereConnexion: true,
       createdAt: true,
       roles: SELECTION_DROITS.roles,
@@ -64,7 +65,8 @@ export default async function PageUtilisateur({ params, searchParams }: Props) {
       },
     },
   });
-  if (!fiche) {
+  // Un administrateur ne voit pas la fiche d'un super-administrateur (D5).
+  if (!fiche || (fiche.superAdmin && !acteur.superAdmin)) {
     notFound();
   }
   await journaliserLecture(contexte, { ressource: "utilisateur", ressourceId: fiche.id });
@@ -85,6 +87,7 @@ export default async function PageUtilisateur({ params, searchParams }: Props) {
       (r) => r.permissions,
     ),
     fiche.permissions.map((p) => p.permission),
+    acteur,
   );
   const estSoiMeme = fiche.id === acteur.id;
   const nomComplet = `${fiche.prenom} ${fiche.nom}`;
@@ -105,6 +108,11 @@ export default async function PageUtilisateur({ params, searchParams }: Props) {
       <div>
         <h1 id="titre" className="text-2xl font-semibold">
           {nomComplet}
+          {fiche.superAdmin ? (
+            <Badge variant="secondary" className="ml-3 align-middle">
+              Super-administrateur
+            </Badge>
+          ) : null}
         </h1>
         <p className="text-muted-foreground mt-1 text-sm">
           {fiche.email} · compte créé le {formaterDateHeure(fiche.createdAt)} · dernière connexion :{" "}

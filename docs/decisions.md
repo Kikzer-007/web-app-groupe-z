@@ -372,3 +372,22 @@ Conception dans `evolutions/fms-conception.md` (D1 à D5).
 - **Correction d'un défaut de l'étape 0.2** : en base, un compte en attente pouvait lire toutes les fiches clients, car `app_peut_lire_client()` signifiait « n'est pas administrateur ». L'application ne le permettait pas (redirection et décideur), mais RLS doit tenir seule. La fonction exige désormais `client.lire` ou une permission nLPD. Un test le vérifie avec des clients présents.
 - **Dans le code** : se retirer soi-même l'administration et choisir le responsable d'une tâche se décident par permission (`utilisateur.gerer`, `tache.gerer`). La règle ESLint `roles/pas-de-nom-de-role` refuse un nom de rôle de départ et `roles.includes(...)` dans `src/`, hors `src/lib/authz/permissions.ts`. « fiduciaire » n'est pas visé, car c'est aussi le code d'une entité.
 - **Droits constants** : avec les seuls rôles de départ, chacun garde exactement ses permissions et ce qu'il voit. Saisir les exceptions et les périmètres à l'écran viendra à l'étape 0.5.
+
+## 15.12.2026 — FMS lot 0, étape 0.4 : super-administrateur et règles d'attribution
+
+- **Titulaire (L0-1)** : pour l'instant Killian. La mise en production en exige au moins deux ; le script le rappelle tant qu'il y en a moins.
+- **Statut** : `utilisateur.super_admin`, avec un motif. Le rôle de l'application ne peut pas le modifier (trigger) ; seuls `app_definir_super_admin()` (appelée par un super-administrateur, motif obligatoire) et le rôle de migration le peuvent. Le dernier super-administrateur actif ne peut ni perdre son statut ni être désactivé, même par le rôle de migration. Chaque changement est journalisé.
+- **Script d'exploitation** : `npm run acces:super-admin -- <email> --motif "…"` (ajouter `--retirer` pour retirer le statut, ou `--liste` pour lister les titulaires). Il s'exécute avec `DATABASE_URL_MIGRATION`. La fiche doit exister, c'est-à-dire que la personne s'est connectée une fois. Donner le statut active le compte.
+- **Droits du statut** : toutes les permissions des modules Administration, Journal et Règles, et le périmètre `administration: tout`, même sans rôle. Pas d'accès aux données clients par le statut (séparation des tâches). Un super-administrateur peut en plus avoir un rôle métier.
+- **Permission réservée** (`role.gerer`) : elle ne vient que du statut, jamais d'un rôle ni d'un octroi. Le rôle Administrateur de départ la perd ; elle ne servait encore à aucun écran. C'est le seul écart admis avec la référence des droits du 14.12.2026.
+- **Règles d'attribution** (`peutAttribuer`, et les mêmes règles en base) :
+  - rôles, modules et statut : super-administrateur seulement ;
+  - la fiche et les attributions d'un super-administrateur : un super-administrateur seulement. Un administrateur ne le voit pas dans l'administration des collaborateurs ;
+  - octroi : seulement une permission que l'on détient, jamais une permission réservée. Lever une restriction rend la permission : même règle. Restreindre est toujours permis ;
+  - périmètre : pas plus large que le sien. Retirer un périmètre individuel n'est permis que si le périmètre des rôles qui le remplace n'est pas plus large que le sien ;
+  - rôle existant et entité : toujours permis.
+- **Conséquence acceptée** : le rôle Administrateur n'a aucune permission métier. Il ne peut donc plus accorder individuellement une permission métier, par exemple les données sensibles. C'est désormais le super-administrateur qui le fait.
+- **Écarts au plan** :
+  - le statut est lu dans la fiche, en base (`app_est_super_admin()`), et non dans une variable de contexte `app.super_admin` : il ne dépend ainsi que de la fiche ;
+  - un super-administrateur reste visible dans l'annuaire (tâches, collègues) ; il est seulement masqué dans l'administration des collaborateurs.
+- **Développement** : compte fictif « Sam Super » (`superadmin@groupe-z.test`), super-administrateur sans rôle, dans le serveur OIDC fictif et le seed.
