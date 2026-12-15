@@ -28,14 +28,28 @@ test("un courtier ajoute et lie des contacts ; la fiduciaire les voit", async ({
   await expect(contacts(page)).toContainText("Noémie Brélaz");
 
   // Nouveau contact, principal.
-  const nouveau = page.locator("details").filter({ hasText: "Nouveau contact" });
-  await nouveau.getByText("Nouveau contact").click();
+  // Fenêtre guidée en trois étapes ; le nom est exigé avant d'avancer.
+  await page.getByRole("button", { name: "Ajouter un contact" }).click();
+  const nouveau = page.getByRole("dialog", { name: /Nouveau contact/ });
+  await expect(nouveau).toContainText("Étape 1 sur 3");
   await nouveau.getByLabel("Prénom").fill("Amélie");
+  await nouveau.getByRole("button", { name: "Continuer" }).click();
+  await expect(nouveau).toContainText("Étape 1 sur 3");
   await nouveau.getByLabel("Nom", { exact: true }).fill("Exemple");
+  await nouveau.getByRole("button", { name: "Continuer" }).click();
   await nouveau.getByLabel("E-mail").fill("amelie.exemple@exemple-fictif.test");
+  await nouveau.getByRole("button", { name: "Continuer" }).click();
   await nouveau.getByLabel("Rôle pour ce client").selectOption("direction");
   await nouveau.getByLabel("Contact principal").check();
-  await page.getByRole("button", { name: "Ajouter le contact" }).click();
+  expect(
+    (
+      await new AxeBuilder({ page })
+        .include("dialog")
+        .withTags(["wcag2a", "wcag2aa", "wcag21aa"])
+        .analyze()
+    ).violations,
+  ).toEqual([]);
+  await nouveau.getByRole("button", { name: "Ajouter le contact" }).click();
   await confirmation(page, "Contact ajouté.");
   const amelie = contacts(page).getByRole("listitem").filter({ hasText: "Amélie Exemple" });
   await expect(amelie).toContainText("Contact principal");

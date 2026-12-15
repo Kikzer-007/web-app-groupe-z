@@ -15,6 +15,10 @@ import { DossierPermanent } from "@/components/dossier/dossier-permanent";
 import { EnTeteFiche } from "@/components/clients/en-tete-fiche";
 import { HistoriqueFiche } from "@/components/clients/historique-fiche";
 import { OngletsFiche } from "@/components/clients/onglets-fiche";
+import { BandeauProchaineEtape } from "@/components/clients/bandeau-prochaine-etape";
+import { prochaineEtape } from "@/lib/clients/prochaine-etape";
+import { etatConsentement } from "@/lib/consentements/regles";
+import { aCompleter } from "@/lib/mandats/portefeuille";
 import { FormulaireTache } from "@/components/taches/formulaire-tache";
 import { ListeTaches } from "@/components/taches/liste-taches";
 import { FormulaireEvenement } from "@/components/regles/formulaire-evenement";
@@ -148,8 +152,29 @@ export default async function PageClient({ params, searchParams }: Props) {
   const peutGererDossier =
     utilisateur.permissions.includes("dossier.gerer") && client.statut !== "efface";
 
+  const peutGererContacts = utilisateur.permissions.includes("contact.gerer");
+  const [contacts, mandatsFiduciaires] = await Promise.all([
+    chargerContactsClient(db, client.id),
+    peutVoirMandats ? chargerMandatsClient(db, client.id, "fiduciaire") : Promise.resolve(null),
+  ]);
+  const mandatOuvert = mandatsFiduciaires?.ouvert ?? null;
+  const etape =
+    client.statut === "efface"
+      ? null
+      : prochaineEtape({
+          clientId: client.id,
+          type: client.type,
+          consentement: etatConsentement(client.consentements, textes, "traitement_donnees"),
+          peutGererConsentements,
+          mandat: mandatOuvert
+            ? { id: mandatOuvert.id, numero: mandatOuvert.numero, manque: aCompleter(mandatOuvert) }
+            : null,
+          nbContacts: contacts.length,
+          peutGererContacts,
+        });
+
   return (
-    <section aria-labelledby="titre" className="space-y-6">
+    <section aria-labelledby="titre" className="mx-auto max-w-6xl space-y-6">
       <nav aria-label="Fil d'Ariane" className="text-muted-foreground text-sm">
         <Link href="/clients" className="hover:underline">
           Clients
@@ -195,6 +220,7 @@ export default async function PageClient({ params, searchParams }: Props) {
         </p>
       ) : (
         <>
+          {etape ? <BandeauProchaineEtape etape={etape} /> : null}
           <OngletsFiche clientId={client.id} courant={onglet} entites={utilisateur.entites} />
           {onglet === "apercu" ? (
             <ApercuFiche
@@ -212,11 +238,11 @@ export default async function PageClient({ params, searchParams }: Props) {
           {onglet === "apercu" ? (
             <ContactsFiche
               clientId={client.id}
-              contacts={await chargerContactsClient(db, client.id)}
-              peutGerer={utilisateur.permissions.includes("contact.gerer")}
+              contacts={contacts}
+              peutGerer={peutGererContacts}
               recherche={recherche.contact || undefined}
               trouves={
-                recherche.contact && utilisateur.permissions.includes("contact.gerer")
+                recherche.contact && peutGererContacts
                   ? await rechercherContacts(db, client.id, recherche.contact)
                   : []
               }
@@ -237,7 +263,7 @@ export default async function PageClient({ params, searchParams }: Props) {
           {onglet === "fiduciaire" && peutVoirMandats ? (
             <ResumeMandat
               clientId={client.id}
-              mandats={await chargerMandatsClient(db, client.id, "fiduciaire")}
+              mandats={mandatsFiduciaires!}
               peutCreer={utilisateur.permissions.includes("mandat.creer")}
               affectations={client.affectations.filter((a) => a.entite.code === "fiduciaire")}
             />

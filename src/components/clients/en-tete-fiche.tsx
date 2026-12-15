@@ -7,7 +7,7 @@ import { ENTITES_UI, ORDRE_ENTITES } from "@/lib/auth/libelles";
 import type { FicheClient } from "@/lib/clients/fiche";
 import { LIBELLES_STATUT_CLIENT, LIBELLES_SYSTEME_EXTERNE } from "@/lib/clients/referentiels";
 import { etatConsentement, libelleEtat, type TexteEnVigueur } from "@/lib/consentements/regles";
-import { formaterDate } from "@/lib/format";
+import { formaterDate, initiales } from "@/lib/format";
 import { calculerPotentiel } from "@/lib/potentiel/score";
 import { BadgesEntites } from "./badges-entites";
 import { PotentielFiche } from "./potentiel-fiche";
@@ -59,43 +59,50 @@ export function EnTeteFiche({
         : "outline";
 
   return (
-    <header className="border-border space-y-4 rounded-xl border p-5">
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <p className="text-muted-foreground font-mono text-xs">{client.numeroGroupe}</p>
-          <h1 id="titre" className="text-2xl font-semibold">
+    <header className="space-y-5 rounded-2xl bg-white p-6 shadow-[0_1px_2px_rgba(0,0,0,0.04)] ring-1 ring-black/5">
+      <div className="flex flex-wrap items-center gap-5">
+        <span
+          aria-hidden="true"
+          className="font-heading grid size-16 shrink-0 place-items-center rounded-2xl bg-(--module-clients-teinte) text-xl font-bold text-(--module-clients)"
+        >
+          {initiales(client.nom)}
+        </span>
+        <div className="min-w-0 flex-1">
+          <h1 id="titre" className="text-3xl">
             {client.nom}
           </h1>
-          <p className="text-muted-foreground mt-1 text-sm">
-            {client.type === "societe" ? (client.ide ?? "Société") : "Personne physique"}
-            {client.localite ? ` · ${[client.npa, client.localite].filter(Boolean).join(" ")}` : ""}
-          </p>
+          <div className="text-muted-foreground mt-2 flex flex-wrap items-center gap-2 text-sm">
+            <span>
+              <span className="font-mono">{client.numeroGroupe}</span>
+              {" · "}
+              {client.type === "societe" ? (client.ide ?? "Société") : "Personne physique"}
+              {client.localite
+                ? ` · ${[client.npa, client.localite].filter(Boolean).join(" ")}`
+                : ""}
+            </span>
+            <Badge variant={client.statut === "actif" ? "secondary" : "outline"}>
+              {LIBELLES_STATUT_CLIENT[client.statut]}
+            </Badge>
+            <BadgesEntites
+              relations={client.entites.map((e) => ({ code: e.entite.code, statut: e.statut }))}
+              libelle="Entités du client"
+            />
+          </div>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <Badge variant={client.statut === "actif" ? "secondary" : "outline"}>
-            {LIBELLES_STATUT_CLIENT[client.statut]}
-          </Badge>
-          <BadgesEntites
-            relations={client.entites.map((e) => ({ code: e.entite.code, statut: e.statut }))}
-            libelle="Entités du client"
-          />
-          {peutModifier && client.statut !== "efface" ? (
-            <Link
-              href={`/clients/${client.id}/modifier`}
-              className={buttonVariants({ variant: "outline", size: "sm" })}
-            >
-              <Pencil aria-hidden="true" />
-              Modifier
-            </Link>
-          ) : null}
-        </div>
+        {peutModifier && client.statut !== "efface" ? (
+          <Link
+            href={`/clients/${client.id}/modifier`}
+            className={buttonVariants({ variant: "outline" })}
+          >
+            <Pencil aria-hidden="true" />
+            Modifier
+          </Link>
+        ) : null}
       </div>
 
-      <dl className="grid gap-x-8 gap-y-3 text-sm md:grid-cols-3">
+      <dl className="border-border grid gap-x-8 gap-y-3 border-t pt-4 text-sm md:grid-cols-3">
         <div>
-          <dt className="text-muted-foreground text-xs font-semibold uppercase">
-            Identifiants externes
-          </dt>
+          <dt className="text-muted-foreground text-xs">Identifiants externes</dt>
           <dd>
             {client.identifiantsExternes.length === 0 ? (
               <span className="text-muted-foreground">Aucun</span>
@@ -116,7 +123,7 @@ export function EnTeteFiche({
           </dd>
         </div>
         <div>
-          <dt className="text-muted-foreground text-xs font-semibold uppercase">Conseillers</dt>
+          <dt className="text-muted-foreground text-xs">Conseillers</dt>
           <dd>
             {conseillers.length === 0 ? (
               <span className="text-muted-foreground">Aucun conseiller visible</span>
@@ -124,9 +131,7 @@ export function EnTeteFiche({
               <ul aria-label="Conseillers par entité" className="space-y-0.5">
                 {conseillers.map((c) => (
                   <li key={c.code}>
-                    <span className={`font-medium ${ENTITES_UI[c.code].couleurTexte}`}>
-                      {ENTITES_UI[c.code].libelle}
-                    </span>
+                    <span className="font-medium">{ENTITES_UI[c.code].libelle}</span>
                     {" : "}
                     {c.personnes.join(", ")}
                   </li>
@@ -136,7 +141,7 @@ export function EnTeteFiche({
           </dd>
         </div>
         <div>
-          <dt className="text-muted-foreground text-xs font-semibold uppercase">Consentement</dt>
+          <dt className="text-muted-foreground text-xs">Consentement</dt>
           <dd>
             <Badge variant={variantConsentement()}>
               {libelleEtat(consentement)}

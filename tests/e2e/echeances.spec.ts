@@ -128,7 +128,11 @@ test("la fiduciaire crée une échéance avec ses relances, la modifie, puis dem
   await accessible(page);
 
   // Dépôt du document dans l'onglet Documents, puis rattachement à la demande.
-  await page.getByRole("link", { name: "Documents" }).click();
+  await page
+    .getByRole("navigation", { name: "Sections de la fiche" })
+    .getByRole("link", { name: "Documents" })
+    .first()
+    .click();
   const depot = page.getByRole("form", { name: "Nouveau document" });
   await depot.getByLabel("Fichier").setInputFiles({
     name: "Relevés 2026.pdf",

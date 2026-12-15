@@ -29,14 +29,10 @@ test("un courtier consulte une fiche : onglets de ses entités seulement, lien, 
   const onglets = page.getByRole("navigation", { name: "Sections de la fiche" });
   expect((await onglets.getByRole("link").allTextContents()).map((t) => t.trim())).toEqual([
     "Aperçu",
-    "Courtage",
-    "Historique",
-    "Tâches",
-    "Événements",
+    "Services",
+    "Activité",
     "Documents",
-    "Pièces",
-    "Accès",
-    "Consentements",
+    "Confidentialité",
   ]);
   expect(
     (await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze())
@@ -102,7 +98,10 @@ test("un courtier consulte une fiche : onglets de ses entités seulement, lien, 
   await expect(page.getByRole("heading", { level: 1 }).locator("xpath=..")).toContainText(
     "Montreux",
   );
-  await page.getByRole("link", { name: "Historique" }).click();
+  await page
+    .getByRole("navigation", { name: "Sections de la fiche" })
+    .getByRole("link", { name: "Activité" })
+    .click();
   await expect(page.getByRole("list", { name: "Modifications" })).toContainText(
     "modification — fiche",
   );
@@ -143,6 +142,8 @@ test("la direction voit les trois onglets d'entité ; l'administrateur voit la f
   await attendreAccueil(page, "Dominique");
   const { numero } = await ouvrirPremiereFiche(page);
   const onglets = page.getByRole("navigation", { name: "Sections de la fiche" });
+  await onglets.getByRole("link", { name: "Services" }).click();
+  await expect(onglets.getByRole("link", { name: "Courtage" })).toBeVisible();
   await expect(onglets.getByRole("link", { name: "Fiduciaire" })).toBeVisible();
   await expect(onglets.getByRole("link", { name: "Informatique" })).toBeVisible();
   expect(numero).toMatch(/^Z-/);
