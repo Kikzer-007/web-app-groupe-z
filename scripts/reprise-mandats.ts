@@ -4,14 +4,15 @@
  *
  *   npm run mandats:reprise                      à blanc : rapport, rien n'est écrit
  *   npm run mandats:reprise -- --executer        exécute la reprise
- *   options : --correspondance fichier.json      service → [codes de prestation]
+ *   options : --correspondance fichier.json      remplace la correspondance saisie
+ *                                                (service → [codes de prestation])
  *             --date AAAA-MM-JJ                  début des mandats sans date connue
  *
  * Rôle de migration (DATABASE_URL_MIGRATION), contexte « systeme » : chaque
  * écriture est journalisée sous « script mandats:reprise ». Idempotent : un
- * client qui a déjà un mandat fiduciaire n'est pas touché. En production :
- * passer la correspondance validée par la fiduciaire (L1-5), lancer à blanc,
- * relire le rapport, puis exécuter.
+ * client qui a déjà un mandat fiduciaire n'est pas touché. La correspondance
+ * service → prestations est celle saisie dans Mandats → Prestations (L1-5) ;
+ * lancer à blanc, relire le rapport, puis exécuter.
  */
 import { readFileSync } from "node:fs";
 import { Pool } from "pg";
@@ -19,7 +20,7 @@ import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "../src/generated/prisma/client";
 import {
   appliquerReprise,
-  CORRESPONDANCE_FICTIVE,
+  chargerCorrespondance,
   planifierReprise,
   rapportReprise,
   type Correspondance,
@@ -35,7 +36,7 @@ function lireArguments(argv: readonly string[]) {
     throw new Error("--date attend AAAA-MM-JJ");
   }
   const fichier = valeur("--correspondance");
-  let correspondance: Correspondance = CORRESPONDANCE_FICTIVE;
+  let correspondance: Correspondance | null = null;
   if (fichier) {
     const lu: unknown = JSON.parse(readFileSync(fichier, "utf8"));
     if (
@@ -51,7 +52,7 @@ function lireArguments(argv: readonly string[]) {
     executer: argv.includes("--executer"),
     date: new Date(`${date}T00:00:00Z`),
     correspondance,
-    source: fichier ?? "correspondance fictive (développement)",
+    source: fichier ?? "saisie dans Mandats → Prestations",
   };
 }
 
@@ -68,7 +69,13 @@ async function main() {
       async (tx) => {
         await tx.$executeRaw`SELECT set_config('app.acteur_type', 'systeme', true),
           set_config('app.acteur_libelle', 'script mandats:reprise', true)`;
-        const plan = await planifierReprise(tx, args.correspondance, args.date);
+        const correspondance = args.correspondance ?? (await chargerCorrespondance(tx));
+        if (Object.keys(correspondance).length === 0) {
+          throw new Error(
+            "Aucune correspondance service → prestations : la saisir dans Mandats → Prestations.",
+          );
+        }
+        const plan = await planifierReprise(tx, correspondance, args.date);
         const resultat = args.executer ? await appliquerReprise(tx, plan) : null;
         return rapportReprise(plan, resultat);
       },

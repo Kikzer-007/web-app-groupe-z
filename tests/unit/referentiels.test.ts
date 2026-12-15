@@ -2,12 +2,57 @@ import { describe, expect, it } from "vitest";
 import { CANTONS_PAR_LIBELLE, CODES_CANTONS } from "@/lib/referentiels/cantons";
 import {
   formaterChf,
+  schemaCorrespondance,
   schemaEquipe,
   schemaNiveau,
   schemaPrestation,
 } from "@/lib/referentiels/schemas";
 
 describe("référentiels : saisie", () => {
+  it("catalogue : famille, description et périodicité facultatives", () => {
+    const base = { code: "salaires", libelle: "Salaires", entite: "fiduciaire", unite: "heure" };
+    expect(schemaPrestation.parse({ ...base, famille: "", periodicite: "" })).toMatchObject({
+      famille: undefined,
+      periodicite: undefined,
+    });
+    expect(
+      schemaPrestation.parse({
+        ...base,
+        famille: " Salaires ",
+        description: "Décomptes mensuels",
+        periodicite: "mensuelle",
+      }),
+    ).toMatchObject({
+      famille: "Salaires",
+      description: "Décomptes mensuels",
+      periodicite: "mensuelle",
+    });
+    expect(schemaPrestation.safeParse({ ...base, periodicite: "hebdo" }).success).toBe(false);
+    expect(schemaPrestation.safeParse({ ...base, famille: "x".repeat(61) }).success).toBe(false);
+  });
+
+  it("correspondance : un service, des prestations cochées (éventuellement aucune)", () => {
+    const id = "01a2562f-d9fb-74c9-89f6-aea4c861237e";
+    expect(
+      schemaCorrespondance.parse({
+        entite: "fiduciaire",
+        service: "fiscalite",
+        prestationIds: [id],
+      }),
+    ).toMatchObject({ service: "fiscalite", prestationIds: [id] });
+    expect(
+      schemaCorrespondance.parse({ entite: "fiduciaire", service: "conseil", prestationIds: [] })
+        .prestationIds,
+    ).toEqual([]);
+    expect(
+      schemaCorrespondance.safeParse({
+        entite: "fiduciaire",
+        service: "Conseil",
+        prestationIds: [],
+      }).success,
+    ).toBe(false);
+  });
+
   it("une prestation accepte un tarif à la suisse", () => {
     const lu = schemaPrestation.parse({
       code: "bouclement",

@@ -50,6 +50,25 @@ export const schemaPrestation = z.object({
   tarifHoraireVente: tarif,
   ordre: z.coerce.number().int().min(0).max(9999).default(0),
   actif: case_,
+  // Catalogue des prestations (FMS lot 1) : famille, description, périodicité.
+  famille: z.preprocess(vide, z.string().trim().max(60, "Famille trop longue.").optional()),
+  description: z.preprocess(
+    vide,
+    z.string().trim().max(1000, "Description trop longue.").optional(),
+  ),
+  periodicite: z.preprocess(
+    vide,
+    z
+      .enum(["mensuelle", "trimestrielle", "semestrielle", "annuelle"], "Périodicité inconnue.")
+      .optional(),
+  ),
+});
+
+/** Correspondance d'un ancien service vers les prestations cochées (L1-5). */
+export const schemaCorrespondance = z.object({
+  entite: z.enum(ENTITES, "Entité inconnue."),
+  service: code,
+  prestationIds: z.array(z.uuid()).max(50),
 });
 
 export const schemaNiveau = z.object({

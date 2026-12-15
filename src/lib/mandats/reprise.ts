@@ -16,8 +16,9 @@ import type { RoleAffectation, RoleMembreMandat } from "@/generated/prisma/enums
 export type Correspondance = Readonly<Record<string, readonly string[]>>;
 
 /**
- * Correspondance du jeu fictif (développement et tests). En production, la
- * table validée par la fiduciaire est passée au script (`--correspondance`).
+ * Correspondance du jeu fictif (seed et tests). La correspondance réelle se
+ * saisit dans Mandats → Prestations (`correspondance_service`) et la reprise
+ * la lit en base (`chargerCorrespondance`).
  */
 export const CORRESPONDANCE_FICTIVE: Correspondance = {
   comptabilite: ["comptabilite"],
@@ -154,6 +155,23 @@ export function deciderReprise(
     },
     aRevoir,
   };
+}
+
+/** Correspondance saisie dans Mandats → Prestations, en codes de prestation. */
+export async function chargerCorrespondance(
+  tx: DbTransaction,
+  codeEntite: "fiduciaire" = "fiduciaire",
+): Promise<Correspondance> {
+  const lignes = await tx.correspondanceService.findMany({
+    where: { entite: { code: codeEntite } },
+    select: { service: true, prestation: { select: { code: true } } },
+    orderBy: [{ service: "asc" }, { prestation: { ordre: "asc" } }],
+  });
+  const resultat: Record<string, string[]> = {};
+  for (const l of lignes) {
+    (resultat[l.service] ??= []).push(l.prestation.code);
+  }
+  return resultat;
 }
 
 /** Lit l'existant et décide, sans rien écrire. */

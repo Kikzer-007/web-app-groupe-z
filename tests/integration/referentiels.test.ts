@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { droitsDeFiche, SELECTION_DROITS } from "@/lib/authz/chargement";
 import { dbPour, transactionPour, type ContexteAcces } from "@/lib/db";
+import { chargerCorrespondance } from "@/lib/mandats/reprise";
 import { CANTONS } from "@/lib/referentiels/cantons";
 import { fermer, insererReferentiels, migrator, viderTables } from "./aide";
 
@@ -127,6 +128,38 @@ describe("référentiels", () => {
     await expect(
       direction.niveauCompetence.create({ data: { code: "doublon", libelle: "Doublon", rang: 3 } }),
     ).rejects.toThrow();
+  });
+
+  it("correspondance des anciens services : direction seulement, même entité, lue par la reprise", async () => {
+    const prestation = await migrator.prestation.findFirstOrThrow({
+      select: { id: true, code: true, entiteId: true },
+    });
+    const autreEntite = Object.values(ref.entites).find((e) => e.id !== prestation.entiteId)!;
+    const direction = await db("direction");
+    await direction.correspondanceService.create({
+      data: { entiteId: prestation.entiteId, service: "comptabilite", prestationId: prestation.id },
+    });
+    // Prestation d'une autre entité : refusée par la base.
+    await expect(
+      direction.correspondanceService.create({
+        data: { entiteId: autreEntite.id, service: "comptabilite", prestationId: prestation.id },
+      }),
+    ).rejects.toThrow(/n'appartient pas à cette entité/);
+    // Un collaborateur la lit, sans la modifier.
+    const courtier = await db("courtier");
+    expect(await courtier.correspondanceService.count()).toBe(1);
+    await expect(
+      courtier.correspondanceService.create({
+        data: { entiteId: prestation.entiteId, service: "salaires", prestationId: prestation.id },
+      }),
+    ).rejects.toThrow();
+    // La reprise la lit en codes de prestation.
+    const entite = Object.entries(ref.entites).find(([, e]) => e.id === prestation.entiteId)![0];
+    if (entite === "fiduciaire") {
+      expect(await transactionPour(systeme, (tx) => chargerCorrespondance(tx))).toEqual({
+        comptabilite: [prestation.code],
+      });
+    }
   });
 
   it("le canton d'un client doit exister", async () => {

@@ -10,8 +10,8 @@ import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select"
 import type { EntiteCode } from "@/generated/prisma/enums";
 import { ENTITES_UI, ORDRE_ENTITES } from "@/lib/auth/libelles";
 import { exiger } from "@/lib/authz";
-import { formaterChf, LIBELLES_UNITE } from "@/lib/referentiels/schemas";
-import { enregistrerEquipe, enregistrerNiveau, enregistrerPrestation } from "./actions";
+import Link from "next/link";
+import { enregistrerEquipe, enregistrerNiveau } from "./actions";
 
 export const metadata: Metadata = { title: "Référentiels" };
 
@@ -22,16 +22,6 @@ type Equipe = {
   libelle: string;
   actif: boolean;
   responsableId: string | null;
-  entite: { code: EntiteCode };
-};
-type Prestation = {
-  id: string;
-  code: string;
-  libelle: string;
-  unite: "heure" | "forfait";
-  tarifHoraireVente: { toString(): string } | null;
-  ordre: number;
-  actif: boolean;
   entite: { code: EntiteCode };
 };
 type Niveau = { id: string; code: string; libelle: string; rang: number; actif: boolean };
@@ -106,83 +96,6 @@ function FormEquipe({ equipe, personnes }: { equipe?: Equipe; personnes: Personn
       <div className="sm:col-span-4">
         <Button type="submit" size="sm">
           {equipe ? "Enregistrer l'équipe" : "Ajouter l'équipe"}
-        </Button>
-      </div>
-    </form>
-  );
-}
-
-function FormPrestation({ prestation }: { prestation?: Prestation }) {
-  const p = prestation ? `prestation-${prestation.id}` : "prestation-nouvelle";
-  return (
-    <form action={enregistrerPrestation} className="grid items-start gap-3 sm:grid-cols-4">
-      {prestation ? <input type="hidden" name="id" value={prestation.id} /> : null}
-      <div className="space-y-1.5">
-        <Label htmlFor={`${p}-code`}>Code</Label>
-        <Input
-          id={`${p}-code`}
-          name="code"
-          defaultValue={prestation?.code}
-          readOnly={Boolean(prestation)}
-          required
-          pattern="[a-z][a-z0-9_]{1,39}"
-          aria-describedby={`${p}-code-aide`}
-        />
-        <p id={`${p}-code-aide`} className="text-muted-foreground text-xs">
-          {prestation ? "Ne change plus." : "Minuscules et « _ » ; ne change plus."}
-        </p>
-      </div>
-      <div className="space-y-1.5 sm:col-span-2">
-        <Label htmlFor={`${p}-libelle`}>Libellé</Label>
-        <Input
-          id={`${p}-libelle`}
-          name="libelle"
-          defaultValue={prestation?.libelle}
-          required
-          minLength={2}
-          maxLength={120}
-        />
-      </div>
-      <ChoixEntite id={`${p}-entite`} valeur={prestation?.entite.code} />
-      <div className="space-y-1.5">
-        <Label htmlFor={`${p}-unite`}>Unité</Label>
-        <NativeSelect
-          id={`${p}-unite`}
-          name="unite"
-          defaultValue={prestation?.unite ?? "heure"}
-          className="w-full"
-        >
-          {Object.entries(LIBELLES_UNITE).map(([code, libelle]) => (
-            <NativeSelectOption key={code} value={code}>
-              {libelle}
-            </NativeSelectOption>
-          ))}
-        </NativeSelect>
-      </div>
-      <div className="space-y-1.5">
-        <Label htmlFor={`${p}-tarif`}>Tarif horaire de vente (CHF)</Label>
-        <Input
-          id={`${p}-tarif`}
-          name="tarifHoraireVente"
-          inputMode="decimal"
-          defaultValue={prestation?.tarifHoraireVente?.toString() ?? ""}
-        />
-      </div>
-      <div className="space-y-1.5">
-        <Label htmlFor={`${p}-ordre`}>Ordre</Label>
-        <Input
-          id={`${p}-ordre`}
-          name="ordre"
-          type="number"
-          min={0}
-          max={9999}
-          defaultValue={prestation?.ordre ?? 0}
-        />
-      </div>
-      <CaseActif id={`${p}-actif`} valeur={prestation?.actif ?? true} />
-      <div className="sm:col-span-4">
-        <Button type="submit" size="sm">
-          {prestation ? "Enregistrer la prestation" : "Ajouter la prestation"}
         </Button>
       </div>
     </form>
@@ -274,7 +187,7 @@ function Ligne({
 export default async function PageReferentiels({ searchParams }: Props) {
   const { db } = await exiger("referentiel.gerer", "/administration/referentiels");
   const { message, erreur } = lireRetours(await searchParams);
-  const [equipes, prestations, niveaux, personnes] = await Promise.all([
+  const [equipes, niveaux, personnes] = await Promise.all([
     db.equipe.findMany({
       orderBy: [{ entite: { code: "asc" } }, { libelle: "asc" }],
       select: {
@@ -284,19 +197,6 @@ export default async function PageReferentiels({ searchParams }: Props) {
         responsableId: true,
         entite: { select: { code: true } },
         responsable: { select: { prenom: true, nom: true } },
-      },
-    }),
-    db.prestation.findMany({
-      orderBy: [{ entite: { code: "asc" } }, { ordre: "asc" }, { libelle: "asc" }],
-      select: {
-        id: true,
-        code: true,
-        libelle: true,
-        unite: true,
-        tarifHoraireVente: true,
-        ordre: true,
-        actif: true,
-        entite: { select: { code: true } },
       },
     }),
     db.niveauCompetence.findMany({ orderBy: { rang: "asc" } }),
@@ -360,29 +260,14 @@ export default async function PageReferentiels({ searchParams }: Props) {
         <CardHeader>
           <CardTitle>Prestations</CardTitle>
           <CardDescription>
-            Utilisées par les compétences, puis par les mandats, le temps et les budgets. Le tarif
-            est le tarif horaire de vente par défaut.
+            Le catalogue des prestations (famille, description, périodicité, tarif) et la
+            correspondance des anciens services se gèrent sur leur propre page.
           </CardDescription>
         </CardHeader>
-        <CardContent className="space-y-4">
-          {prestations.length === 0 ? (
-            <p className="text-muted-foreground text-sm">Aucune prestation pour l&apos;instant.</p>
-          ) : (
-            <ul aria-label="Prestations">
-              {prestations.map((p) => (
-                <Ligne
-                  key={p.id}
-                  titre={p.libelle}
-                  actif={p.actif}
-                  details={`${ENTITES_UI[p.entite.code].libelle} · ${LIBELLES_UNITE[p.unite]} · ${formaterChf(p.tarifHoraireVente)} · ${p.code}`}
-                >
-                  <FormPrestation prestation={p} />
-                </Ligne>
-              ))}
-            </ul>
-          )}
-          <h3 className="text-sm font-semibold">Nouvelle prestation</h3>
-          <FormPrestation />
+        <CardContent>
+          <Link href="/mandats/prestations" className="text-primary text-sm hover:underline">
+            Ouvrir le catalogue des prestations
+          </Link>
         </CardContent>
       </Card>
 
