@@ -53,6 +53,12 @@ export const MODULES = {
     ordre: 10,
     systeme: false,
   },
+  mandats: {
+    libelle: "Mandats",
+    description: "Mandats fiduciaires : prestations, équipe, cycle de vie, portefeuille",
+    ordre: 15,
+    systeme: false,
+  },
   historique_taches: {
     libelle: "Historique et tâches",
     description: "Historique des activités de la fiche, tâches, « Mes tâches »",
@@ -293,6 +299,18 @@ export const CATALOGUE_PERMISSIONS: Readonly<
   }),
   "competence.consulter": p("collaborateurs", "consulter", "Consulter les compétences"),
   "competence.modifier": p("collaborateurs", "modifier", "Évaluer les compétences"),
+  // FMS lot 1 (docs/plans/fms-lot-1.md § 3). Modifier, changer l'équipe et
+  // clôturer se limitent en base aux membres et au responsable du mandat
+  // (L1-4), sauf périmètre « tout » (direction).
+  "mandat.consulter": p("mandats", "consulter", "Consulter les mandats et le portefeuille"),
+  "mandat.creer": p("mandats", "creer", "Créer un mandat"),
+  "mandat.modifier": p(
+    "mandats",
+    "modifier",
+    "Modifier un mandat (prestations, volet, statut) dont on est membre",
+  ),
+  "mandat.attribuer": p("mandats", "attribuer", "Changer l'équipe de tout mandat du périmètre"),
+  "mandat.cloturer": p("mandats", "valider", "Clôturer tout mandat du périmètre"),
   "referentiel.gerer": p(
     "administration",
     "administrer",

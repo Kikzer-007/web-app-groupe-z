@@ -1,5 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { EntiteCode } from "@/generated/prisma/enums";
+import { LIBELLES_PERIMETRES, perimetreAdmis } from "@/lib/administration/acces";
+import { CODES_MODULES } from "@/lib/authz/catalogue";
 import { droitsDeFiche, SELECTION_DROITS } from "@/lib/authz/chargement";
 import { CODES_ROLES_DEPART, type CodeRoleDepart } from "@/lib/authz/permissions";
 import { dbPour, transactionPour, type ContexteAcces } from "@/lib/db";
@@ -319,6 +321,30 @@ describe("exceptions, périmètres et fin des noms de rôle", () => {
       await expect(essai("clients", "tout")).rejects.toThrow();
       await expect(essai("pipeline", "entite")).rejects.toThrow();
       await expect(essai("clients", "entite", " ")).rejects.toThrow();
+    });
+
+    it("la base admet exactement les périmètres du code, module par module", async () => {
+      const ecarts: string[] = [];
+      for (const code of CODES_MODULES) {
+        for (const perimetre of Object.keys(
+          LIBELLES_PERIMETRES,
+        ) as (keyof typeof LIBELLES_PERIMETRES)[]) {
+          const accepte = await migrator.utilisateurPerimetre
+            .create({
+              data: { utilisateurId: ids.fiduciaire!, module: code, perimetre, motif: "Essai" },
+            })
+            .then(async (ligne) => {
+              await migrator.utilisateurPerimetre.delete({ where: { id: ligne.id } });
+              return true;
+            })
+            .catch(() => false);
+          if (accepte !== perimetreAdmis(code, perimetre)) {
+            ecarts.push(`${code}:${perimetre}`);
+          }
+        }
+      }
+      expect(ecarts).toEqual([]);
+      expect(perimetreAdmis("mandats", "mandats_attribues")).toBe(true);
     });
 
     it("seul l'administrateur attribue périmètres et entités ; c'est journalisé", async () => {

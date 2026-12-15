@@ -106,7 +106,7 @@ Visibles par toutes les entités du client (comme la fiche) ; modifiables avec `
 
 | Étape | Branche                | Contenu                                                                                                                                  | Dépend de                                  |
 | ----- | ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------ |
-| 1.1   | `fms/l1-catalogue`     | Module `mandats`, permissions, périmètres admis, nouvelle référence des droits                                                           | —                                          |
+| 1.1   | `fms/l1-catalogue`     | Module `mandats`, permissions, périmètres admis, nouvelle référence des droits (**fait le 15.12.2026**)                                  | —                                          |
 | 1.2   | `fms/l1-mandats`       | Tables `mandat`, `mandat_prestation`, `mandat_membre`, RLS, triggers (responsable, entité, `client_entite`), audit, nLPD, seed fictif    | 1.1                                        |
 | 1.3   | `fms/l1-fiche-mandat`  | Création, fiche mandat (Aperçu, Prestations, Équipe, Historique), cycle de vie, résumé dans l'onglet Fiduciaire                          | 1.2                                        |
 | 1.4   | `fms/l1-equipe`        | Dérivation des affectations fiduciaires, périmètre `mandats_attribues`, écran d'affectation fiduciaire en lecture                        | 1.2                                        |
