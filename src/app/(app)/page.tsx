@@ -1,13 +1,23 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Search, UserPlus } from "lucide-react";
+import {
+  Briefcase,
+  ChevronRight,
+  KanbanSquare,
+  ListTodo,
+  Plus,
+  Search,
+  UserPlus,
+  Users,
+} from "lucide-react";
 import { BadgesEntites } from "@/components/clients/badges-entites";
 import { MesRecommandations } from "@/components/opportunites/mes-recommandations";
 import { ListeTaches } from "@/components/taches/liste-taches";
-import { Button, buttonVariants } from "@/components/ui/button";
+import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { ActionRapide, PastilleModule } from "@/components/ui/module";
 import { LIMITE_TACHES_ACCUEIL, phraseResume, resumerTaches } from "@/lib/accueil/regles";
 import { chargerDerniersClients } from "@/lib/accueil/service";
 import { requireUser } from "@/lib/auth/session";
@@ -23,9 +33,18 @@ export const metadata: Metadata = { title: "Accueil" };
 
 type Props = { searchParams: Promise<Record<string, string | string[] | undefined>> };
 
+/** « mardi 15 décembre », à l'heure suisse. */
+const FORMAT_JOUR = new Intl.DateTimeFormat("fr-CH", {
+  weekday: "long",
+  day: "numeric",
+  month: "long",
+  timeZone: "Europe/Zurich",
+});
+
 /**
- * Accueil collaborateur : recherche rapide, « Mes tâches » (échues en premier),
- * « Derniers clients consultés » (journal de lecture), bouton « Ouvrir un client ».
+ * Accueil collaborateur (refonte UX, direction A) : recherche rapide, actions
+ * rapides, « Mes tâches » (échues en premier), « Mes mandats », « Derniers
+ * clients consultés » (journal de lecture), « Mes recommandations ».
  * Chaque bloc n'apparaît que si la permission correspondante est accordée ; les
  * pages cibles revérifient de leur côté.
  */
@@ -51,28 +70,55 @@ export default async function Accueil({ searchParams }: Props) {
   const resume = resumerTaches(taches, aujourdhui);
   const tachesAffichees = trierTaches(taches, aujourdhui).slice(0, LIMITE_TACHES_ACCUEIL);
 
+  const jour = FORMAT_JOUR.format(new Date());
   return (
-    <section aria-labelledby="titre" className="space-y-6">
-      <div className="flex flex-wrap items-start justify-between gap-3">
+    <section aria-labelledby="titre" className="mx-auto max-w-6xl space-y-8">
+      <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 id="titre" className="text-2xl font-semibold">
+          <h1 id="titre" className="text-3xl">
             Bonjour {utilisateur.prenom}
           </h1>
-          <p className="text-muted-foreground mt-1 text-sm">
+          <p className="text-muted-foreground mt-1.5 text-base">
+            <span className="inline-block first-letter:uppercase">{jour}</span>
+            {" · "}
             {peutTaches ? phraseResume(resume) : "Bienvenue dans la web-app du groupe Z."}
           </p>
         </div>
-        {peutCreer ? (
-          <Link href="/clients/nouveau" className={buttonVariants()}>
-            <UserPlus aria-hidden="true" />
-            Ouvrir un client
-          </Link>
+        {peutLire ? (
+          <form
+            method="get"
+            action="/clients"
+            role="search"
+            aria-label="Recherche rapide"
+            className="flex w-full items-center gap-2 sm:w-auto"
+          >
+            <Label htmlFor="recherche-rapide" className="sr-only">
+              Rechercher un client
+            </Label>
+            <div className="relative flex-1 sm:w-80">
+              <Search
+                aria-hidden="true"
+                className="text-muted-foreground pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2"
+              />
+              <Input
+                id="recherche-rapide"
+                name="q"
+                type="search"
+                placeholder="Nom, IDE, e-mail, n° groupe…"
+                autoComplete="off"
+                className="h-11 rounded-xl bg-white pl-10"
+              />
+            </div>
+            <Button type="submit" variant="outline" size="lg" className="bg-white">
+              Rechercher
+            </Button>
+          </form>
         ) : null}
       </div>
       {message ? (
         <p
           role="status"
-          className="rounded-lg border border-emerald-300 bg-emerald-50 px-3 py-2 text-sm text-emerald-900"
+          className="rounded-xl border border-emerald-300 bg-emerald-50 px-4 py-3 text-sm text-emerald-900"
         >
           {message}
         </p>
@@ -80,121 +126,164 @@ export default async function Accueil({ searchParams }: Props) {
       {erreur ? (
         <p
           role="alert"
-          className="border-danger/40 bg-danger/10 text-danger rounded-lg border px-3 py-2 text-sm"
+          className="border-danger/40 bg-danger/10 text-danger rounded-xl border px-4 py-3 text-sm"
         >
           {erreur}
         </p>
       ) : null}
 
-      {peutLire ? (
-        <form
-          method="get"
-          action="/clients"
-          role="search"
-          aria-label="Recherche rapide"
-          className="flex flex-wrap items-end gap-2"
-        >
-          <div className="min-w-64 flex-1 space-y-1">
-            <Label htmlFor="recherche-rapide">Rechercher un client</Label>
-            <Input
-              id="recherche-rapide"
-              name="q"
-              type="search"
-              placeholder="Nom, raison sociale, IDE, e-mail, n° groupe"
-              autoComplete="off"
+      {peutCreer || peutTaches || peutMandats || peutOpportunites ? (
+        <nav aria-label="Actions rapides" className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {peutCreer ? (
+            <ActionRapide
+              href="/clients/nouveau"
+              module="clients"
+              icone={<UserPlus />}
+              titre="Ouvrir un client"
+              precision="Créer une nouvelle fiche"
             />
-          </div>
-          <Button type="submit" variant="outline">
-            <Search aria-hidden="true" />
-            Rechercher
-          </Button>
-        </form>
+          ) : null}
+          {peutTaches ? (
+            <ActionRapide
+              href="/taches#nouvelle-tache"
+              module="taches"
+              icone={<Plus />}
+              titre="Créer une tâche"
+              precision="Pour vous ou un collègue"
+            />
+          ) : null}
+          {peutMandats ? (
+            <ActionRapide
+              href="/mandats"
+              module="mandats"
+              icone={<Briefcase />}
+              titre="Mon portefeuille"
+              precision="Les mandats que je suis"
+            />
+          ) : peutOpportunites ? (
+            <ActionRapide
+              href="/pipeline"
+              module="pipeline"
+              icone={<KanbanSquare />}
+              titre="Mon pipeline"
+              precision="Les opportunités en cours"
+            />
+          ) : null}
+        </nav>
       ) : null}
 
-      <div className="grid gap-6 lg:grid-cols-2">
-        {peutTaches ? (
-          <Card>
-            <CardHeader>
-              <CardTitle>Mes tâches</CardTitle>
-              <CardDescription>
-                Les {LIMITE_TACHES_ACCUEIL} plus urgentes, échues en premier.{" "}
-                <Link href="/taches" className="underline">
+      <div className="grid items-start gap-6 lg:grid-cols-[1.6fr_1fr]">
+        <div className="space-y-6">
+          {peutTaches ? (
+            <Card>
+              <CardHeader>
+                <CardTitle className="flex items-center gap-3 text-lg">
+                  <PastilleModule module="taches">
+                    <ListTodo />
+                  </PastilleModule>
+                  Mes tâches
+                </CardTitle>
+                <CardDescription>
+                  Les {LIMITE_TACHES_ACCUEIL} plus urgentes, échues en premier.
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-3">
+                <ListeTaches
+                  taches={tachesAffichees}
+                  libelle="Mes tâches"
+                  retour="/"
+                  action={changerStatutTacheAction}
+                  peutGerer
+                  vide="Aucune tâche ouverte. Bonne journée !"
+                />
+                <Link
+                  href="/taches"
+                  className="inline-block text-sm font-medium text-(--module-taches) hover:underline"
+                >
                   Toutes mes tâches
                 </Link>
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
-              <ListeTaches
-                taches={tachesAffichees}
-                libelle="Mes tâches"
-                retour="/"
-                action={changerStatutTacheAction}
-                peutGerer
-                vide="Aucune tâche ouverte. Bonne journée !"
-              />
-            </CardContent>
-          </Card>
-        ) : null}
-        {peutMandats ? <CarteMesMandats mandats={mesMandats} /> : null}
-        {peutLire ? (
-          <Card>
-            <CardHeader>
-              <CardTitle>Derniers clients consultés</CardTitle>
-              <CardDescription>Les fiches que vous avez ouvertes récemment.</CardDescription>
-            </CardHeader>
-            <CardContent>
-              {derniers.length === 0 ? (
-                <p className="text-muted-foreground text-sm">
-                  Aucune fiche consultée pour l&apos;instant.{" "}
-                  <Link href="/clients" className="underline">
-                    Voir les clients
+              </CardContent>
+            </Card>
+          ) : null}
+          {peutOpportunites ? (
+            <Card>
+              <CardHeader>
+                <CardTitle className="flex items-center gap-3 text-lg">
+                  <PastilleModule module="pipeline">
+                    <KanbanSquare />
+                  </PastilleModule>
+                  Mes recommandations
+                </CardTitle>
+                <CardDescription>
+                  Les services que vous avez recommandés à d&apos;autres entités.{" "}
+                  <Link href="/pipeline" className="underline">
+                    Ouvrir le pipeline
                   </Link>
-                </p>
-              ) : (
-                <ul className="divide-border divide-y" aria-label="Derniers clients consultés">
-                  {derniers.map((c) => (
-                    <li
-                      key={c.id}
-                      className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm"
-                    >
-                      <span className="flex items-center gap-3">
-                        <span className="text-muted-foreground font-mono text-xs">
-                          {c.numeroGroupe}
+                </CardDescription>
+              </CardHeader>
+              <CardContent>
+                <MesRecommandations recommandations={recommandations} />
+              </CardContent>
+            </Card>
+          ) : null}
+        </div>
+        <div className="space-y-6">
+          {peutMandats ? <CarteMesMandats mandats={mesMandats} /> : null}
+          {peutLire ? (
+            <Card>
+              <CardHeader>
+                <CardTitle className="flex items-center gap-3 text-lg">
+                  <PastilleModule module="clients">
+                    <Users />
+                  </PastilleModule>
+                  Derniers clients consultés
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                {derniers.length === 0 ? (
+                  <p className="text-muted-foreground text-sm">
+                    Aucune fiche consultée pour l&apos;instant.{" "}
+                    <Link href="/clients" className="underline">
+                      Voir les clients
+                    </Link>
+                  </p>
+                ) : (
+                  <ul className="divide-border divide-y" aria-label="Derniers clients consultés">
+                    {derniers.map((c) => (
+                      <li key={c.id} className="relative flex items-center gap-3 py-3">
+                        <span
+                          aria-hidden="true"
+                          className="grid size-9 shrink-0 place-items-center rounded-full bg-(--module-clients) text-xs font-semibold text-white"
+                        >
+                          {initiales(c.nom)}
                         </span>
-                        <Link href={`/clients/${c.id}`} className="font-medium underline">
-                          {c.nom}
-                        </Link>
-                      </span>
-                      <BadgesEntites
-                        relations={c.entites.map((e) => ({
-                          code: e.entite.code,
-                          statut: e.statut,
-                        }))}
-                        libelle={`Entités de ${c.nom}`}
-                      />
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </CardContent>
-          </Card>
-        ) : null}
-        {peutOpportunites ? (
-          <Card>
-            <CardHeader>
-              <CardTitle>Mes recommandations</CardTitle>
-              <CardDescription>
-                Les services que vous avez recommandés à d&apos;autres entités.{" "}
-                <Link href="/pipeline" className="underline">
-                  Ouvrir le pipeline
-                </Link>
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
-              <MesRecommandations recommandations={recommandations} />
-            </CardContent>
-          </Card>
-        ) : null}
+                        <span className="min-w-0 flex-1 space-y-1">
+                          <Link
+                            href={`/clients/${c.id}`}
+                            className="block truncate font-medium after:absolute after:inset-0 hover:underline"
+                          >
+                            {c.nom}
+                          </Link>
+                          <span className="flex flex-wrap items-center gap-2">
+                            <span className="text-muted-foreground text-xs">{c.numeroGroupe}</span>
+                            <BadgesEntites
+                              relations={c.entites.map((e) => ({
+                                code: e.entite.code,
+                                statut: e.statut,
+                              }))}
+                              libelle={`Entités de ${c.nom}`}
+                            />
+                          </span>
+                        </span>
+                        <ChevronRight aria-hidden="true" className="text-muted-foreground size-4" />
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </CardContent>
+            </Card>
+          ) : null}
+        </div>
       </div>
       {!peutLire && !peutTaches ? (
         <p className="text-muted-foreground text-sm">
@@ -203,4 +292,10 @@ export default async function Accueil({ searchParams }: Props) {
       ) : null}
     </section>
   );
+}
+
+/** Deux initiales pour l'avatar : « Wehrle et Soutter » → « WS ». */
+function initiales(nom: string): string {
+  const mots = nom.split(/\s+/).filter((m) => m.length > 2 || /^[A-ZÀ-Ý]/.test(m));
+  return ((mots[0]?.[0] ?? "") + (mots[1]?.[0] ?? "")).toUpperCase() || "?";
 }
