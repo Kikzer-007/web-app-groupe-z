@@ -121,3 +121,36 @@ test("un courtier ne voit pas les mandats ; une adresse directe est refusée", a
   await page.goto(adresse);
   await expect(page).toHaveURL(/acces-refuse/);
 });
+
+test("le portefeuille filtre les mandats, s'exporte et alimente l'accueil", async ({ page }) => {
+  await seConnecter(page, "direction@groupe-z.test");
+  await attendreAccueil(page, "Dominique");
+  await expect(page.getByText(/Vous ne faites partie|mandats? en cours/)).toBeVisible();
+
+  await page.getByRole("link", { name: "Mandats", exact: true }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Mandats");
+  await page.getByRole("link", { name: "Tous les mandats" }).click();
+  const portefeuille = page.getByRole("table", { name: "Portefeuille des mandats" });
+  await expect(portefeuille.getByRole("row")).not.toHaveCount(1);
+  await sansViolation(page);
+
+  await page.getByLabel("Statut").selectOption("suspendu");
+  await page.getByRole("button", { name: "Filtrer" }).click();
+  await expect(page).toHaveURL(/statut=suspendu/);
+  await expect(portefeuille.getByRole("row")).toHaveCount(2);
+  await expect(portefeuille).toContainText("Suspendu");
+
+  const reponse = await page.request.get("/api/mandats/export?vue=tous&statut=suspendu");
+  expect(reponse.status()).toBe(200);
+  expect(reponse.headers()["content-type"]).toContain("text/csv");
+  const lignes = (await reponse.text()).trim().split("\r\n");
+  expect(lignes).toHaveLength(2);
+  expect(lignes[1]).toMatch(/^M-\d{6};.*;Suspendu;/);
+
+  // Le courtage n'a ni le menu ni l'export.
+  await page.context().clearCookies();
+  await seConnecter(page, "courtier@groupe-z.test");
+  await attendreAccueil(page, "Claire");
+  await expect(page.getByRole("link", { name: "Mandats", exact: true })).toHaveCount(0);
+  expect((await page.request.get("/api/mandats/export")).status()).toBe(403);
+});

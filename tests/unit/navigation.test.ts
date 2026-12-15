@@ -21,6 +21,7 @@ describe("construireMenu", () => {
     expect(libelles(construireMenu(acteurDeDepart("fiduciaire", ["fiduciaire"])))).toEqual([
       "Accueil",
       "Clients",
+      "Mandats",
       "Mes tâches",
       "Pipeline",
       "Échéances",
@@ -48,6 +49,7 @@ describe("construireMenu", () => {
     ).toEqual([
       "Accueil",
       "Clients",
+      "Mandats",
       "Mes tâches",
       "Pipeline",
       "Échéances",

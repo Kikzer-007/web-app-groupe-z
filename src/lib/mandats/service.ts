@@ -1,5 +1,6 @@
 import "server-only";
 import type { EntiteCode } from "@/generated/prisma/enums";
+import type { Prisma } from "@/lib/db";
 import type { DbContextuel } from "@/lib/db";
 
 /**
@@ -108,5 +109,67 @@ export async function prestationsEntite(db: DbContextuel, entiteId: string) {
     where: { entiteId, actif: true },
     orderBy: [{ ordre: "asc" }, { libelle: "asc" }],
     select: { id: true, libelle: true },
+  });
+}
+
+/** Sélection d'une ligne du portefeuille (écran et export CSV). */
+export const SELECTION_PORTEFEUILLE = {
+  id: true,
+  numero: true,
+  statut: true,
+  debut: true,
+  fin: true,
+  modeFacturation: true,
+  exerciceMoisDebut: true,
+  client: { select: { id: true, numeroGroupe: true, nom: true, canton: true } },
+  membres: {
+    select: {
+      role: true,
+      utilisateurId: true,
+      utilisateur: { select: { prenom: true, nom: true } },
+    },
+    orderBy: [{ role: "asc" }, { createdAt: "asc" }],
+  },
+  prestations: {
+    select: {
+      realisePar: true,
+      prestation: { select: { code: true, libelle: true, ordre: true } },
+    },
+    orderBy: { prestation: { ordre: "asc" } },
+  },
+} satisfies Prisma.MandatSelect;
+
+export async function chargerPortefeuille(
+  db: DbContextuel,
+  where: Prisma.MandatWhereInput,
+  page: number,
+  parPage: number,
+) {
+  const [total, lignes] = await Promise.all([
+    db.mandat.count({ where }),
+    db.mandat.findMany({
+      where,
+      select: SELECTION_PORTEFEUILLE,
+      orderBy: [{ client: { nom: "asc" } }, { numero: "asc" }],
+      skip: (page - 1) * parPage,
+      take: parPage,
+    }),
+  ]);
+  return { total, lignes, pages: Math.max(1, Math.ceil(total / parPage)) };
+}
+
+/** Carte « Mes mandats » de l'accueil : mandats non terminés dont je suis membre. */
+export async function chargerMesMandats(db: DbContextuel, utilisateurId: string) {
+  return db.mandat.findMany({
+    where: { statut: { not: "termine" }, membres: { some: { utilisateurId } } },
+    select: {
+      id: true,
+      numero: true,
+      statut: true,
+      client: { select: { nom: true } },
+      membres: { where: { utilisateurId }, select: { role: true } },
+    },
+    orderBy: [{ statutChangeLe: "desc" }],
+    take: 200,
   });
 }

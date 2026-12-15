@@ -26,6 +26,7 @@ export type ElementMenu = {
     | "rubriques"
     | "referentiels"
     | "collaborateurs"
+    | "mandats"
     | "acces";
 };
 
@@ -40,6 +41,9 @@ export function construireMenu(acteur: Acteur): SectionMenu[] {
   const general: ElementMenu[] = [{ href: "/", libelle: "Accueil", icone: "accueil" }];
   if (decider(acteur, "client.lire").ok) {
     general.push({ href: "/clients", libelle: "Clients", icone: "clients" });
+  }
+  if (decider(acteur, "mandat.consulter").ok) {
+    general.push({ href: "/mandats", libelle: "Mandats", icone: "mandats" });
   }
   if (decider(acteur, "tache.gerer").ok) {
     general.push({ href: "/taches", libelle: "Mes tâches", icone: "taches" });

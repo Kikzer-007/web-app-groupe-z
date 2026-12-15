@@ -1,6 +1,8 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { droitsDeFiche, SELECTION_DROITS } from "@/lib/authz/chargement";
 import { dbPour, transactionPour, type ContexteAcces } from "@/lib/db";
+import { filtreMandats, lireFiltres } from "@/lib/mandats/portefeuille";
+import { chargerPortefeuille } from "@/lib/mandats/service";
 import { fermer, insererReferentiels, migrator, viderTables } from "./aide";
 
 /**
@@ -476,6 +478,59 @@ describe("mandats", () => {
 
       await migrator.mandat.delete({ where: { id: mandat.id } });
       await migrator.client.delete({ where: { id: prepare.id } });
+    });
+  });
+
+  describe("portefeuille (étape 1.5)", () => {
+    it("les filtres s'exécutent sous RLS et restreignent le périmètre", async () => {
+      const equipe = await migrator.equipe.create({
+        data: { entiteId: ref.entites.fiduciaire.id, libelle: "Équipe portefeuille" },
+      });
+      await migrator.collaborateur.updateMany({
+        where: { utilisateurId: u["membre"]! },
+        data: { equipeId: equipe.id },
+      });
+      const premier = await preparer("resp", { responsable: "resp", membres: ["membre"] });
+      const second = await preparer("resp", { client: autreClient, responsable: "resp" });
+      await migrator.mandat.update({
+        where: { id: second.id },
+        data: { exerciceMoisDebut: 7 },
+      });
+      await (
+        await db("resp")
+      ).mandatPrestation.create({
+        data: { mandatId: second.id, prestationId: comptabilite, realisePar: "client" },
+      });
+      const ids = async (cle: string, parametres: Record<string, string>) =>
+        (
+          await chargerPortefeuille(
+            await db(cle),
+            filtreMandats(lireFiltres(parametres), u[cle]!),
+            1,
+            50,
+          )
+        ).lignes
+          .map((m) => m.numero)
+          .sort();
+      const tous = [premier.numero, second.numero].sort();
+      expect(await ids("resp", {})).toEqual(tous);
+      expect(await ids("membre", {})).toEqual([premier.numero]);
+      expect(await ids("membre", { vue: "tous" })).toEqual(tous);
+      expect(await ids("collegue", { vue: "tous", equipe: equipe.id })).toEqual([premier.numero]);
+      expect(await ids("resp", { exercice: "7" })).toEqual([second.numero]);
+      expect(await ids("resp", { realisePar: "client" })).toEqual([second.numero]);
+      expect(await ids("resp", { q: second.numero.replace("-", "").toLowerCase() })).toEqual([
+        second.numero,
+      ]);
+      expect(await ids("resp", { q: "atelier" })).toEqual([premier.numero]);
+      expect(await ids("courtier", { vue: "tous" })).toEqual([]);
+
+      await migrator.mandat.deleteMany({ where: { id: { in: [premier.id, second.id] } } });
+      await migrator.collaborateur.updateMany({
+        where: { utilisateurId: u["membre"]! },
+        data: { equipeId: null },
+      });
+      await migrator.equipe.delete({ where: { id: equipe.id } });
     });
   });
 
