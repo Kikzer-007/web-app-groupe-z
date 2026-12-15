@@ -818,6 +818,158 @@ export async function chargerEquipesPrestationsFictives(entites: Map<EntiteCode,
   }
 }
 
+/**
+ * Fiches collaborateurs fictives (FMS lot 0, étape 0.7) : fonctions, équipes,
+ * contrats, une absence pour maladie (visibilité du motif), coûts horaires et
+ * compétences. Les fiches elles-mêmes sont créées par trigger ; une donnée déjà
+ * saisie n'est pas remplacée.
+ */
+const FICHES_FICTIVES: readonly {
+  email: string;
+  fonction: string;
+  equipe: string;
+  superieur?: string;
+  taux: number;
+  cout?: string;
+}[] = [
+  {
+    email: "courtier@groupe-z.test",
+    fonction: "Courtière",
+    equipe: "Courtage particuliers",
+    superieur: "direction@groupe-z.test",
+    taux: 100,
+    cout: "95",
+  },
+  {
+    email: "tomas.hottinguer@groupe-z.test",
+    fonction: "Courtier",
+    equipe: "Courtage particuliers",
+    superieur: "courtier@groupe-z.test",
+    taux: 80,
+  },
+  {
+    email: "fiduciaire@groupe-z.test",
+    fonction: "Expert-comptable",
+    equipe: "Comptabilité PME",
+    superieur: "direction@groupe-z.test",
+    taux: 100,
+    cout: "110",
+  },
+  {
+    email: "lucas.beyeler@groupe-z.test",
+    fonction: "Comptable",
+    equipe: "Comptabilité PME",
+    superieur: "fiduciaire@groupe-z.test",
+    taux: 60,
+    cout: "78",
+  },
+  {
+    email: "theo.choquart@groupe-z.test",
+    fonction: "Comptable",
+    equipe: "Comptabilité PME",
+    superieur: "fiduciaire@groupe-z.test",
+    taux: 100,
+  },
+  {
+    email: "informaticien@groupe-z.test",
+    fonction: "Ingénieure système",
+    equipe: "Infogérance",
+    taux: 100,
+  },
+];
+
+const COMPETENCES_FICTIVES: readonly { email: string; prestation: string; niveau: string }[] = [
+  { email: "fiduciaire@groupe-z.test", prestation: "comptabilite", niveau: "peut_controler" },
+  { email: "fiduciaire@groupe-z.test", prestation: "revision", niveau: "autonome" },
+  { email: "lucas.beyeler@groupe-z.test", prestation: "comptabilite", niveau: "autonome" },
+  { email: "lucas.beyeler@groupe-z.test", prestation: "salaires", niveau: "en_formation" },
+  { email: "theo.choquart@groupe-z.test", prestation: "comptabilite", niveau: "avec_supervision" },
+  { email: "theo.choquart@groupe-z.test", prestation: "declaration_pp", niveau: "autonome" },
+];
+
+export async function chargerCollaborateursFictifs() {
+  const jour = (decalage: number) => {
+    const d = new Date();
+    d.setUTCHours(0, 0, 0, 0);
+    d.setUTCDate(d.getUTCDate() + decalage);
+    return d;
+  };
+  const ficheDe = async (email: string) =>
+    prisma.collaborateur.findFirst({ where: { utilisateur: { email } }, select: { id: true } });
+  const idDe = async (email?: string) =>
+    email
+      ? ((await prisma.utilisateur.findUnique({ where: { email }, select: { id: true } }))?.id ??
+        null)
+      : null;
+  for (const f of FICHES_FICTIVES) {
+    const fiche = await ficheDe(f.email);
+    if (!fiche) {
+      continue;
+    }
+    const equipe = await prisma.equipe.findFirst({
+      where: { libelle: f.equipe },
+      select: { id: true },
+    });
+    await prisma.collaborateur.update({
+      where: { id: fiche.id },
+      data: {
+        fonction: f.fonction,
+        equipeId: equipe?.id ?? null,
+        superieurId: await idDe(f.superieur),
+      },
+    });
+    if ((await prisma.collaborateurContrat.count({ where: { collaborateurId: fiche.id } })) === 0) {
+      await prisma.collaborateurContrat.create({
+        data: {
+          collaborateurId: fiche.id,
+          dateEntree: new Date("2022-01-01T00:00:00Z"),
+          tauxActivite: f.taux,
+          heuresHebdo: String(Math.round(42 * f.taux) / 100),
+        },
+      });
+    }
+    if (
+      f.cout &&
+      (await prisma.coutHoraire.count({ where: { collaborateurId: fiche.id } })) === 0
+    ) {
+      await prisma.coutHoraire.create({
+        data: {
+          collaborateurId: fiche.id,
+          valeur: f.cout,
+          valableDu: new Date("2026-01-01T00:00:00Z"),
+          motif: "Coût de référence 2026 (fictif)",
+        },
+      });
+    }
+  }
+  // Une absence pour maladie (aujourd'hui) et des vacances (la semaine prochaine).
+  for (const [email, type, du, au] of [
+    ["tomas.hottinguer@groupe-z.test", "maladie", 0, 2],
+    ["lucas.beyeler@groupe-z.test", "vacances", 7, 11],
+  ] as const) {
+    const fiche = await ficheDe(email);
+    if (fiche && (await prisma.absence.count({ where: { collaborateurId: fiche.id } })) === 0) {
+      await prisma.absence.create({
+        data: { collaborateurId: fiche.id, type, du: jour(du), au: jour(au) },
+      });
+    }
+  }
+  for (const c of COMPETENCES_FICTIVES) {
+    const fiche = await ficheDe(c.email);
+    const prestation = await prisma.prestation.findUnique({ where: { code: c.prestation } });
+    const niveau = await prisma.niveauCompetence.findUnique({ where: { code: c.niveau } });
+    if (fiche && prestation && niveau) {
+      await prisma.competence.upsert({
+        where: {
+          collaborateurId_prestationId: { collaborateurId: fiche.id, prestationId: prestation.id },
+        },
+        update: {},
+        create: { collaborateurId: fiche.id, prestationId: prestation.id, niveauId: niveau.id },
+      });
+    }
+  }
+}
+
 export async function seed() {
   await contexteSeed();
   const { entites, roles } = await chargerReferentiels();
@@ -828,6 +980,7 @@ export async function seed() {
   await chargerRubriquesPermanentes();
   const jeu = genererJeuFictif(COLLABORATEURS);
   await chargerDonneesFictives(jeu, roles, entites);
+  await chargerCollaborateursFictifs();
   return jeu;
 }
 

@@ -307,8 +307,14 @@ describe("calculerDroits — exceptions et périmètres (lot 0, étape 0.3)", ()
   });
 
   it("les rôles de départ gardent l'annuaire complet pour la direction et l'administrateur", () => {
-    expect(acteurDeDepart("direction", []).perimetres).toEqual({ administration: "tout" });
-    expect(acteurDeDepart("administrateur", []).perimetres).toEqual({ administration: "tout" });
+    expect(acteurDeDepart("direction", []).perimetres).toEqual({
+      administration: "tout",
+      collaborateurs: "tout",
+    });
+    expect(acteurDeDepart("administrateur", []).perimetres).toEqual({
+      administration: "tout",
+      collaborateurs: "tout",
+    });
     expect(acteurDeDepart("courtier", ["courtage"]).perimetres).toEqual({});
   });
 });

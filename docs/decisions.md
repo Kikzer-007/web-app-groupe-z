@@ -415,3 +415,16 @@ Conception dans `evolutions/fms-conception.md` (D1 à D5).
 - **Données** : les niveaux de compétence de départ et les cantons sont posés par la migration, en production aussi. Les équipes (L0-2) et les prestations avec leurs tarifs (L0-3) restent à fournir : elles partent vides en production et se saisissent à l'écran Référentiels ; le seed de développement n'en contient que des fictives.
 - **Rien ne se supprime** : une équipe, une prestation ou un niveau qui ne sert plus se désactive. Le code d'une prestation ou d'un niveau ne change plus une fois créé.
 - **Écart au plan** : la Direction, qui n'a pas l'administration complète, ouvre l'écran par une entrée « Référentiels » de son menu (comme les pièces du dossier permanent).
+
+## 15.12.2026 — FMS lot 0, étape 0.7 : collaborateurs
+
+- **Tables** : `collaborateur` (une fiche par utilisateur, créée par trigger à la création du compte), `collaborateur_contrat`, `cout_horaire`, `competence`, `absence`.
+- **Module « Collaborateurs »** et huit permissions :
+  - `collaborateur.consulter` et `competence.consulter` : les six rôles de départ ;
+  - `collaborateur.modifier`, `collaborateur.rh.consulter`, `collaborateur.rh.modifier`, `cout_horaire.consulter`, `cout_horaire.modifier`, `competence.modifier` : la direction seule (L0-4).
+- **Périmètre du module** : « entité » par défaut (les collègues de ses entités, comme l'annuaire actuel), « tout » pour la direction et l'administrateur ; « équipe » et « ses propres données » sont admis. Un rôle mis à « tout » ouvre aussi les noms des collaborateurs de tout le groupe.
+- **Responsable d'équipe** (L0-5) : il voit le contrat (taux d'activité) et les absences de son équipe, sans le motif, et il évalue leurs compétences, sans permission particulière. C'est la base qui le reconnaît (`equipe.responsable_id`).
+- **Absences** : la ligne complète, motif compris, n'est lisible que par l'intéressé et les RH. Les autres passent par `app_absences_publiques()`, qui ne rend que les dates et le taux : une maladie est une donnée de santé.
+- **Coût horaire** : lisible avec `cout_horaire.consulter` seulement, l'intéressé compris ; chargé uniquement sur la fiche, chaque lecture est journalisée.
+- **Journal d'audit** : `audit_modification` accepte des colonnes à masquer. Le coût horaire (`valeur`), le taux et les heures du contrat et le type d'absence y apparaissent « (masqué) » : le journal, lisible par l'administrateur, garde qui a changé quoi et quand, sans la valeur.
+- **Périmètre « équipe »** : ajouté à `app_dans_perimetre` (le propriétaire est soi-même ou dans une de ses équipes). Les équipes de l'utilisateur sont lues en base (`app_mes_equipes()`) et non dans une variable `app.equipes` (écart au plan, même raison qu'à l'étape 0.4).

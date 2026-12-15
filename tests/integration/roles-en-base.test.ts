@@ -35,11 +35,25 @@ const systeme: ContexteAcces = { type: "systeme", libelle: "test-roles" };
  * - étape 0.4 : une permission réservée au super-administrateur (`role.gerer`)
  *   ne vient plus d'un rôle ;
  * - permissions ajoutées depuis avec un nouvel écran (elles ne donnaient rien
- *   avant) : `referentiel.gerer` (étape 0.6).
+ *   avant) : `referentiel.gerer` (étape 0.6), module Collaborateurs (étape 0.7).
  */
+const ANNUAIRE = ["collaborateur.consulter", "competence.consulter"];
 const AJOUTEES_DEPUIS: Partial<Record<CodeRoleDepart, readonly string[]>> = {
-  direction: ["referentiel.gerer"],
-  administrateur: ["referentiel.gerer"],
+  courtier: ANNUAIRE,
+  fiduciaire: ANNUAIRE,
+  informaticien: ANNUAIRE,
+  back_office: ANNUAIRE,
+  direction: [
+    "referentiel.gerer",
+    ...ANNUAIRE,
+    "collaborateur.modifier",
+    "collaborateur.rh.consulter",
+    "collaborateur.rh.modifier",
+    "cout_horaire.consulter",
+    "cout_horaire.modifier",
+    "competence.modifier",
+  ],
+  administrateur: ["referentiel.gerer", ...ANNUAIRE],
 };
 const attendues = (code: CodeRoleDepart) =>
   [
@@ -159,7 +173,7 @@ describe("rôles en base", () => {
     expect(droits.roles).toEqual(["courtier", "fiduciaire"]);
     expect(droits.entites).toEqual(["courtage", "fiduciaire"]);
     expect(droits.permissions).toEqual(
-      [...new Set([...REFERENCE.courtier.permissions, ...REFERENCE.fiduciaire.permissions])].sort(),
+      [...new Set([...attendues("courtier"), ...attendues("fiduciaire")])].sort(),
     );
     // Vu par RLS : les collègues des deux entités, par l'un ou l'autre rôle.
     const visibles = await dbPour(contexteDe(multiple, droits)).utilisateur.findMany({

@@ -137,6 +137,12 @@ export const MODULES = {
     ordre: 150,
     systeme: false,
   },
+  collaborateurs: {
+    libelle: "Collaborateurs",
+    description: "Annuaire, fiche collaborateur, compétences, absences, données RH et coût horaire",
+    ordre: 160,
+    systeme: false,
+  },
 } as const satisfies Record<string, DefinitionModule>;
 export type CodeModule = keyof typeof MODULES;
 export const CODES_MODULES = Object.keys(MODULES) as CodeModule[];
@@ -257,6 +263,36 @@ export const CATALOGUE_PERMISSIONS: Readonly<
   "role.gerer": p("administration", "administrer", "Gérer les rôles", {
     reserveeSuperAdmin: true,
   }),
+  "collaborateur.consulter": p(
+    "collaborateurs",
+    "consulter",
+    "Consulter l'annuaire et les fiches collaborateurs",
+  ),
+  "collaborateur.modifier": p(
+    "collaborateurs",
+    "modifier",
+    "Modifier les fiches collaborateurs (fonction, équipe, supérieur, statut)",
+  ),
+  "collaborateur.rh.consulter": p(
+    "collaborateurs",
+    "consulter",
+    "Consulter les données RH (contrat, taux d'activité, motif des absences)",
+    { sensible: true },
+  ),
+  "collaborateur.rh.modifier": p(
+    "collaborateurs",
+    "modifier",
+    "Modifier les données RH (contrat, absences)",
+    { sensible: true },
+  ),
+  "cout_horaire.consulter": p("collaborateurs", "consulter", "Consulter les coûts horaires", {
+    sensible: true,
+  }),
+  "cout_horaire.modifier": p("collaborateurs", "modifier", "Modifier les coûts horaires", {
+    sensible: true,
+  }),
+  "competence.consulter": p("collaborateurs", "consulter", "Consulter les compétences"),
+  "competence.modifier": p("collaborateurs", "modifier", "Évaluer les compétences"),
   "referentiel.gerer": p(
     "administration",
     "administrer",
