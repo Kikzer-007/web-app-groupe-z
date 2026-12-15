@@ -173,3 +173,39 @@ export async function chargerMesMandats(db: DbContextuel, utilisateurId: string)
     take: 200,
   });
 }
+
+/**
+ * Tâches et échéances rattachées au mandat (étape 1.6), selon ce que
+ * l'utilisateur peut lire de chacune (RLS des tâches et des échéances).
+ */
+export async function chargerSuiviMandat(db: DbContextuel, mandatId: string) {
+  const [taches, echeances] = await Promise.all([
+    db.tache.findMany({
+      where: { mandatId },
+      select: {
+        id: true,
+        titre: true,
+        echeance: true,
+        statut: true,
+        priorite: true,
+        responsable: { select: { prenom: true, nom: true } },
+      },
+      orderBy: [{ statut: "asc" }, { echeance: { sort: "asc", nulls: "last" } }],
+      take: 200,
+    }),
+    db.echeance.findMany({
+      where: { mandatId },
+      select: {
+        id: true,
+        libelle: true,
+        type: true,
+        date: true,
+        statut: true,
+        responsable: { select: { prenom: true, nom: true } },
+      },
+      orderBy: { date: "asc" },
+      take: 200,
+    }),
+  ]);
+  return { taches, echeances };
+}

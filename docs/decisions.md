@@ -502,3 +502,16 @@ Conception dans `evolutions/fms-conception.md` (D1 à D5).
 - Prestations en badges : « nous » en plein, les autres en contour, le détail lu par les lecteurs d'écran.
 - Export CSV `/api/mandats/export` : mêmes filtres, sans pagination (plafond 5000), une ligne par mandat (responsable, équipe, nos prestations, autres prestations, facturation, exercice, dates) ; chaque export est journalisé avec ses filtres.
 - Accueil : carte « Mes mandats » (nombre en cours, dont comme responsable ; liste de ceux en préparation ou en résiliation).
+
+## 15.12.2026 — FMS lot 1, étape 1.6 : rattachements et reprise
+
+- Migration `20261215220000_rattachements` : `tache.mandat_id`, `echeance.mandat_id` (facultatifs, `ON DELETE SET NULL`). Trigger : à la création, ou si le client ou l'entité change, rattachement au mandat non terminé du client dans l'entité s'il existe ; un rattachement explicite doit viser le même client et la même entité. Les tâches des règles et des relances sont donc rattachées sans changer leur code.
+- Fiche mandat : onglet « Tâches et échéances » (lecture, selon les droits de chacune).
+- **Reprise** (`src/lib/mandats/reprise.ts`, script `npm run mandats:reprise`) en deux temps : plan calculé sans écrire (mode à blanc, aucun numéro de mandat consommé), puis application en une transaction, rôle de migration, journal sous « script mandats:reprise ». Idempotente (client déjà sous mandat : ignoré).
+  - Relation active → mandat actif depuis `client_entite.depuis` (sinon `--date`) ; souhaitée → en préparation (L1-9, proposition retenue en attendant la réponse) ; terminée → rien.
+  - Prestations par la table de correspondance (L1-5) ; un service sans correspondance ou une prestation absente du référentiel sont signalés, jamais inventés. En développement, une correspondance fictive ; en production, `--correspondance` avec la table validée par la fiduciaire.
+  - Équipe = affectations fiduciaires (conseiller principal → responsable, gestionnaire → gestionnaire, conseiller → collaborateur). Un collaborateur inactif ou sans accès est écarté et signalé (son affectation disparaît avec la dérivation de l'étape 1.4). Sans conseiller principal : responsable par défaut de l'entité, signalé ; à défaut, mandat laissé en préparation et signalé.
+  - Tâches et échéances fiduciaires non rattachées de tous les clients sous mandat ouvert : rattachées (aussi celles des mandats créés avant la reprise).
+  - TVA, logiciels, assurances : vides ; la remarque du mandat le rappelle.
+- Exécutée sur la base de développement (jeu fictif) : 21 mandats créés (11 actifs, 10 en préparation), 25 échéances rattachées, aucun cas à revoir. Pas dans le seed : les tests e2e gardent des clients sans mandat.
+- Reste de L1-5 : la saisie des services fiduciaires (texte) sur la fiche client n'est pas encore retirée ; elle le sera une fois la reprise faite en production.

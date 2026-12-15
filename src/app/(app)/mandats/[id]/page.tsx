@@ -43,11 +43,14 @@ import {
 import {
   chargerHistoriqueMandat,
   chargerMandat,
+  chargerSuiviMandat,
   collaborateursEntite,
   prestationsEntite,
   type FicheMandat,
 } from "@/lib/mandats/service";
 import { cn } from "@/lib/utils";
+import { LIBELLES_STATUT_ECHEANCE, LIBELLES_TYPE_ECHEANCE } from "@/lib/echeances/regles";
+import { LIBELLES_STATUT_TACHE } from "@/lib/taches/regles";
 import {
   ajouterMembre,
   ajouterPrestation,
@@ -61,12 +64,13 @@ import {
 
 export const metadata: Metadata = { title: "Mandat" };
 
-const ONGLETS = ["apercu", "prestations", "equipe", "historique"] as const;
+const ONGLETS = ["apercu", "prestations", "equipe", "suivi", "historique"] as const;
 type Onglet = (typeof ONGLETS)[number];
 const LIBELLES_ONGLET: Record<Onglet, string> = {
   apercu: "Aperçu",
   prestations: "Prestations",
   equipe: "Équipe",
+  suivi: "Tâches et échéances",
   historique: "Historique",
 };
 
@@ -193,6 +197,7 @@ export default async function PageMandat({ params, searchParams }: Props) {
     onglet === "equipe" && peutAttribuer ? collaborateursEntite(db, mandat.entiteId) : [],
     onglet === "historique" ? chargerHistoriqueMandat(db, mandat.id) : [],
   ]);
+  const suivi = onglet === "suivi" ? await chargerSuiviMandat(db, mandat.id) : null;
 
   return (
     <section aria-labelledby="titre" className="space-y-6">
@@ -276,6 +281,7 @@ export default async function PageMandat({ params, searchParams }: Props) {
       {onglet === "equipe" ? (
         <Equipe mandat={mandat} peutAttribuer={peutAttribuer} collaborateurs={collaborateurs} />
       ) : null}
+      {suivi ? <Suivi suivi={suivi} clientId={mandat.client.id} /> : null}
       {onglet === "historique" ? <Historique lignes={historique} /> : null}
     </section>
   );
@@ -921,5 +927,98 @@ function Historique({ lignes }: { lignes: Awaited<ReturnType<typeof chargerHisto
         )}
       </CardContent>
     </Card>
+  );
+}
+
+function Suivi({
+  suivi,
+  clientId,
+}: {
+  suivi: Awaited<ReturnType<typeof chargerSuiviMandat>>;
+  clientId: string;
+}) {
+  return (
+    <div className="grid gap-6 xl:grid-cols-2">
+      <Card>
+        <CardHeader>
+          <CardTitle>Tâches</CardTitle>
+          <CardDescription>
+            Rattachées au mandat ; une tâche fiduciaire du client s&apos;y rattache à sa création.{" "}
+            <Link href={`/clients/${clientId}?onglet=taches`} className="underline">
+              Tâches du client
+            </Link>
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          {suivi.taches.length === 0 ? (
+            <p className="text-muted-foreground text-sm">Aucune tâche rattachée.</p>
+          ) : (
+            <Table aria-label="Tâches du mandat" className="[&_td]:whitespace-normal">
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Tâche</TableHead>
+                  <TableHead>Échéance</TableHead>
+                  <TableHead>Statut</TableHead>
+                  <TableHead>Responsable</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {suivi.taches.map((t) => (
+                  <TableRow key={t.id}>
+                    <TableCell>{t.titre}</TableCell>
+                    <TableCell className="whitespace-nowrap">
+                      {t.echeance ? formaterDate(t.echeance) : "—"}
+                    </TableCell>
+                    <TableCell>{LIBELLES_STATUT_TACHE[t.statut]}</TableCell>
+                    <TableCell>{nomCollaborateur(t.responsable)}</TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          )}
+        </CardContent>
+      </Card>
+      <Card>
+        <CardHeader>
+          <CardTitle>Échéances</CardTitle>
+          <CardDescription>
+            <Link href={`/clients/${clientId}?onglet=fiduciaire`} className="underline">
+              Dossier fiduciaire du client
+            </Link>
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          {suivi.echeances.length === 0 ? (
+            <p className="text-muted-foreground text-sm">Aucune échéance rattachée.</p>
+          ) : (
+            <Table aria-label="Échéances du mandat" className="[&_td]:whitespace-normal">
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Échéance</TableHead>
+                  <TableHead>Date</TableHead>
+                  <TableHead>Statut</TableHead>
+                  <TableHead>Responsable</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {suivi.echeances.map((e) => (
+                  <TableRow key={e.id}>
+                    <TableCell>
+                      {e.libelle}
+                      <span className="text-muted-foreground block text-xs">
+                        {LIBELLES_TYPE_ECHEANCE[e.type]}
+                      </span>
+                    </TableCell>
+                    <TableCell className="whitespace-nowrap">{formaterDate(e.date)}</TableCell>
+                    <TableCell>{LIBELLES_STATUT_ECHEANCE[e.statut]}</TableCell>
+                    <TableCell>{nomCollaborateur(e.responsable)}</TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          )}
+        </CardContent>
+      </Card>
+    </div>
   );
 }
