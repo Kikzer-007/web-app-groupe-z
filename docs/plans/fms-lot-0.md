@@ -150,7 +150,7 @@ Chaque étape : migration (avec SQL manuel), seed, tests unitaires et d'intégra
 
 ## 8. Recette
 
-Recette faite le 15.12.2026 : `docs/recette/fms-lot-0.md` (un écart sur le critère 3, à trancher).
+Recette faite le 15.12.2026 : `docs/recette/fms-lot-0.md` (l'écart du critère 3, lecture en base, corrigé le même jour).
 
 1. Les 6 rôles actuels donnent exactement les mêmes permissions, entités et menus qu'avant la migration (test automatique sur le jeu fictif complet + contrôle manuel des 6 comptes du serveur OIDC fictif).
 2. Un utilisateur avec deux rôles reçoit l'union ; une restriction individuelle retire la permission même si un second rôle la donne ; vérifié dans l'interface, par appel direct de la Server Action et en base.

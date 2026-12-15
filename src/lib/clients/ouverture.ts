@@ -175,7 +175,9 @@ export async function ouvrirClient(
         return `${e.entite} : ${libelles.length ? libelles.join(", ") : "à préciser"}`;
       })
       .join(" ; ");
-    await tx.activite.create({
+    // createMany : n'écrit pas la ligne en retour, l'historique reste alimenté même
+    // si son module est désactivé (lecture fermée en base, migration modules_lecture).
+    await tx.activite.createMany({
       data: {
         clientId: client.id,
         type: "note",

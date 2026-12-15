@@ -54,7 +54,7 @@ npx dotenv -e .env.test -- npm run build && npm run test:e2e
 ### 3. Un module désactivé disparaît du menu ; URL et données refusées
 
 - **Automatique** : `tests/e2e/acces-administration.spec.ts` (« le super-administrateur crée un rôle et désactive un module ») : Pipeline disparaît du menu du courtier et `/pipeline` mène à « Accès refusé » ; le refus est journalisé par `autoriser` (`src/lib/authz/index.ts`, test « enregistre un refus d'accès » de `audit.test.ts`). En base : « un module désactivé : la base refuse l'écriture de ses données » (`administration-acces.test.ts`, ajouté pour cette recette) ; « un module désactivé retire ses permissions à tous, octrois compris » (`authz.test.ts`). Le module Pipeline n'a pas d'API propre ; ses Server Actions passent par `avecAutorisation`, qui refuse et journalise.
-- **Écart constaté** : la **lecture** des opportunités en base dépend de l'entité de la ligne (politique `opportunite_lecture`), pas de la permission du module. Module désactivé, la base refuse leur modification mais une requête qui les lirait (par exemple depuis la fiche client) les verrait encore. À trancher : voir « Points ouverts ».
+- **Lecture en base** : l'écart relevé à la première recette (la lecture des opportunités ne dépendait que de l'entité) est corrigé le 15.12.2026 par la migration `20261215180000_modules_lecture` : une politique restrictive par table de module (`<table>_module_actif`, fonction `app_module_ouvert`) ferme la lecture quand le module est désactivé, sauf pour les traitements internes et les droits nLPD. Tests : « un module désactivé : la base refuse la lecture et l'écriture de ses données » et « chaque table de module a sa politique de lecture liée au module » (`administration-acces.test.ts`). Restent lisibles : le module Clients (socle des autres), le journal d'audit, l'administration et les données sensibles (gardées par leurs permissions).
 - **À la main** : en `superadmin`, Administration → Modules, désactiver Pipeline ; en `courtier`, le lien a disparu et `/pipeline` est refusé ; le journal (en `direction`) montre le refus ; réactiver le module.
 
 ### 4. Un administrateur ne dépasse pas ses propres droits
@@ -102,15 +102,14 @@ npx dotenv -e .env.test -- npm run build && npm run test:e2e
 | --------------------- | ----------- |
 | `npm run check`       | sans erreur |
 | Tests unitaires       | 355 réussis |
-| Tests d'intégration   | 216 réussis |
+| Tests d'intégration   | 217 réussis |
 | Build (`.env.test`)   | réussi      |
 | Tests de bout en bout | 68 réussis  |
 
-Critères 1, 2, 4 à 10 : remplis. Critère 3 : rempli pour le menu, l'URL et l'écriture en base ; la lecture en base reste ouverte (voir ci-dessous). Critère 11 : rempli, avec les changements d'attentes décrits.
+Critères 1, 2, 4 à 10 : remplis. Critère 3 : rempli (menu, URL, lecture et écriture en base), après correction de l'écart de lecture. Critère 11 : rempli, avec les changements d'attentes décrits.
 
 ## Points ouverts
 
-- **Lecture des données d'un module désactivé** (critère 3) : faut-il que la base refuse aussi la lecture (opportunités, échéances…) quand le module est désactivé ? Cela demande d'ajouter la permission du module aux politiques de lecture concernées.
 - **L0-2, L0-3** : équipes et prestations réelles (référentiels encore fictifs).
 - **Q30** : boîte d'envoi pour les invitations des comptes locaux.
 - **Production** : `AUTH_DOMAINES_MICROSOFT` avec les vrais domaines, au moins deux super-administrateurs (L0-1).

@@ -441,3 +441,10 @@ Conception dans `evolutions/fms-conception.md` (D1 à D5).
 - **Messages des pages publiques par code** (`?erreur=court`), jamais en texte libre dans l'URL : un lien piégé ne peut pas afficher un message inventé.
 - **Courriels en développement** : nouveau fournisseur `fichier`, interdit en production. L'envoi réel attend la boîte Microsoft Graph (Q30).
 - **QR code** : dessiné en SVG à partir de la matrice calculée par `uqr` (petite bibliothèque, sans dépendance), dans le navigateur, sans HTML injecté ni service externe. La clé et un lien `otpauth://` restent affichés pour la saisie manuelle.
+
+## 15.12.2026 — FMS lot 0, recette : un module désactivé ferme aussi la lecture en base
+
+- **Constat** (recette § 8.3) : désactiver un module retirait ses permissions, donc l'écriture, mais la lecture de certaines tables (opportunités, échéances…) ne dépendait que de l'entité de la ligne.
+- **Décision** : une politique **restrictive** de lecture par table de module (`<table>_module_actif`), ajoutée sans réécrire les politiques existantes, appelle `app_module_ouvert(code)` : module actif, ou traitement interne (moteur de règles, relances), ou droits nLPD (l'export et l'effacement doivent couvrir toutes les données d'une personne). Les déclenchements de règles exigent aussi le module Événements (chaque déclenchement porte son événement).
+- **Hors champ** : Clients (socle de tous les modules), journal d'audit, administration (module système), données sensibles (déjà gardées par leurs permissions).
+- **Conséquence** : l'historique de la fiche (`activite`) écrit depuis l'ouverture d'un client et les consentements passe par `createMany`, qui ne relit pas la ligne : il reste alimenté même si le module Historique et tâches est désactivé.
