@@ -75,7 +75,9 @@ export async function creerConsentement(
       },
       select: { id: true },
     });
-    await tx.activite.create({
+    // createMany : n'écrit pas la ligne en retour, l'historique reste alimenté même
+    // si son module est désactivé (lecture fermée en base, migration modules_lecture).
+    await tx.activite.createMany({
       data: {
         clientId: client.id,
         type: "note",
@@ -121,7 +123,7 @@ export async function enregistrerSignature(
       where: { id: c.id },
       data: { statut: "signe", signeLe: saisie.signeLe, enregistreParId: utilisateur.id },
     });
-    await tx.activite.create({
+    await tx.activite.createMany({
       data: {
         clientId: saisie.clientId,
         type: "note",
@@ -151,7 +153,7 @@ export async function enregistrerRefus(
       where: { id: c.id },
       data: { statut: "refuse", refuseLe: saisie.refuseLe, enregistreParId: utilisateur.id },
     });
-    await tx.activite.create({
+    await tx.activite.createMany({
       data: {
         clientId: saisie.clientId,
         type: "note",
@@ -186,7 +188,7 @@ export async function revoquerConsentement(
         enregistreParId: utilisateur.id,
       },
     });
-    await tx.activite.create({
+    await tx.activite.createMany({
       data: {
         clientId: saisie.clientId,
         type: "note",

@@ -164,7 +164,7 @@ describe("écrans d'administration des accès", () => {
       await base.module.update({ where: { code: "pipeline" }, data: { actif: true } });
     });
 
-    it("un module désactivé : la base refuse l'écriture de ses données (recette § 8.3)", async () => {
+    it("un module désactivé : la base refuse la lecture et l'écriture de ses données (recette § 8.3)", async () => {
       const client = await migrator.client.create({
         data: { numeroGroupe: "Z-000901", type: "societe", nom: "Delta SA" },
       });
@@ -184,18 +184,53 @@ describe("écrans d'administration des accès", () => {
             await db(courtier)
           ).opportunite.updateMany({ where: { id: opportunite.id }, data: { notes: "Suivi" } })
         ).count;
+      const lire = async (id: string) =>
+        (await db(id)).opportunite.count({ where: { id: opportunite.id } });
       expect(await modifier()).toBe(1);
+      expect(await lire(courtier)).toBe(1);
 
       await (
         await db(superAdmin)
       ).module.update({ where: { code: "pipeline" }, data: { actif: false } });
       expect((await contexteDe(courtier)).permissions).not.toContain("opportunite.gerer");
       expect(await modifier()).toBe(0);
+      expect(await lire(courtier)).toBe(0);
+      // Restent ouverts : les traitements internes et l'administrateur pour la nLPD
+      // (export et effacement de toutes les données d'une personne).
+      expect(await dbPour(systeme).opportunite.count({ where: { id: opportunite.id } })).toBe(1);
+      expect(await lire(admin)).toBe(1);
 
       await (
         await db(superAdmin)
       ).module.update({ where: { code: "pipeline" }, data: { actif: true } });
       expect(await modifier()).toBe(1);
+      expect(await lire(courtier)).toBe(1);
+    });
+
+    it("chaque table de module a sa politique de lecture liée au module", async () => {
+      const lignes = await migrator.$queryRaw<{ table: string; condition: string }[]>`
+        SELECT tablename AS table, qual AS condition FROM pg_policies
+        WHERE schemaname = 'public' AND policyname LIKE '%_module_actif' AND permissive = 'RESTRICTIVE'
+          AND cmd = 'SELECT'`;
+      const modules = Object.fromEntries(
+        lignes.map((l) => [
+          l.table,
+          [...l.condition.matchAll(/app_module_ouvert\('(\w+)'/g)].map((m) => m[1]),
+        ]),
+      );
+      expect(modules).toMatchObject({
+        opportunite: ["pipeline"],
+        echeance: ["echeances_pieces"],
+        acces: ["acces_en_ligne"],
+        tache: ["historique_taches"],
+        activite: ["historique_taches"],
+        cout_horaire: ["collaborateurs"],
+        declenchement_regle: ["regles", "evenements"],
+      });
+      expect(Object.keys(modules)).toHaveLength(23);
+      // Le socle reste lisible : clients, journal, administration.
+      expect(modules).not.toHaveProperty("client");
+      expect(modules).not.toHaveProperty("journal_audit");
     });
   });
 });
