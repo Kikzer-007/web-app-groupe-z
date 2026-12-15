@@ -29,6 +29,8 @@ import { chargerElementsClient } from "@/lib/validation/service";
 import { chargerDossierPermanent } from "@/lib/dossier/service";
 import { chargerAccesClient, entitesGerablesPour } from "@/lib/acces/service";
 import { ListeAcces } from "@/components/acces/liste-acces";
+import { ResumeMandat } from "@/components/mandats/resume-mandat";
+import { chargerMandatsClient } from "@/lib/mandats/service";
 import type { UtilisateurConnecte } from "@/lib/authz";
 import { TYPES_EVENEMENT } from "@/lib/regles/evenements";
 import { typesSaisissablesPour } from "@/lib/regles/saisie";
@@ -115,6 +117,7 @@ export default async function PageClient({ params, searchParams }: Props) {
   }
   const peutModifier =
     utilisateur.permissions.includes("client.ecrire") && client.statut !== "efface";
+  const peutVoirMandats = utilisateur.permissions.includes("mandat.consulter");
   const peutGererActivites =
     utilisateur.permissions.includes("activite.gerer") && client.statut !== "efface";
   const peutGererTaches =
@@ -198,6 +201,13 @@ export default async function PageClient({ params, searchParams }: Props) {
           {onglet === "apercu" && peutValider ? <Abacus clientId={client.id} db={db} /> : null}
           {onglet in ENTITES_UI && onglet !== "fiduciaire" ? (
             <VoletEntite code={onglet as EntiteCode} />
+          ) : null}
+          {onglet === "fiduciaire" && peutVoirMandats ? (
+            <ResumeMandat
+              clientId={client.id}
+              mandats={await chargerMandatsClient(db, client.id, "fiduciaire")}
+              peutCreer={utilisateur.permissions.includes("mandat.creer")}
+            />
           ) : null}
           {onglet === "fiduciaire" ? (
             <Dossier
