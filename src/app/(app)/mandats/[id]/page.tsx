@@ -1,5 +1,9 @@
 import type { Metadata } from "next";
-import { aCompleter, LIBELLES_A_COMPLETER } from "@/lib/mandats/portefeuille";
+import { aCompleter } from "@/lib/mandats/portefeuille";
+import { Briefcase } from "lucide-react";
+import { CompletudeMandat } from "@/components/mandats/completude-mandat";
+import { ParcoursMandat } from "@/components/mandats/parcours-mandat";
+import { PastilleModule } from "@/components/ui/module";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { z } from "zod";
@@ -201,7 +205,7 @@ export default async function PageMandat({ params, searchParams }: Props) {
   const suivi = onglet === "suivi" ? await chargerSuiviMandat(db, mandat.id) : null;
 
   return (
-    <section aria-labelledby="titre" className="space-y-6">
+    <section aria-labelledby="titre" className="mx-auto max-w-6xl space-y-6">
       <nav aria-label="Fil d'Ariane" className="text-muted-foreground text-sm">
         <Link href="/clients" className="hover:underline">
           Clients
@@ -216,46 +220,55 @@ export default async function PageMandat({ params, searchParams }: Props) {
         <span aria-hidden="true"> / </span>
         <span aria-current="page">Mandat {mandat.numero}</span>
       </nav>
-      <div>
-        <h1 id="titre" className="text-2xl font-semibold">
-          Mandat {mandat.numero}
-          <Badge variant={VARIANTE_STATUT[mandat.statut]} className="ml-3 align-middle">
-            {LIBELLES_STATUT_MANDAT[mandat.statut]}
-          </Badge>
-        </h1>
-        <p className="text-muted-foreground mt-1 text-sm">
-          {[
-            `${mandat.client.nom} (${mandat.client.numeroGroupe})`,
-            ENTITES_UI[mandat.entite.code].libelle,
-            responsable
-              ? `responsable : ${nomCollaborateur(responsable.utilisateur)}`
-              : "sans responsable",
-            mandat.debut ? `depuis le ${formaterDate(mandat.debut)}` : null,
-            mandat.fin ? `jusqu'au ${formaterDate(mandat.fin)}` : null,
-          ]
-            .filter(Boolean)
-            .join(" · ")}
-        </p>
-        {mandat.motifStatut && mandat.statut !== "actif" ? (
-          <p className="mt-1 text-sm">
-            <span className="text-muted-foreground">Motif : </span>
-            {mandat.motifStatut}
-          </p>
-        ) : null}
-      </div>
+      <header className="space-y-6 rounded-2xl bg-white p-6 shadow-[0_1px_2px_rgba(0,0,0,0.04)] ring-1 ring-black/5">
+        <div className="flex flex-wrap items-center gap-5">
+          <PastilleModule module="mandats" taille="lg">
+            <Briefcase />
+          </PastilleModule>
+          <div className="min-w-0 flex-1">
+            <h1 id="titre" className="text-3xl">
+              Mandat {mandat.numero}
+              <Badge variant={VARIANTE_STATUT[mandat.statut]} className="ml-3 align-middle">
+                {LIBELLES_STATUT_MANDAT[mandat.statut]}
+              </Badge>
+            </h1>
+            <p className="text-muted-foreground mt-1 text-sm">
+              {[
+                `${mandat.client.nom} (${mandat.client.numeroGroupe})`,
+                ENTITES_UI[mandat.entite.code].libelle,
+                responsable
+                  ? `responsable : ${nomCollaborateur(responsable.utilisateur)}`
+                  : "sans responsable",
+                mandat.debut ? `depuis le ${formaterDate(mandat.debut)}` : null,
+                mandat.fin ? `jusqu'au ${formaterDate(mandat.fin)}` : null,
+              ]
+                .filter(Boolean)
+                .join(" · ")}
+            </p>
+            {mandat.motifStatut && mandat.statut !== "actif" ? (
+              <p className="mt-1 text-sm">
+                <span className="text-muted-foreground">Motif : </span>
+                {mandat.motifStatut}
+              </p>
+            ) : null}
+          </div>
+        </div>
+        <ParcoursMandat statut={mandat.statut} />
+      </header>
       <Retours message={message} erreur={erreur} />
 
-      <nav aria-label="Sections du mandat" className="border-border border-b">
-        <ul className="-mb-px flex flex-wrap gap-1">
+      <nav aria-label="Sections du mandat">
+        <ul className="flex w-fit max-w-full flex-wrap gap-1 rounded-full bg-white p-1 shadow-[0_1px_2px_rgba(0,0,0,0.04)] ring-1 ring-black/5">
           {ONGLETS.map((o) => (
             <li key={o}>
               <Link
                 href={`/mandats/${mandat.id}?onglet=${o}`}
                 aria-current={o === onglet ? "page" : undefined}
                 className={cn(
-                  "inline-block rounded-t-md border-b-2 border-transparent px-3 py-2 text-sm font-medium",
-                  "hover:bg-muted focus-visible:bg-muted",
-                  o === onglet && "border-b-fiduciaire text-fiduciaire",
+                  "inline-block rounded-full px-4 py-1.5 text-sm font-medium transition-colors",
+                  o === onglet
+                    ? "bg-(--module-mandats) text-white"
+                    : "text-muted-foreground hover:text-foreground hover:bg-muted",
                 )}
               >
                 {LIBELLES_ONGLET[o]}
@@ -267,17 +280,12 @@ export default async function PageMandat({ params, searchParams }: Props) {
         </ul>
       </nav>
 
-      {onglet === "apercu" && aCompleter(mandat).length > 0 ? (
-        <p
-          role="note"
-          className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-950"
-        >
-          À compléter :{" "}
-          {aCompleter(mandat)
-            .map((i) => LIBELLES_A_COMPLETER[i])
-            .join(", ")}
-          .
-        </p>
+      {onglet === "apercu" && mandat.statut !== "termine" ? (
+        <CompletudeMandat
+          mandatId={mandat.id}
+          manque={aCompleter(mandat)}
+          peutModifier={peutModifier}
+        />
       ) : null}
       {onglet === "apercu" ? (
         <>

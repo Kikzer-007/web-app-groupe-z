@@ -8,17 +8,18 @@ export function OngletsMandats({ courant }: { courant: "portefeuille" | "prestat
     { cle: "prestations", href: "/mandats/prestations", libelle: "Prestations" },
   ] as const;
   return (
-    <nav aria-label="Sections des mandats" className="border-border border-b">
-      <ul className="-mb-px flex flex-wrap gap-1">
+    <nav aria-label="Sections des mandats">
+      <ul className="flex w-fit flex-wrap gap-1 rounded-full bg-white p-1 shadow-[0_1px_2px_rgba(0,0,0,0.04)] ring-1 ring-black/5">
         {onglets.map((o) => (
           <li key={o.cle}>
             <Link
               href={o.href}
               aria-current={o.cle === courant ? "page" : undefined}
               className={cn(
-                "inline-block border-b-2 border-transparent px-3 py-2 text-sm font-medium",
-                "hover:bg-muted focus-visible:bg-muted rounded-t-md",
-                o.cle === courant && "border-b-action text-action",
+                "inline-block rounded-full px-4 py-1.5 text-sm font-medium transition-colors",
+                o.cle === courant
+                  ? "bg-(--module-mandats) text-white"
+                  : "text-muted-foreground hover:text-foreground hover:bg-muted",
               )}
             >
               {o.libelle}
