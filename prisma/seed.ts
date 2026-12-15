@@ -35,6 +35,7 @@ import { empreinteTexte } from "../src/lib/consentements/regles";
 import { planifierRelances } from "../src/lib/echeances/regles";
 import { RUBRIQUES_DEPART } from "../src/lib/dossier/regles";
 import { genererJeuFictif, type JeuFictif } from "./donnees-fictives";
+import { CORRESPONDANCE_FICTIVE } from "../src/lib/mandats/reprise";
 
 if (process.env["NODE_ENV"] === "production" || process.env["APP_ENV"] === "production") {
   throw new Error("Le seed est interdit en production.");
@@ -729,9 +730,13 @@ const PRESTATIONS_FICTIVES: readonly {
   entite: EntiteCode;
   unite: "heure" | "forfait";
   tarif: string | null;
+  famille?: string;
+  periodicite?: "mensuelle" | "trimestrielle" | "semestrielle" | "annuelle";
 }[] = [
   {
     code: "comptabilite",
+    famille: "Comptabilité",
+    periodicite: "mensuelle",
     libelle: "Tenue de comptabilité",
     entite: "fiduciaire",
     unite: "heure",
@@ -739,6 +744,8 @@ const PRESTATIONS_FICTIVES: readonly {
   },
   {
     code: "bouclement",
+    famille: "Comptabilité",
+    periodicite: "annuelle",
     libelle: "Bouclement annuel",
     entite: "fiduciaire",
     unite: "heure",
@@ -746,6 +753,8 @@ const PRESTATIONS_FICTIVES: readonly {
   },
   {
     code: "declaration_pp",
+    famille: "Fiscalité",
+    periodicite: "annuelle",
     libelle: "Déclaration d'impôt (personne physique)",
     entite: "fiduciaire",
     unite: "forfait",
@@ -753,14 +762,25 @@ const PRESTATIONS_FICTIVES: readonly {
   },
   {
     code: "salaires",
+    famille: "Salaires",
+    periodicite: "mensuelle",
     libelle: "Gestion des salaires",
     entite: "fiduciaire",
     unite: "heure",
     tarif: "130",
   },
-  { code: "revision", libelle: "Révision", entite: "fiduciaire", unite: "heure", tarif: "180" },
+  {
+    code: "revision",
+    famille: "Révision",
+    periodicite: "annuelle",
+    libelle: "Révision",
+    entite: "fiduciaire",
+    unite: "heure",
+    tarif: "180",
+  },
   {
     code: "conseil_fiscal",
+    famille: "Fiscalité",
     libelle: "Conseil fiscal",
     entite: "fiduciaire",
     unite: "heure",
@@ -768,6 +788,7 @@ const PRESTATIONS_FICTIVES: readonly {
   },
   {
     code: "analyse_assurances",
+    famille: "Conseil",
     libelle: "Analyse du portefeuille d'assurances",
     entite: "courtage",
     unite: "heure",
@@ -775,6 +796,8 @@ const PRESTATIONS_FICTIVES: readonly {
   },
   {
     code: "infogerance",
+    famille: "Exploitation",
+    periodicite: "mensuelle",
     libelle: "Infogérance",
     entite: "informatique",
     unite: "heure",
@@ -782,6 +805,7 @@ const PRESTATIONS_FICTIVES: readonly {
   },
   {
     code: "developpement",
+    famille: "Projets",
     libelle: "Développement sur mesure",
     entite: "informatique",
     unite: "heure",
@@ -813,7 +837,14 @@ export async function chargerEquipesPrestationsFictives(entites: Map<EntiteCode,
         unite: p.unite,
         tarifHoraireVente: p.tarif,
         ordre: (i + 1) * 10,
+        famille: p.famille ?? null,
+        periodicite: p.periodicite ?? null,
       },
+    });
+    // Bases créées avant le catalogue : famille et périodicité complétées si vides.
+    await prisma.prestation.updateMany({
+      where: { code: p.code, famille: null },
+      data: { famille: p.famille ?? null, periodicite: p.periodicite ?? null },
     });
   }
 }
@@ -1000,6 +1031,25 @@ const PRESTATIONS_MANDAT_FICTIVES: readonly (readonly [string, "nous" | "client"
  * Contacts fictifs (FMS lot 1, étape 1.7) : une fiduciaire précédente
  * partagée par deux sociétés, un comptable interne. Idempotent (par e-mail).
  */
+/**
+ * Correspondance fictive des anciens services fiduciaires (L1-5), comme si la
+ * fiduciaire l'avait saisie dans Mandats → Prestations. Idempotent.
+ */
+export async function chargerCorrespondanceFictive(entites: Map<EntiteCode, string>) {
+  const entiteId = entites.get("fiduciaire")!;
+  const prestations = new Map(
+    (
+      await prisma.prestation.findMany({ where: { entiteId }, select: { id: true, code: true } })
+    ).map((p) => [p.code, p.id]),
+  );
+  const data = Object.entries(CORRESPONDANCE_FICTIVE).flatMap(([service, codes]) =>
+    codes
+      .filter((c) => prestations.has(c))
+      .map((c) => ({ entiteId, service, prestationId: prestations.get(c)! })),
+  );
+  await prisma.correspondanceService.createMany({ data, skipDuplicates: true });
+}
+
 export async function chargerContactsFictifs() {
   const clients = new Map(
     (
@@ -1153,6 +1203,7 @@ export async function seed() {
   await chargerMandatsFictifs(entites);
   await synchroniserAffectationsMandats();
   await chargerContactsFictifs();
+  await chargerCorrespondanceFictive(entites);
   return jeu;
 }
 

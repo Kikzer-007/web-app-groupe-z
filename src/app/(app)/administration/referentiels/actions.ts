@@ -4,16 +4,11 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import type { z } from "zod";
 import { avecAutorisation } from "@/lib/authz";
-import {
-  lireFormulaire,
-  schemaEquipe,
-  schemaNiveau,
-  schemaPrestation,
-} from "@/lib/referentiels/schemas";
+import { lireFormulaire, schemaEquipe, schemaNiveau } from "@/lib/referentiels/schemas";
 
 /**
- * Référentiels (FMS lot 0, étape 0.6, écran 7) : équipes, prestations,
- * niveaux de compétence. Permission `referentiel.gerer` ; la base le vérifie
+ * Référentiels (FMS lot 0, étape 0.6, écran 7) : équipes et niveaux de
+ * compétence ; les prestations se gèrent dans Mandats → Prestations. Permission `referentiel.gerer` ; la base le vérifie
  * aussi (RLS) et journalise chaque changement (trigger). Pas de suppression :
  * une ligne qui ne sert plus se désactive.
  */
@@ -77,28 +72,6 @@ export async function enregistrerEquipe(formData: FormData): Promise<void> {
     return saisie.id
       ? db.equipe.update({ where: { id: saisie.id }, data: donnees })
       : db.equipe.create({ data: donnees });
-  });
-}
-
-export async function enregistrerPrestation(formData: FormData): Promise<void> {
-  const saisie = lire(schemaPrestation, formData, "prestations");
-  await executer("prestations", "Ce code de prestation existe déjà.", async ({ db }) => {
-    const entite = await db.entite.findUniqueOrThrow({
-      where: { code: saisie.entite },
-      select: { id: true },
-    });
-    const donnees = {
-      libelle: saisie.libelle,
-      entiteId: entite.id,
-      unite: saisie.unite,
-      tarifHoraireVente: saisie.tarifHoraireVente ?? null,
-      ordre: saisie.ordre,
-      actif: saisie.actif,
-    };
-    // Le code ne change plus une fois créé : il sert de référence stable.
-    return saisie.id
-      ? db.prestation.update({ where: { id: saisie.id }, data: donnees })
-      : db.prestation.create({ data: { code: saisie.code, ...donnees } });
   });
 }
 

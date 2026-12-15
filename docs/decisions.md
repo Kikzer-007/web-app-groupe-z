@@ -526,3 +526,15 @@ Conception dans `evolutions/fms-conception.md` (D1 à D5).
 - nLPD : liens et contacts dans l'export (JSON et PDF) ; à l'effacement, les liens sont supprimés et les contacts devenus orphelins effacés (comptés « Contacts sans autre client »).
 - Seed : deux contacts fictifs, dont une fiduciaire précédente partagée par Z-000006 et Z-000007.
 - Les relances viseront le contact principal (RC-5) dans un lot ultérieur.
+
+## 15.12.2026 — FMS lot 1 : catalogue des prestations dans le menu Mandats
+
+Réponses du 15.12.2026 aux questions sur la saisie des prestations réelles (L1-5) :
+
+- **Emplacement** : page « Prestations » du menu Mandats (`/mandats/prestations`, sous-navigation Portefeuille · Prestations), pas un module à part. La section Prestations de Administration → Référentiels y renvoie (l'administrateur n'a pas le menu Mandats).
+- **Droits** : inchangés, `referentiel.gerer` (direction, administrateur) modifie ; la page se consulte avec `mandat.consulter` (fiduciaire, back-office) ou `referentiel.gerer`.
+- **Suppression** : aucune ; une prestation se désactive et reste sur les mandats qui l'utilisent.
+- **Nouveaux champs** (migration `20261215233000_catalogue_prestations`) : `famille` (texte libre, suggestions parmi les familles existantes, 60 caractères), `description` (1000), `periodicite` (mensuelle, trimestrielle, semestrielle, annuelle ; vide = ponctuelle ou variable). La liste est regroupée par famille.
+- **Entités** : catalogue commun aux trois entités (sélecteur d'entité) ; seule la fiduciaire est à remplir pour l'instant.
+- **Correspondance des anciens services** (`correspondance_service` : entité, service, prestation ; même entité contrôlée par trigger ; RLS et journal comme le référentiel) : saisie sur la même page, une liste de cases par service. La reprise (`npm run mandats:reprise`) la lit en base et refuse de tourner si elle est vide ; `--correspondance fichier.json` reste possible pour la remplacer. Le seed pose la correspondance fictive.
+- Saisie de la liste réelle : à la main dans l'écran (pas d'import).

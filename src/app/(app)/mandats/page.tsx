@@ -16,6 +16,7 @@ import {
 } from "@/components/ui/table";
 import type { StatutMandat } from "@/generated/prisma/enums";
 import { exiger } from "@/lib/authz";
+import { OngletsMandats } from "@/components/mandats/onglets-mandats";
 import { formaterDate, nomCollaborateur } from "@/lib/format";
 import {
   filtreMandats,
@@ -147,6 +148,7 @@ export default async function PagePortefeuille({ searchParams }: Props) {
           Exporter (CSV)
         </a>
       </div>
+      <OngletsMandats courant="portefeuille" />
 
       <nav aria-label="Vue" className="border-border border-b">
         <ul className="-mb-px flex gap-1">

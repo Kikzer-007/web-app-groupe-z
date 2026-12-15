@@ -48,25 +48,26 @@ model Entite {
   affectations Affectation[]
   journal      JournalAudit[]
 
-  clientEntites        ClientEntite[]
-  identifiantsExternes IdentifiantExterne[]
-  activites            Activite[]
-  taches               Tache[]
-  documents            Document[]
-  evenementsSource     EvenementMetier[]
-  reglesSource         Regle[]              @relation("RegleEntiteSource")
-  reglesCible          Regle[]              @relation("RegleEntiteCible")
-  declenchements       DeclenchementRegle[]
-  opportunites         Opportunite[]
-  echeances            Echeance[]
-  demandesPiece        DemandePiece[]
-  elementsValidation   ElementValidation[]
-  ordresExternes       OrdreExterne[]
-  donneesEntreprise    DonneesEntreprise[]
-  affiliations         AffiliationSociale[]
-  piecesPermanentes    PiecePermanente[]
-  acces                Acces[]
-  mandats              Mandat[]
+  clientEntites           ClientEntite[]
+  identifiantsExternes    IdentifiantExterne[]
+  activites               Activite[]
+  taches                  Tache[]
+  documents               Document[]
+  evenementsSource        EvenementMetier[]
+  reglesSource            Regle[]                 @relation("RegleEntiteSource")
+  reglesCible             Regle[]                 @relation("RegleEntiteCible")
+  declenchements          DeclenchementRegle[]
+  opportunites            Opportunite[]
+  echeances               Echeance[]
+  demandesPiece           DemandePiece[]
+  elementsValidation      ElementValidation[]
+  ordresExternes          OrdreExterne[]
+  donneesEntreprise       DonneesEntreprise[]
+  affiliations            AffiliationSociale[]
+  piecesPermanentes       PiecePermanente[]
+  acces                   Acces[]
+  mandats                 Mandat[]
+  correspondancesServices CorrespondanceService[]
 
   @@map("entite")
 }
@@ -1668,6 +1669,11 @@ model Prestation {
   tarifHoraireVente Decimal?        @map("tarif_horaire_vente") @db.Decimal(8, 2)
   ordre             Int             @default(0)
   actif             Boolean         @default(true)
+  /// Famille de regroupement (« Comptabilité », « Fiscalité »…), texte libre.
+  famille           String?
+  description       String?
+  /// Périodicité habituelle de la prestation.
+  periodicite       Periodicite?
   createdAt         DateTime        @default(now()) @map("created_at")
   updatedAt         DateTime        @updatedAt @map("updated_at")
 
@@ -1675,6 +1681,7 @@ model Prestation {
 
   competences       Competence[]
   mandatPrestations MandatPrestation[]
+  correspondances   CorrespondanceService[]
 
   @@index([entiteId, actif, ordre])
   @@map("prestation")
@@ -2024,4 +2031,21 @@ model ContactClient {
   @@unique([contactId, clientId])
   @@index([clientId])
   @@map("contact_client")
+}
+
+/// Ancien service texte de `client_entite.services` → prestations du
+/// catalogue (L1-5), saisi par la fiduciaire et lu par la reprise des mandats.
+model CorrespondanceService {
+  id           String   @id @default(uuid(7))
+  entiteId     String   @map("entite_id")
+  /// Code du service (src/lib/clients/referentiels.ts).
+  service      String
+  prestationId String   @map("prestation_id")
+  createdAt    DateTime @default(now()) @map("created_at")
+
+  entite     Entite     @relation(fields: [entiteId], references: [id], onDelete: Restrict)
+  prestation Prestation @relation(fields: [prestationId], references: [id], onDelete: Cascade)
+
+  @@unique([entiteId, service, prestationId])
+  @@map("correspondance_service")
 }
