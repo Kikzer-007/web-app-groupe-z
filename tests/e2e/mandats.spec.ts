@@ -98,6 +98,12 @@ test("une fiduciaire crée un mandat, l'active et règle prestations et équipe"
   await page.getByRole("navigation", { name: "Fil d'Ariane" }).getByRole("link").nth(1).click();
   await expect(page.getByText(/Nous nous occupons de :.*Tenue de comptabilité/)).toBeVisible();
   await expect(page.getByRole("link", { name: /Mandat M-\d{6}/ })).toBeVisible();
+  // Les affectations fiduciaires suivent l'équipe du mandat (étape 1.4).
+  await expect(
+    page.getByText(
+      "Affectations : Fabien Fiduciaire (conseiller principal), Lucas Beyeler (conseiller)",
+    ),
+  ).toBeVisible();
 });
 
 test("un courtier ne voit pas les mandats ; une adresse directe est refusée", async ({ page }) => {

@@ -207,6 +207,7 @@ export default async function PageClient({ params, searchParams }: Props) {
               clientId={client.id}
               mandats={await chargerMandatsClient(db, client.id, "fiduciaire")}
               peutCreer={utilisateur.permissions.includes("mandat.creer")}
+              affectations={client.affectations.filter((a) => a.entite.code === "fiduciaire")}
             />
           ) : null}
           {onglet === "fiduciaire" ? (

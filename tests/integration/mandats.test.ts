@@ -373,6 +373,112 @@ describe("mandats", () => {
     });
   });
 
+  describe("affectations dérivées de l'équipe (étape 1.4)", () => {
+    const affectations = async (clientId: string) =>
+      (
+        await migrator.affectation.findMany({
+          where: { clientId, entiteId: ref.entites.fiduciaire.id },
+          select: { utilisateurId: true, role: true },
+        })
+      )
+        .map((a) => `${Object.keys(u).find((k) => u[k] === a.utilisateurId)}:${a.role}`)
+        .sort();
+
+    it("l'équipe remplace les affectations saisies ; la saisie manuelle est alors refusée", async () => {
+      const prepare = await migrator.client.create({
+        data: { numeroGroupe: "Z-000504", type: "societe", nom: "Comptoir Fictif SA" },
+      });
+      // Avant tout mandat : affectations saisies (ouverture du client).
+      await (
+        await db("collegue")
+      ).affectation.create({
+        data: {
+          utilisateurId: u["collegue"]!,
+          clientId: prepare.id,
+          entiteId: ref.entites.fiduciaire.id,
+          role: "conseiller_principal",
+        },
+      });
+      const mandat = await preparer("resp", {
+        client: prepare.id,
+        responsable: "resp",
+        membres: ["membre"],
+      });
+      expect(await affectations(prepare.id)).toEqual([
+        "membre:conseiller",
+        "resp:conseiller_principal",
+      ]);
+
+      await expect(
+        (await db("collegue")).affectation.create({
+          data: {
+            utilisateurId: u["collegue"]!,
+            clientId: prepare.id,
+            entiteId: ref.entites.fiduciaire.id,
+            role: "conseiller",
+          },
+        }),
+      ).rejects.toThrow(/suivent l'équipe de son mandat/);
+      await expect(
+        (await db("resp")).affectation.deleteMany({ where: { clientId: prepare.id } }),
+      ).rejects.toThrow(/suivent l'équipe de son mandat/);
+
+      // Changer l'équipe met les affectations à jour.
+      const base = await db("resp");
+      const membre = await base.mandatMembre.findFirstOrThrow({
+        where: { mandatId: mandat.id, utilisateurId: u["membre"]! },
+      });
+      await base.mandatMembre.update({ where: { id: membre.id }, data: { role: "gestionnaire" } });
+      await base.mandatMembre.create({
+        data: { mandatId: mandat.id, utilisateurId: u["collegue"]!, role: "controleur" },
+      });
+      expect(await affectations(prepare.id)).toEqual([
+        "collegue:conseiller",
+        "membre:gestionnaire",
+        "resp:conseiller_principal",
+      ]);
+      await base.mandatMembre.delete({ where: { id: membre.id } });
+      expect(await affectations(prepare.id)).toEqual([
+        "collegue:conseiller",
+        "resp:conseiller_principal",
+      ]);
+
+      // Le périmètre « clients attribués » suit : le membre retiré ne voit plus le client.
+      for (const cle of ["membre", "collegue"]) {
+        await migrator.utilisateurPerimetre.create({
+          data: {
+            utilisateurId: u[cle]!,
+            module: "clients",
+            perimetre: "clients_attribues",
+            motif: "Test du périmètre",
+          },
+        });
+      }
+      expect(await (await db("membre")).client.count({ where: { id: prepare.id } })).toBe(0);
+      expect(await (await db("collegue")).client.count({ where: { id: prepare.id } })).toBe(1);
+      await migrator.utilisateurPerimetre.deleteMany({
+        where: { utilisateurId: { in: [u["membre"]!, u["collegue"]!] } },
+      });
+
+      // Mandat terminé : les dernières affectations restent ; la saisie redevient libre.
+      await activer("resp", mandat.id);
+      await base.mandat.update({
+        where: { id: mandat.id },
+        data: { statut: "termine", fin: new Date("2026-12-31"), motifStatut: "Fin" },
+      });
+      expect(await affectations(prepare.id)).toEqual([
+        "collegue:conseiller",
+        "resp:conseiller_principal",
+      ]);
+      await (
+        await db("collegue")
+      ).affectation.deleteMany({ where: { clientId: prepare.id, utilisateurId: u["collegue"]! } });
+
+      await migrator.mandat.delete({ where: { id: mandat.id } });
+      await migrator.client.delete({ where: { id: prepare.id } });
+    });
+  });
+
   describe("traçabilité et nLPD", () => {
     it("chaque écriture est journalisée avec le client, l'entité et l'auteur", async () => {
       const mandat = await preparer("resp", { responsable: "resp" });

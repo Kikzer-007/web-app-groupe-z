@@ -484,3 +484,13 @@ Conception dans `evolutions/fms-conception.md` (D1 à D5).
 - **Responsable** : le désigner remplace la personne sur la ligne du responsable (jamais de mandat sans responsable) ; l'ancien reste dans l'équipe comme gestionnaire.
 - **Historique** : journal du mandat, de ses prestations et de son équipe, avec les champs changés ; il suit les droits du journal (ses propres lignes, ou tout pour l'audit), comme l'historique de la fiche client.
 - **Choix des personnes** : collaborateurs actifs dont un rôle donne accès à l'entité ; une entité ajoutée à titre individuel n'est pas lisible par les collègues (RLS de `utilisateur_entite`), ces personnes n'apparaissent donc pas dans la liste.
+
+## 15.12.2026 — FMS lot 1, étape 1.4 : affectations dérivées de l'équipe
+
+- Migration `20261215210000_affectations_derivees` : tant qu'un client a un mandat non terminé (préparation comprise) dans une entité, ses affectations dans cette entité sont celles de l'équipe du mandat (L1-3 : responsable → conseiller principal, gestionnaire → gestionnaire, collaborateur et contrôleur → conseiller). Trigger sur `mandat_membre` ; la synchronisation est `SECURITY DEFINER` (ce n'est pas une saisie de l'utilisateur).
+- Tout ce qui lit `affectation` suit sans changement : périmètre « clients attribués », filtre « conseiller » de la liste, destinataires des règles, potentiel.
+- **Saisie manuelle refusée** (trigger `affectation_garde`) pour un client sous mandat en cours, sauf la synchronisation, les acteurs internes (seed, intégrations) et l'effacement nLPD. Sans mandat (clients pas encore repris, courtage, Netzys), rien ne change.
+- **Mandat terminé** : les dernières affectations restent (le dossier d'un ancien client reste lisible par son équipe) ; un nouveau mandat les recalcule.
+- Le périmètre `mandats_attribues` des autres modules (`app_dans_perimetre`) existe depuis l'étape 1.2 ; il servira aux tâches (lot 2).
+- Écran : les affectations fiduciaires s'affichent en lecture dans le résumé de l'onglet Fiduciaire ; on les change par l'onglet Équipe du mandat. Il n'existait pas d'écran de saisie des affectations à remplacer.
+- Seed : affectations recalculées après la création des mandats fictifs.
