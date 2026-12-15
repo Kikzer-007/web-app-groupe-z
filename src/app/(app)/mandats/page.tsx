@@ -19,7 +19,9 @@ import { exiger } from "@/lib/authz";
 import { OngletsMandats } from "@/components/mandats/onglets-mandats";
 import { formaterDate, nomCollaborateur } from "@/lib/format";
 import {
+  aCompleter,
   filtreMandats,
+  LIBELLES_A_COMPLETER,
   lireFiltres,
   PAR_PAGE_MANDATS,
   parametresFiltres,
@@ -259,6 +261,17 @@ export default async function PagePortefeuille({ searchParams }: Props) {
             options={MOIS.map((m, i) => [String(i + 1), m] as const)}
           />
         </Filtre>
+        <div className="flex items-center gap-2 self-center">
+          <input
+            id="incomplets"
+            name="incomplets"
+            type="checkbox"
+            value="1"
+            defaultChecked={filtres.incomplets === "1"}
+            className="size-4"
+          />
+          <Label htmlFor="incomplets">À compléter seulement</Label>
+        </div>
         <div className="flex gap-2">
           <Button type="submit">Filtrer</Button>
           <Link
@@ -314,6 +327,14 @@ export default async function PagePortefeuille({ searchParams }: Props) {
                     <Badge variant={VARIANTE_STATUT[m.statut]}>
                       {LIBELLES_STATUT_MANDAT[m.statut]}
                     </Badge>
+                    {aCompleter(m).length > 0 ? (
+                      <span className="mt-1 block text-xs text-amber-800">
+                        À compléter :{" "}
+                        {aCompleter(m)
+                          .map((i) => LIBELLES_A_COMPLETER[i])
+                          .join(", ")}
+                      </span>
+                    ) : null}
                   </TableCell>
                   <TableCell>
                     {responsable ? nomCollaborateur(responsable.utilisateur) : "—"}

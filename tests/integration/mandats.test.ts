@@ -534,6 +534,52 @@ describe("mandats", () => {
     });
   });
 
+  describe("module Mandats désactivé (recette, point 11)", () => {
+    it("mandats fermés ; fiche client et tâches rattachées restent accessibles", async () => {
+      const dedie = await migrator.client.create({
+        data: {
+          numeroGroupe: "Z-000911",
+          type: "societe",
+          nom: "Module Coupé SA",
+          entites: { create: [{ entiteId: ref.entites.fiduciaire.id, statut: "actif" }] },
+        },
+      });
+      const mandat = await preparer("resp", { client: dedie.id, responsable: "resp" });
+      await activer("resp", mandat.id);
+      const membre = u["resp"]!;
+      const tache = await migrator.tache.create({
+        data: {
+          titre: "Bouclement (module coupé)",
+          clientId: mandat.clientId,
+          entiteId: mandat.entiteId,
+          responsableId: membre,
+          creeParId: membre,
+        },
+      });
+      expect(tache.mandatId).toBe(mandat.id);
+      expect(await dbPour(await contexteDe(membre)).mandat.count()).toBeGreaterThan(0);
+      await migrator.module.update({ where: { code: "mandats" }, data: { actif: false } });
+      try {
+        const contexte = await contexteDe(membre);
+        expect(contexte.permissions.filter((p) => p.startsWith("mandat."))).toEqual([]);
+        const base = dbPour(contexte);
+        // La base ferme la lecture des mandats, de leurs prestations et de leur équipe.
+        expect(await base.mandat.count()).toBe(0);
+        expect(await base.mandatMembre.count()).toBe(0);
+        expect(await base.mandatPrestation.count()).toBe(0);
+        // La fiche client et la tâche restent lisibles ; le rattachement est conservé.
+        expect(await base.client.findUnique({ where: { id: mandat.clientId } })).not.toBeNull();
+        expect((await base.tache.findUnique({ where: { id: tache.id } }))?.mandatId).toBe(
+          mandat.id,
+        );
+      } finally {
+        await migrator.module.update({ where: { code: "mandats" }, data: { actif: true } });
+        await migrator.tache.delete({ where: { id: tache.id } });
+      }
+      expect(await dbPour(await contexteDe(membre)).mandat.count()).toBeGreaterThan(0);
+    });
+  });
+
   describe("traçabilité et nLPD", () => {
     it("chaque écriture est journalisée avec le client, l'entité et l'auteur", async () => {
       const mandat = await preparer("resp", { responsable: "resp" });

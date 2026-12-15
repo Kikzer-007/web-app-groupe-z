@@ -2,6 +2,7 @@ import "server-only";
 import type { EntiteCode } from "@/generated/prisma/enums";
 import type { Prisma } from "@/lib/db";
 import type { DbContextuel } from "@/lib/db";
+import { SELECTION_COMPLETUDE } from "./portefeuille";
 
 /**
  * Lecture des mandats (FMS lot 1, étape 1.3). Tout passe par le client
@@ -116,11 +117,10 @@ export async function prestationsEntite(db: DbContextuel, entiteId: string) {
 export const SELECTION_PORTEFEUILLE = {
   id: true,
   numero: true,
-  statut: true,
   debut: true,
   fin: true,
-  modeFacturation: true,
   exerciceMoisDebut: true,
+  ...SELECTION_COMPLETUDE,
   client: { select: { id: true, numeroGroupe: true, nom: true, canton: true } },
   membres: {
     select: {
@@ -165,7 +165,7 @@ export async function chargerMesMandats(db: DbContextuel, utilisateurId: string)
     select: {
       id: true,
       numero: true,
-      statut: true,
+      ...SELECTION_COMPLETUDE,
       client: { select: { nom: true } },
       membres: { where: { utilisateurId }, select: { role: true } },
     },

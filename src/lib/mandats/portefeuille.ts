@@ -20,6 +20,70 @@ export const PAR_PAGE_MANDATS = 50;
 /** Statuts « à surveiller » de la carte d'accueil. */
 export const STATUTS_A_SURVEILLER: readonly StatutMandat[] = ["en_preparation", "en_resiliation"];
 
+/**
+ * Informations à compléter d'un mandat (plan § 8, point 5) : la reprise et la
+ * création rapide les laissent vides. Un mandat terminé n'est jamais signalé.
+ */
+export type InfoACompleter = "facturation" | "tva" | "logiciels" | "assurances";
+export const LIBELLES_A_COMPLETER: Readonly<Record<InfoACompleter, string>> = {
+  facturation: "mode de facturation",
+  tva: "TVA",
+  logiciels: "logiciels",
+  assurances: "assurances",
+};
+export type CompletudeMandat = {
+  statut: StatutMandat;
+  modeFacturation: string | null;
+  tvaAssujetti: boolean | null;
+  tvaMethode: string | null;
+  tvaPeriodicite: string | null;
+  logicielClient: string | null;
+  logicielTenue: string | null;
+  assurances: string;
+};
+export const SELECTION_COMPLETUDE = {
+  statut: true,
+  modeFacturation: true,
+  tvaAssujetti: true,
+  tvaMethode: true,
+  tvaPeriodicite: true,
+  logicielClient: true,
+  logicielTenue: true,
+  assurances: true,
+} as const satisfies Record<keyof CompletudeMandat, true>;
+
+export function aCompleter(m: CompletudeMandat): InfoACompleter[] {
+  if (m.statut === "termine") {
+    return [];
+  }
+  const manque: InfoACompleter[] = [];
+  if (m.modeFacturation === null) {
+    manque.push("facturation");
+  }
+  if (m.tvaAssujetti === null || (m.tvaAssujetti && (!m.tvaMethode || !m.tvaPeriodicite))) {
+    manque.push("tva");
+  }
+  if (m.logicielClient === null && m.logicielTenue === null) {
+    manque.push("logiciels");
+  }
+  if (m.assurances === "inconnu") {
+    manque.push("assurances");
+  }
+  return manque;
+}
+
+/** Même règle en filtre Prisma (doit rester d'accord avec `aCompleter`). */
+export const FILTRE_A_COMPLETER: Prisma.MandatWhereInput = {
+  statut: { not: "termine" },
+  OR: [
+    { modeFacturation: null },
+    { tvaAssujetti: null },
+    { tvaAssujetti: true, OR: [{ tvaMethode: null }, { tvaPeriodicite: null }] },
+    { logicielClient: null, logicielTenue: null },
+    { assurances: "inconnu" },
+  ],
+};
+
 const vide = (v: unknown) => (typeof v === "string" && v.trim() === "" ? undefined : v);
 const id = z.preprocess(vide, z.uuid().optional().catch(undefined));
 
@@ -52,6 +116,8 @@ export const schemaFiltresPortefeuille = z.object({
     z.enum(["forfait", "temps_passe", "mixte"]).optional().catch(undefined),
   ),
   exercice: z.preprocess(vide, z.coerce.number().int().min(1).max(12).optional().catch(undefined)),
+  /** « 1 » : seulement les mandats à compléter. */
+  incomplets: z.preprocess(vide, z.literal("1").optional().catch(undefined)),
   page: z.coerce.number().int().min(1).max(10_000).catch(1),
 });
 
@@ -118,6 +184,9 @@ export function filtreMandats(
   }
   if (f.exercice) {
     et.push({ exerciceMoisDebut: f.exercice });
+  }
+  if (f.incomplets) {
+    et.push(FILTRE_A_COMPLETER);
   }
   return { AND: et };
 }
