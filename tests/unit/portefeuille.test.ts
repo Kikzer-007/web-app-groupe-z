@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
+  aCompleter,
+  FILTRE_A_COMPLETER,
   filtreMandats,
   lignesCsvPortefeuille,
   lireFiltres,
@@ -103,5 +105,48 @@ describe("portefeuille : export CSV", () => {
       "2026-01-01",
       "",
     ]);
+  });
+});
+
+describe("portefeuille : mandats à compléter", () => {
+  const complet = {
+    statut: "actif" as const,
+    modeFacturation: "forfait",
+    tvaAssujetti: true,
+    tvaMethode: "effective",
+    tvaPeriodicite: "trimestrielle",
+    logicielClient: null,
+    logicielTenue: "Abacus",
+    assurances: "chez_nous",
+  };
+
+  it("un mandat renseigné n'est pas signalé ; un non-assujetti n'a pas besoin de méthode", () => {
+    expect(aCompleter(complet)).toEqual([]);
+    expect(
+      aCompleter({ ...complet, tvaAssujetti: false, tvaMethode: null, tvaPeriodicite: null }),
+    ).toEqual([]);
+  });
+
+  it("un mandat repris (tout vide) manque de tout ; un mandat terminé n'est jamais signalé", () => {
+    const repris = {
+      ...complet,
+      modeFacturation: null,
+      tvaAssujetti: null,
+      tvaMethode: null,
+      tvaPeriodicite: null,
+      logicielTenue: null,
+      assurances: "inconnu",
+    };
+    expect(aCompleter(repris)).toEqual(["facturation", "tva", "logiciels", "assurances"]);
+    expect(aCompleter({ ...repris, statut: "termine" })).toEqual([]);
+    expect(aCompleter({ ...complet, tvaPeriodicite: null })).toEqual(["tva"]);
+  });
+
+  it("le filtre « à compléter » se lit dans l'URL et s'ajoute aux autres", () => {
+    const f = lireFiltres({ incomplets: "1" });
+    expect(f.incomplets).toBe("1");
+    expect(filtreMandats(f, MOI).AND).toContainEqual(FILTRE_A_COMPLETER);
+    expect(lireFiltres({ incomplets: "oui" }).incomplets).toBeUndefined();
+    expect(parametresFiltres(f).get("incomplets")).toBe("1");
   });
 });

@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { aCompleter, LIBELLES_A_COMPLETER } from "@/lib/mandats/portefeuille";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { z } from "zod";
@@ -266,6 +267,18 @@ export default async function PageMandat({ params, searchParams }: Props) {
         </ul>
       </nav>
 
+      {onglet === "apercu" && aCompleter(mandat).length > 0 ? (
+        <p
+          role="note"
+          className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-950"
+        >
+          À compléter :{" "}
+          {aCompleter(mandat)
+            .map((i) => LIBELLES_A_COMPLETER[i])
+            .join(", ")}
+          .
+        </p>
+      ) : null}
       {onglet === "apercu" ? (
         <>
           <Resume mandat={mandat} />

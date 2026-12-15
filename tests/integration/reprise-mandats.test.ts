@@ -6,6 +6,7 @@ import {
   type PlanReprise,
 } from "@/lib/mandats/reprise";
 import type { DbTransaction } from "@/lib/db";
+import { aCompleter, FILTRE_A_COMPLETER } from "@/lib/mandats/portefeuille";
 import { fermer, insererReferentiels, migrator, viderTables } from "./aide";
 
 /**
@@ -158,6 +159,12 @@ describe("rattachements et reprise des mandats", () => {
     expect(mandat.prestations.map((p) => p.prestationId)).toEqual([comptabilite]);
     expect(mandat.taches).toHaveLength(1);
     expect(mandat.echeances).toHaveLength(1);
+    // Volet TVA, logiciels, assurances, facturation vides : le mandat est « à compléter »,
+    // et le filtre en base est d'accord avec la règle.
+    expect(aCompleter(mandat)).toEqual(["facturation", "tva", "logiciels", "assurances"]);
+    expect(
+      await migrator.mandat.count({ where: { AND: [{ id: mandat.id }, FILTRE_A_COMPLETER] } }),
+    ).toBe(1);
     // Les affectations suivent l'équipe : le collaborateur inactif en sort.
     expect(
       await migrator.affectation.count({

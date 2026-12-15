@@ -2,7 +2,7 @@ import Link from "next/link";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import type { chargerMesMandats } from "@/lib/mandats/service";
-import { STATUTS_A_SURVEILLER } from "@/lib/mandats/portefeuille";
+import { aCompleter, STATUTS_A_SURVEILLER } from "@/lib/mandats/portefeuille";
 import { LIBELLES_ROLE_MEMBRE, LIBELLES_STATUT_MANDAT } from "@/lib/mandats/regles";
 
 type MesMandats = Awaited<ReturnType<typeof chargerMesMandats>>;
@@ -14,6 +14,7 @@ type MesMandats = Awaited<ReturnType<typeof chargerMesMandats>>;
 export function CarteMesMandats({ mandats }: { mandats: MesMandats }) {
   const aSurveiller = mandats.filter((m) => STATUTS_A_SURVEILLER.includes(m.statut));
   const responsable = mandats.filter((m) => m.membres.some((e) => e.role === "responsable"));
+  const incomplets = responsable.filter((m) => aCompleter(m).length > 0).length;
   return (
     <Card>
       <CardHeader>
@@ -27,7 +28,17 @@ export function CarteMesMandats({ mandats }: { mandats: MesMandats }) {
           </Link>
         </CardDescription>
       </CardHeader>
-      <CardContent>
+      <CardContent className="space-y-3">
+        {incomplets > 0 ? (
+          <p className="text-sm">
+            <Link href="/mandats?incomplets=1" className="font-medium underline">
+              {incomplets} mandat{incomplets > 1 ? "s" : ""} à compléter
+            </Link>{" "}
+            <span className="text-muted-foreground">
+              (facturation, TVA, logiciels ou assurances), dont vous êtes responsable.
+            </span>
+          </p>
+        ) : null}
         {aSurveiller.length === 0 ? (
           <p className="text-muted-foreground text-sm">Aucun mandat à surveiller.</p>
         ) : (

@@ -538,3 +538,8 @@ Réponses du 15.12.2026 aux questions sur la saisie des prestations réelles (L1
 - **Entités** : catalogue commun aux trois entités (sélecteur d'entité) ; seule la fiduciaire est à remplir pour l'instant.
 - **Correspondance des anciens services** (`correspondance_service` : entité, service, prestation ; même entité contrôlée par trigger ; RLS et journal comme le référentiel) : saisie sur la même page, une liste de cases par service. La reprise (`npm run mandats:reprise`) la lit en base et refuse de tourner si elle est vide ; `--correspondance fichier.json` reste possible pour la remplacer. Le seed pose la correspondance fictive.
 - Saisie de la liste réelle : à la main dans l'écran (pas d'import).
+
+## 15.12.2026 — FMS lot 1 : finitions (mandats à compléter, module désactivé)
+
+- **Mandats à compléter** (plan § 8, point 5) : un mandat non terminé est « à compléter » s'il lui manque le mode de facturation, la TVA (assujettissement inconnu, ou méthode ou périodicité manquante pour un assujetti), les logiciels (ni celui du client ni celui de tenue) ou les assurances (« inconnu »). Règle unique en code (`aCompleter`) et en filtre Prisma (`FILTRE_A_COMPLETER`), vérifiées d'accord par un test. Affichage : case « À compléter seulement » et mention par ligne dans le portefeuille (`?incomplets=1`), encart sur l'aperçu du mandat, lien « N mandats à compléter » sur la carte d'accueil (mandats dont on est responsable).
+- **Module Mandats désactivé** (recette, point 11) : vérifié en base (mandats, prestations et équipes illisibles, permissions `mandat.*` retirées ; fiche client et tâches lisibles, rattachement conservé) et à l'écran (menu, carte d'accueil et résumé de l'onglet Fiduciaire masqués, `/mandats` refusé, fiche client normale).
