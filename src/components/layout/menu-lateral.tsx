@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
+  Briefcase,
   Calculator,
   CalendarDays,
   ClipboardCheck,
@@ -39,6 +40,7 @@ const ICONES = {
   rubriques: FolderCheck,
   referentiels: ListTree,
   collaborateurs: Contact,
+  mandats: Briefcase,
   acces: KeyRound,
 } as const;
 

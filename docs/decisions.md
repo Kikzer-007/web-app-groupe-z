@@ -494,3 +494,11 @@ Conception dans `evolutions/fms-conception.md` (D1 à D5).
 - Le périmètre `mandats_attribues` des autres modules (`app_dans_perimetre`) existe depuis l'étape 1.2 ; il servira aux tâches (lot 2).
 - Écran : les affectations fiduciaires s'affichent en lecture dans le résumé de l'onglet Fiduciaire ; on les change par l'onglet Équipe du mandat. Il n'existait pas d'écran de saisie des affectations à remplacer.
 - Seed : affectations recalculées après la création des mandats fictifs.
+
+## 15.12.2026 — FMS lot 1, étape 1.5 : portefeuille des mandats
+
+- Menu « Mandats » (`mandat.consulter`) après « Clients » ; page `/mandats` : onglets « Mes mandats » (membre de l'équipe, par défaut) et « Tous les mandats » (tout le périmètre, la base filtre).
+- Filtres dans l'URL, valeurs invalides ignorées : client (nom, n° groupe) ou numéro de mandat (« M-12 », « m12 », « M-000012 »), statut (non terminés par défaut, tous, ou un statut), responsable, membre, équipe (équipe du collaborateur membre), prestation et « réalisée par », canton du client, mode de facturation, mois de début d'exercice. Tri par client ; 50 par page. Requête Prisma, pas de SQL : le volume reste modeste (quelques milliers de mandats).
+- Prestations en badges : « nous » en plein, les autres en contour, le détail lu par les lecteurs d'écran.
+- Export CSV `/api/mandats/export` : mêmes filtres, sans pagination (plafond 5000), une ligne par mandat (responsable, équipe, nos prestations, autres prestations, facturation, exercice, dates) ; chaque export est journalisé avec ses filtres.
+- Accueil : carte « Mes mandats » (nombre en cours, dont comme responsable ; liste de ceux en préparation ou en résiliation).

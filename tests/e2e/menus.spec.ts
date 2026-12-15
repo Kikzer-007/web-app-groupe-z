@@ -30,6 +30,7 @@ const CAS = [
     menu: [
       "Accueil",
       "Clients",
+      "Mandats",
       "Mes tâches",
       "Pipeline",
       "Échéances",
@@ -92,6 +93,7 @@ test("la direction voit les trois entités, le journal, les règles et les pièc
   expect(await libellesMenu(page)).toEqual([
     "Accueil",
     "Clients",
+    "Mandats",
     "Mes tâches",
     "Pipeline",
     "Échéances",

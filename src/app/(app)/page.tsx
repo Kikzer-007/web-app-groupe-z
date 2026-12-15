@@ -15,6 +15,8 @@ import { dbPour } from "@/lib/db";
 import { chargerMesRecommandations } from "@/lib/opportunites/service";
 import { aujourdhuiUtc, trierTaches } from "@/lib/taches/regles";
 import { chargerMesTaches } from "@/lib/taches/service";
+import { CarteMesMandats } from "@/components/mandats/carte-mes-mandats";
+import { chargerMesMandats } from "@/lib/mandats/service";
 import { changerStatutTacheAction } from "./taches/actions";
 
 export const metadata: Metadata = { title: "Accueil" };
@@ -37,11 +39,13 @@ export default async function Accueil({ searchParams }: Props) {
   const peutCreer = utilisateur.permissions.includes("client.ecrire");
   const peutTaches = utilisateur.permissions.includes("tache.gerer");
   const peutOpportunites = utilisateur.permissions.includes("opportunite.gerer");
+  const peutMandats = utilisateur.permissions.includes("mandat.consulter");
 
-  const [derniers, taches, recommandations] = await Promise.all([
+  const [derniers, taches, recommandations, mesMandats] = await Promise.all([
     peutLire ? chargerDerniersClients(db, utilisateur.id) : Promise.resolve([]),
     peutTaches ? chargerMesTaches(db, utilisateur.id).then((t) => t.miennes) : Promise.resolve([]),
     peutOpportunites ? chargerMesRecommandations(db, utilisateur.id) : Promise.resolve([]),
+    peutMandats ? chargerMesMandats(db, utilisateur.id) : Promise.resolve([]),
   ]);
   const aujourdhui = aujourdhuiUtc();
   const resume = resumerTaches(taches, aujourdhui);
@@ -131,6 +135,7 @@ export default async function Accueil({ searchParams }: Props) {
             </CardContent>
           </Card>
         ) : null}
+        {peutMandats ? <CarteMesMandats mandats={mesMandats} /> : null}
         {peutLire ? (
           <Card>
             <CardHeader>
