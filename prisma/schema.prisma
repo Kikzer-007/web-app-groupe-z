@@ -291,6 +291,7 @@ model Utilisateur {
   mandatsCrees               Mandat[]                @relation("MandatCreePar")
   mandatsModifies            Mandat[]                @relation("MandatModifiePar")
   membreDeMandats            MandatMembre[]          @relation("MandatMembreUtilisateur")
+  contactsCrees              Contact[]               @relation("ContactCreePar")
 
   @@map("utilisateur")
 }
@@ -482,6 +483,7 @@ model Client {
   piecesPermanentes    PiecePermanente[]
   acces                Acces[]
   mandats              Mandat[]
+  contacts             ContactClient[]
 
   @@index([email])
   @@index([nomFamille, dateNaissance])
@@ -1972,4 +1974,54 @@ model MandatMembre {
   @@unique([mandatId, utilisateurId])
   @@index([utilisateurId])
   @@map("mandat_membre")
+}
+
+/// Rôle d'un contact auprès d'un client (FMS lot 1, étape 1.7).
+enum RoleContact {
+  comptabilite
+  salaires
+  sinistres
+  direction
+  autre
+}
+
+/// Personne qui n'est pas cliente (comptable du client, gérant, fiduciaire
+/// précédente…). Donnée du groupe, partagée entre clients (L1-6).
+model Contact {
+  id        String   @id @default(uuid(7))
+  nom       String
+  prenom    String?
+  fonction  String?
+  email     String?
+  telephone String?
+  mobile    String?
+  langue    Langue   @default(fr)
+  remarque  String?
+  creeParId String?  @map("cree_par_id")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  creePar Utilisateur?    @relation("ContactCreePar", fields: [creeParId], references: [id], onDelete: SetNull)
+  clients ContactClient[]
+
+  @@index([nom])
+  @@map("contact")
+}
+
+/// Lien contact ↔ client ; un seul contact principal par client.
+model ContactClient {
+  id        String      @id @default(uuid(7))
+  contactId String      @map("contact_id")
+  clientId  String      @map("client_id")
+  role      RoleContact @default(autre)
+  principal Boolean     @default(false)
+  createdAt DateTime    @default(now()) @map("created_at")
+  updatedAt DateTime    @updatedAt @map("updated_at")
+
+  contact Contact @relation(fields: [contactId], references: [id], onDelete: Cascade)
+  client  Client  @relation(fields: [clientId], references: [id], onDelete: Cascade)
+
+  @@unique([contactId, clientId])
+  @@index([clientId])
+  @@map("contact_client")
 }

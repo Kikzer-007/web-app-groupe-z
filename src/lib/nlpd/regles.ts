@@ -120,6 +120,10 @@ export const TABLES_EFFACEES = [
   "mandat",
   "mandat_prestation",
   "mandat_membre",
+  // Contacts (FMS lot 1, étape 1.7) : les liens, et les contacts qui ne sont
+  // plus liés à personne.
+  "contact_client",
+  "contact",
 ] as const;
 export type TableEffacee = (typeof TABLES_EFFACEES)[number];
 export const LIBELLES_TABLE: Readonly<Record<TableEffacee, string>> = {
@@ -144,6 +148,8 @@ export const LIBELLES_TABLE: Readonly<Record<TableEffacee, string>> = {
   mandat: "Mandats",
   mandat_prestation: "Prestations des mandats",
   mandat_membre: "Équipes des mandats",
+  contact_client: "Liens avec les contacts",
+  contact: "Contacts sans autre client",
 };
 
 export type Comptages = Record<TableEffacee, number> & { journal: number };

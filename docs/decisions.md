@@ -515,3 +515,14 @@ Conception dans `evolutions/fms-conception.md` (D1 à D5).
   - TVA, logiciels, assurances : vides ; la remarque du mandat le rappelle.
 - Exécutée sur la base de développement (jeu fictif) : 21 mandats créés (11 actifs, 10 en préparation), 25 échéances rattachées, aucun cas à revoir. Pas dans le seed : les tests e2e gardent des clients sans mandat.
 - Reste de L1-5 : la saisie des services fiduciaires (texte) sur la fiche client n'est pas encore retirée ; elle le sera une fois la reprise faite en production.
+
+## 15.12.2026 — FMS lot 1, étape 1.7 : contacts des clients
+
+- Migration `20261215230000_contacts` : `contact` (nom, prénom, fonction, e-mail, téléphone, mobile, langue, remarque ; créateur) et `contact_client` (rôle : comptabilité, salaires, sinistres, direction, autre ; `principal`). Un lien par contact et client ; **un seul contact principal par client** (index unique partiel). Le rôle « principal » du plan (§ 4.4) est porté par le drapeau `principal`, pas par la liste des rôles.
+- **L1-6, proposition appliquée en attendant la réponse** : un contact se partage entre plusieurs clients (n‑n) et se voit de toutes les entités, comme la fiche. RLS : un lien se lit si son client se lit (`app_client_lisible`, même règle que la fiche, périmètre compris) ; un contact se lit s'il est lié à un client lisible (fonction SECURITY DEFINER, sans récursion entre politiques) ou, juste après sa création, par son créateur.
+- Permission `contact.gerer` (module Clients, action « modifier ») : rôles métier (courtier, fiduciaire, informaticien, back-office, direction), pas l'administrateur, qui lit les contacts comme les fiches (nLPD) sans les gérer.
+- Un contact qui n'est plus lié à aucun client est **effacé par la base** (trigger `contact_client_orphelin`) : retrait du dernier lien sur la fiche, ou effacement nLPD. Personne n'a le droit de supprimer directement un contact, hors nLPD.
+- Fiche client, onglet Aperçu : bloc « Contacts » (liste, principal d'abord, autres clients du contact ; ajout ; lien d'un contact existant par recherche parmi les contacts visibles ; rôle ; principal ; modification ; retrait). Chaque action en une transaction ; journal par trigger (`contact_client` porte le client).
+- nLPD : liens et contacts dans l'export (JSON et PDF) ; à l'effacement, les liens sont supprimés et les contacts devenus orphelins effacés (comptés « Contacts sans autre client »).
+- Seed : deux contacts fictifs, dont une fiduciaire précédente partagée par Z-000006 et Z-000007.
+- Les relances viseront le contact principal (RC-5) dans un lot ultérieur.

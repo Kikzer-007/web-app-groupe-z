@@ -996,6 +996,60 @@ const PRESTATIONS_MANDAT_FICTIVES: readonly (readonly [string, "nous" | "client"
   ],
 ];
 
+/**
+ * Contacts fictifs (FMS lot 1, étape 1.7) : une fiduciaire précédente
+ * partagée par deux sociétés, un comptable interne. Idempotent (par e-mail).
+ */
+export async function chargerContactsFictifs() {
+  const clients = new Map(
+    (
+      await prisma.client.findMany({
+        where: { numeroGroupe: { in: ["Z-000006", "Z-000007", "Z-000008"] } },
+        select: { id: true, numeroGroupe: true },
+      })
+    ).map((c) => [c.numeroGroupe, c.id]),
+  );
+  const contacts = [
+    {
+      nom: "Brélaz",
+      prenom: "Noémie",
+      fonction: "Fiduciaire précédente",
+      email: "noemie.brelaz@fiduciaire-fictive.test",
+      telephone: "+41 21 555 01 10",
+      liens: [
+        { numero: "Z-000006", role: "comptabilite" as const, principal: false },
+        { numero: "Z-000007", role: "comptabilite" as const, principal: true },
+      ],
+    },
+    {
+      nom: "Imhof",
+      prenom: "Lukas",
+      fonction: "Responsable administratif",
+      email: "lukas.imhof@exemple-fictif.test",
+      langue: "de" as const,
+      liens: [{ numero: "Z-000008", role: "direction" as const, principal: true }],
+    },
+  ];
+  for (const { liens, ...contact } of contacts) {
+    const cibles = liens.filter((l) => clients.has(l.numero));
+    if (cibles.length === 0 || (await prisma.contact.count({ where: { email: contact.email } }))) {
+      continue;
+    }
+    await prisma.contact.create({
+      data: {
+        ...contact,
+        clients: {
+          create: cibles.map((l) => ({
+            clientId: clients.get(l.numero)!,
+            role: l.role,
+            principal: l.principal,
+          })),
+        },
+      },
+    });
+  }
+}
+
 export async function chargerMandatsFictifs(entites: Map<EntiteCode, string>) {
   const fiduciaire = entites.get("fiduciaire")!;
   const parDefaut = await prisma.utilisateur.findUniqueOrThrow({
@@ -1098,6 +1152,7 @@ export async function seed() {
   await chargerCollaborateursFictifs();
   await chargerMandatsFictifs(entites);
   await synchroniserAffectationsMandats();
+  await chargerContactsFictifs();
   return jeu;
 }
 

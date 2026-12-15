@@ -23,6 +23,7 @@ import {
   LIBELLES_ROLE_MEMBRE,
   LIBELLES_STATUT_MANDAT,
 } from "@/lib/mandats/regles";
+import { LIBELLES_ROLE_CONTACT, nomContact } from "@/lib/contacts/regles";
 import {
   LIBELLES_STATUT_DEMANDE,
   LIBELLES_STATUT_ECHEANCE,
@@ -316,6 +317,13 @@ export function DocumentExport({
           lignes={dossier.mandats.map(
             (m) =>
               `${m.numero} · ${entite(m.entite.code)} · ${LIBELLES_STATUT_MANDAT[m.statut]}${m.debut ? ` · depuis le ${formaterDate(m.debut)}` : ""}${m.fin ? ` · jusqu'au ${formaterDate(m.fin)}` : ""}${m.prestations.length ? ` · prestations : ${m.prestations.map((p) => `${p.prestation.libelle} (${LIBELLES_REALISE_PAR[p.realisePar].toLowerCase()})`).join(", ")}` : ""}${m.membres.length ? ` · équipe : ${m.membres.map((e) => `${nomCollaborateur(e.utilisateur)} (${LIBELLES_ROLE_MEMBRE[e.role].toLowerCase()})`).join(", ")}` : ""}${m.motifStatut ? ` — ${m.motifStatut}` : ""}${m.remarques ? ` — ${m.remarques}` : ""}`,
+          )}
+        />
+        <Section
+          titre="Contacts"
+          lignes={dossier.contacts.map(
+            ({ contact: c, role, principal }) =>
+              `${nomContact(c)} · ${LIBELLES_ROLE_CONTACT[role]}${principal ? " · contact principal" : ""}${c.fonction ? ` · ${c.fonction}` : ""}${c.email ? ` · ${c.email}` : ""}${c.telephone ? ` · tél. ${c.telephone}` : ""}${c.mobile ? ` · mobile ${c.mobile}` : ""}${c.remarque ? ` — ${c.remarque}` : ""}`,
           )}
         />
         <Section

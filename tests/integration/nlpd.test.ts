@@ -179,6 +179,27 @@ describe("nLPD", () => {
     await migrator.clientLien.create({
       data: { clientSourceId: clientId, clientCibleId: autreId, type: "dirigeant" },
     });
+    // Contacts (FMS lot 1, étape 1.7) : l'un propre au client, l'autre partagé.
+    await migrator.contact.create({
+      data: {
+        nom: "Seulement",
+        prenom: "Odile",
+        email: "odile.seulement@exemple.test",
+        clients: { create: [{ clientId, role: "comptabilite", principal: true }] },
+      },
+    });
+    await migrator.contact.create({
+      data: {
+        nom: "Partage",
+        prenom: "Victor",
+        clients: {
+          create: [
+            { clientId, role: "direction" },
+            { clientId: autreId, role: "direction" },
+          ],
+        },
+      },
+    });
 
     // Données d'entité par les métiers : activité courtage, tâche, document salaire (fiduciaire).
     expect(
@@ -395,6 +416,7 @@ describe("nLPD", () => {
     expect(texte).toContain("BK-777");
     expect(texte).toContain("Appel Marie");
     expect(texte).toContain("Rappeler Marie");
+    expect(texte).toContain("odile.seulement@exemple.test");
     // Phase 3 : événements, déclenchements, opportunités, échéances, relances, pièces, validation, ordres.
     for (const attendu of [
       "evt-marie-1",
@@ -515,6 +537,21 @@ describe("nLPD", () => {
     expect(await migrator.demandePiece.count({ where: { clientId } })).toBe(0);
     expect(await migrator.elementValidation.count({ where: { clientId } })).toBe(0);
     expect(await migrator.ordreExterne.count({ where: { clientId } })).toBe(0);
+    // Contacts : liens retirés, contact devenu orphelin effacé, contact partagé conservé.
+    expect(await migrator.contactClient.count({ where: { clientId } })).toBe(0);
+    expect(await migrator.contact.count({ where: { nom: "Seulement" } })).toBe(0);
+    expect(
+      await migrator.contactClient.count({
+        where: { clientId: autreId, contact: { nom: "Partage" } },
+      }),
+    ).toBe(1);
+    const rapportContacts = await migrator.effacementClient.findFirstOrThrow({
+      where: { clientId },
+    });
+    expect((rapportContacts.rapport as { tables: Record<string, number> }).tables).toMatchObject({
+      contact_client: 2,
+      contact: 1,
+    });
     expect(await migrator.regle.count({ where: { code: "test_salarie_lpp" } })).toBe(1);
 
     // Documents : le salaire est conservé sous un nom neutre, la lettre est supprimée (ligne et fichier).

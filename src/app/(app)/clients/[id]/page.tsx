@@ -5,6 +5,8 @@ import { z } from "zod";
 import type { EntiteCode } from "@/generated/prisma/enums";
 import { ApercuFiche } from "@/components/clients/apercu-fiche";
 import { ConsentementsFiche } from "@/components/clients/consentements-fiche";
+import { ContactsFiche } from "@/components/clients/contacts-fiche";
+import { chargerContactsClient, rechercherContacts } from "@/lib/contacts/service";
 import { FormulaireActivite } from "@/components/clients/formulaire-activite";
 import { DocumentsFiche } from "@/components/documents/documents-fiche";
 import { DemandesPieces } from "@/components/echeances/demandes-pieces";
@@ -61,6 +63,14 @@ import {
 } from "./dossier/actions";
 import { changerStatutTacheAction, creerTacheAction } from "../../taches/actions";
 import { enregistrerAccesClientAction, supprimerAccesClientAction } from "./acces/actions";
+import {
+  changerRoleContactAction,
+  creerContactAction,
+  definirPrincipalAction,
+  lierContactAction,
+  modifierContactAction,
+  retirerContactAction,
+} from "./contacts/actions";
 
 const schemaParams = z.object({ id: z.uuid() });
 const schemaRecherche = z.object({
@@ -68,6 +78,7 @@ const schemaRecherche = z.object({
   message: z.string().max(200).optional(),
   erreur: z.string().max(200).optional(),
   ouvert: z.string().optional(),
+  contact: z.string().trim().max(100).optional().catch(undefined),
   apercu: z.uuid().optional().catch(undefined),
   type: z.enum(TYPES_EVENEMENT).optional().catch(undefined),
 });
@@ -195,6 +206,27 @@ export default async function PageClient({ params, searchParams }: Props) {
                 supprimerLien: supprimerLienAction,
                 ajouterIdentifiant: ajouterIdentifiantAction,
                 supprimerIdentifiant: supprimerIdentifiantAction,
+              }}
+            />
+          ) : null}
+          {onglet === "apercu" ? (
+            <ContactsFiche
+              clientId={client.id}
+              contacts={await chargerContactsClient(db, client.id)}
+              peutGerer={utilisateur.permissions.includes("contact.gerer")}
+              recherche={recherche.contact || undefined}
+              trouves={
+                recherche.contact && utilisateur.permissions.includes("contact.gerer")
+                  ? await rechercherContacts(db, client.id, recherche.contact)
+                  : []
+              }
+              actions={{
+                creer: creerContactAction,
+                lier: lierContactAction,
+                modifier: modifierContactAction,
+                changerRole: changerRoleContactAction,
+                definirPrincipal: definirPrincipalAction,
+                retirer: retirerContactAction,
               }}
             />
           ) : null}

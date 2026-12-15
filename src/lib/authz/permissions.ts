@@ -14,6 +14,7 @@ export type Permission =
   | "client.lire"
   | "client.ecrire"
   | "client.supprimer"
+  | "contact.gerer"
   | "utilisateur.lire"
   | "utilisateur.gerer"
   | "role.gerer"
@@ -168,6 +169,8 @@ const METIER: readonly Permission[] = [
   // FMS lot 0, étape 0.7 : annuaire et compétences, pour tous.
   "collaborateur.consulter",
   "competence.consulter",
+  // FMS lot 1, étape 1.7 : contacts des clients (toutes entités).
+  "contact.gerer",
 ];
 
 export const ROLES_DE_DEPART: Readonly<Record<CodeRoleDepart, readonly Permission[]>> = {

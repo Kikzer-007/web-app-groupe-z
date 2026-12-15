@@ -1,0 +1,79 @@
+import AxeBuilder from "@axe-core/playwright";
+import { expect, test, type Page } from "@playwright/test";
+import { attendreAccueil, seConnecter } from "./aide";
+
+/**
+ * FMS lot 1, étape 1.7 : bloc « Contacts » de la fiche client. Un courtier
+ * ajoute un contact et lie la fiduciaire précédente (contact fictif du seed,
+ * déjà lié à Z-000007) ; la fiduciaire voit les mêmes contacts.
+ */
+
+async function ouvrirClient(page: Page, numero: string) {
+  await page.goto(`/clients?q=${numero}`);
+  await page.getByRole("table").getByRole("link").first().click();
+  await page.waitForURL(/\/clients\/[0-9a-f-]{36}/);
+}
+
+const contacts = (page: Page) => page.getByRole("list", { name: "Contacts du client" });
+const confirmation = (page: Page, texte: string) =>
+  expect(page.getByRole("main").getByRole("status")).toHaveText(texte);
+
+test("un courtier ajoute et lie des contacts ; la fiduciaire les voit", async ({
+  page,
+  browser,
+}) => {
+  await seConnecter(page, "courtier@groupe-z.test");
+  await attendreAccueil(page, "Claire");
+  await ouvrirClient(page, "Z-000006");
+  await expect(contacts(page)).toContainText("Noémie Brélaz");
+
+  // Nouveau contact, principal.
+  const nouveau = page.locator("details").filter({ hasText: "Nouveau contact" });
+  await nouveau.getByText("Nouveau contact").click();
+  await nouveau.getByLabel("Prénom").fill("Amélie");
+  await nouveau.getByLabel("Nom", { exact: true }).fill("Exemple");
+  await nouveau.getByLabel("E-mail").fill("amelie.exemple@exemple-fictif.test");
+  await nouveau.getByLabel("Rôle pour ce client").selectOption("direction");
+  await nouveau.getByLabel("Contact principal").check();
+  await page.getByRole("button", { name: "Ajouter le contact" }).click();
+  await confirmation(page, "Contact ajouté.");
+  const amelie = contacts(page).getByRole("listitem").filter({ hasText: "Amélie Exemple" });
+  await expect(amelie).toContainText("Contact principal");
+  await expect(amelie).toContainText("Direction");
+
+  // Lier un contact existant (Lukas Imhof, contact de Z-000008).
+  await page.getByLabel("Lier un contact existant").fill("Imhof");
+  await page.getByRole("button", { name: "Chercher" }).click();
+  await page.waitForURL(/contact=Imhof/);
+  await page.getByRole("button", { name: "Lier Lukas Imhof" }).click();
+  await confirmation(page, "Contact lié.");
+  await expect(
+    contacts(page).getByRole("listitem").filter({ hasText: "Lukas Imhof" }),
+  ).toContainText("Aussi contact de");
+
+  await page.mouse.move(0, 0);
+  expect(
+    (await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze())
+      .violations,
+  ).toEqual([]);
+
+  // Principal ailleurs, puis retrait.
+  await page.getByRole("button", { name: "Principal : Noémie Brélaz" }).click();
+  await confirmation(page, "Contact principal défini.");
+  await expect(
+    contacts(page).getByRole("listitem").filter({ hasText: "Amélie Exemple" }),
+  ).not.toContainText("Contact principal");
+  await page.getByRole("button", { name: "Retirer Lukas Imhof" }).click();
+  await confirmation(page, "Contact retiré de la fiche.");
+  await expect(contacts(page)).not.toContainText("Lukas Imhof");
+
+  // Même fiche vue par la fiduciaire.
+  const contexte = await browser.newContext();
+  const fiduciaire = await contexte.newPage();
+  await seConnecter(fiduciaire, "fiduciaire@groupe-z.test");
+  await attendreAccueil(fiduciaire, "Fabien");
+  await ouvrirClient(fiduciaire, "Z-000006");
+  await expect(contacts(fiduciaire)).toContainText("Amélie Exemple");
+  await expect(contacts(fiduciaire)).toContainText("Noémie Brélaz");
+  await contexte.close();
+});
