@@ -391,3 +391,18 @@ Conception dans `evolutions/fms-conception.md` (D1 à D5).
   - le statut est lu dans la fiche, en base (`app_est_super_admin()`), et non dans une variable de contexte `app.super_admin` : il ne dépend ainsi que de la fiche ;
   - un super-administrateur reste visible dans l'annuaire (tâches, collègues) ; il est seulement masqué dans l'administration des collaborateurs.
 - **Développement** : compte fictif « Sam Super » (`superadmin@groupe-z.test`), super-administrateur sans rôle, dans le serveur OIDC fictif et le seed.
+
+## 15.12.2026 — FMS lot 0, étape 0.5 : écrans d'administration des accès
+
+- **Écrans** :
+  - matrice des accès `/administration/acces` : collaborateurs en lignes, modules actifs en colonnes, niveau (aucun, lecture, gestion), marque d'exception individuelle et de périmètre, filtres par entité et par rôle ;
+  - fiche d'accès `/administration/utilisateurs/[id]` : droits effectifs avec leur origine, restrictions, entités ajoutées, périmètres, duplication des accès d'un collègue, historique ;
+  - rôles `/administration/roles` : création (vide ou copiée d'un rôle), modification, activation ; pas de suppression ;
+  - modules `/administration/modules` : activation et désactivation avec confirmation et nombre de collaborateurs concernés ;
+  - création d'un compte à l'avance, sur la liste des collaborateurs : la fiche est reprise à la première connexion Microsoft de la même adresse ;
+  - revue des accès `/administration/revue` : comptes actifs sans connexion depuis 90 jours, export CSV « qui a accès à quoi », journalisé.
+- **Désactiver un compte ferme ses sessions ouvertes.**
+- **Écarts au plan** :
+  - la matrice renvoie vers la fiche d'accès par un lien, et non vers un panneau latéral (Sheet) : la fiche est longue, et une page a sa propre adresse ;
+  - un seul choix de périmètre par module sur la fiche (« module : périmètre »), et non une grille ;
+  - le filtre par équipe arrivera avec les équipes (étape 0.7).

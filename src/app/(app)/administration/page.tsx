@@ -2,6 +2,10 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import {
   ArrowRightLeft,
+  Blocks,
+  ClipboardCheck,
+  Grid3x3,
+  KeyRound,
   CalendarClock,
   FolderCheck,
   ShieldCheck,
@@ -20,6 +24,7 @@ export default async function PageAdministration() {
   const peutLireRegles = utilisateur.permissions.includes("regle.lire");
   const peutLireOrdres = utilisateur.permissions.includes("sync.lire");
   const peutGererRubriques = utilisateur.permissions.includes("rubrique.gerer");
+  const peutGererRoles = utilisateur.permissions.includes("role.gerer");
   const [total, enAttente] = await Promise.all([
     db.utilisateur.count(),
     db.utilisateur.count({
@@ -56,6 +61,82 @@ export default async function PageAdministration() {
             </Card>
           </Link>
         </li>
+        <li>
+          <Link
+            href="/administration/acces"
+            className="focus-visible:ring-ring block rounded-xl focus-visible:ring-2 focus-visible:outline-none"
+          >
+            <Card className="hover:bg-muted/50 h-full transition-colors">
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                  <Grid3x3 className="size-4" aria-hidden="true" />
+                  Matrice des accès
+                </CardTitle>
+                <CardDescription>
+                  Qui a accès à quel module, à quel niveau et avec quelles exceptions.
+                </CardDescription>
+              </CardHeader>
+            </Card>
+          </Link>
+        </li>
+        <li>
+          <Link
+            href="/administration/revue"
+            className="focus-visible:ring-ring block rounded-xl focus-visible:ring-2 focus-visible:outline-none"
+          >
+            <Card className="hover:bg-muted/50 h-full transition-colors">
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                  <ClipboardCheck className="size-4" aria-hidden="true" />
+                  Revue des accès
+                </CardTitle>
+                <CardDescription>
+                  Export « qui a accès à quoi » et comptes sans connexion depuis 90 jours.
+                </CardDescription>
+              </CardHeader>
+            </Card>
+          </Link>
+        </li>
+        {peutGererRoles ? (
+          <li>
+            <Link
+              href="/administration/roles"
+              className="focus-visible:ring-ring block rounded-xl focus-visible:ring-2 focus-visible:outline-none"
+            >
+              <Card className="hover:bg-muted/50 h-full transition-colors">
+                <CardHeader>
+                  <CardTitle className="flex items-center gap-2">
+                    <KeyRound className="size-4" aria-hidden="true" />
+                    Rôles
+                  </CardTitle>
+                  <CardDescription>
+                    Créer, dupliquer et ajuster les rôles : permissions, entités, périmètres.
+                  </CardDescription>
+                </CardHeader>
+              </Card>
+            </Link>
+          </li>
+        ) : null}
+        {peutGererRoles ? (
+          <li>
+            <Link
+              href="/administration/modules"
+              className="focus-visible:ring-ring block rounded-xl focus-visible:ring-2 focus-visible:outline-none"
+            >
+              <Card className="hover:bg-muted/50 h-full transition-colors">
+                <CardHeader>
+                  <CardTitle className="flex items-center gap-2">
+                    <Blocks className="size-4" aria-hidden="true" />
+                    Modules
+                  </CardTitle>
+                  <CardDescription>
+                    Activer ou désactiver un module pour toute l&apos;organisation.
+                  </CardDescription>
+                </CardHeader>
+              </Card>
+            </Link>
+          </li>
+        ) : null}
         {peutLireRegles ? (
           <li>
             <Link

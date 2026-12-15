@@ -30,7 +30,7 @@ test("un administrateur accorde puis retire une permission individuelle", async 
 
   // Accorder « consulter les synchronisations » avec un motif.
   await choix.selectOption({ value: "sync.lire" });
-  await page.getByLabel("Motif").fill("Contrôle des synchronisations pendant les vacances");
+  await page.locator("#motif").fill("Contrôle des synchronisations pendant les vacances");
   await page.getByRole("button", { name: "Accorder" }).click();
   await expect(page.getByRole("status")).toHaveText("Permission accordée.");
   const liste = page.getByRole("list", { name: "Permissions individuelles accordées" });

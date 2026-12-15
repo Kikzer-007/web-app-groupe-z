@@ -1,0 +1,160 @@
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { droitsDeFiche, SELECTION_DROITS } from "@/lib/authz/chargement";
+import { dbPour, transactionPour, type ContexteAcces } from "@/lib/db";
+import { fermer, insererReferentiels, migrator, viderTables } from "./aide";
+
+/**
+ * FMS lot 0, étape 0.5 : ce que font les écrans d'administration des accès,
+ * vérifié en base (restriction, entité ajoutée, rôles, modules, fermeture des
+ * sessions d'un compte désactivé).
+ */
+
+const systeme: ContexteAcces = { type: "systeme", libelle: "test-administration-acces" };
+
+type ContexteUtilisateur = Extract<ContexteAcces, { type: "utilisateur" }>;
+
+async function contexteDe(utilisateurId: string): Promise<ContexteUtilisateur> {
+  const fiche = await transactionPour(systeme, (tx) =>
+    tx.utilisateur.findUniqueOrThrow({ where: { id: utilisateurId }, select: SELECTION_DROITS }),
+  );
+  const { roles, entites, permissions, perimetres } = droitsDeFiche(fiche);
+  return { type: "utilisateur", utilisateurId, roles, entites, permissions, perimetres };
+}
+
+describe("écrans d'administration des accès", () => {
+  let ref: Awaited<ReturnType<typeof insererReferentiels>>;
+  let admin: string;
+  let superAdmin: string;
+  let courtier: string;
+
+  const creer = async (email: string, roles: string[], options: { superAdmin?: boolean } = {}) =>
+    (
+      await migrator.utilisateur.create({
+        data: {
+          email,
+          nom: "Test",
+          prenom: email,
+          actif: true,
+          superAdmin: options.superAdmin ?? false,
+          roles: { create: roles.map((code) => ({ roleId: ref.roles[code]!.id })) },
+        },
+      })
+    ).id;
+
+  beforeAll(async () => {
+    await viderTables();
+    ref = await insererReferentiels();
+    admin = await creer("admin@acces.test", ["administrateur"]);
+    superAdmin = await creer("super@acces.test", [], { superAdmin: true });
+    courtier = await creer("courtier@acces.test", ["courtier"]);
+  });
+
+  afterAll(async () => {
+    await migrator.module.updateMany({ data: { actif: true } });
+    await viderTables();
+    await fermer();
+  });
+
+  const db = async (id: string) => dbPour(await contexteDe(id));
+
+  it("une restriction retire la permission du rôle", async () => {
+    expect((await contexteDe(courtier)).permissions).toContain("client.ecrire");
+    await (
+      await db(admin)
+    ).permissionUtilisateur.create({
+      data: {
+        utilisateurId: courtier,
+        permission: "client.ecrire",
+        effet: "restriction",
+        motif: "Essai",
+        accordeeParId: admin,
+      },
+    });
+    const apres = await contexteDe(courtier);
+    expect(apres.permissions).not.toContain("client.ecrire");
+    expect(apres.permissions).toContain("client.lire");
+  });
+
+  it("une entité ajoutée s'ajoute à celles des rôles", async () => {
+    await (
+      await db(admin)
+    ).utilisateurEntite.create({
+      data: {
+        utilisateurId: courtier,
+        entiteId: ref.entites.fiduciaire.id,
+        motif: "Renfort",
+        attribueParId: admin,
+      },
+    });
+    expect((await contexteDe(courtier)).entites).toEqual(
+      expect.arrayContaining(["courtage", "fiduciaire"]),
+    );
+  });
+
+  it("désactiver un compte ferme ses sessions", async () => {
+    await migrator.authUser.create({
+      data: { id: courtier, name: "Courtier", email: "courtier@acces.test" },
+    });
+    await migrator.authSession.create({
+      data: {
+        id: "session-acces-test",
+        token: "jeton-acces-test",
+        userId: courtier,
+        expiresAt: new Date(Date.now() + 3_600_000),
+      },
+    });
+    await transactionPour(await contexteDe(admin), async (tx) => {
+      await tx.utilisateur.update({ where: { id: courtier }, data: { actif: false } });
+      await tx.authSession.deleteMany({ where: { userId: courtier } });
+    });
+    expect(await migrator.authSession.count({ where: { userId: courtier } })).toBe(0);
+    await migrator.utilisateur.update({ where: { id: courtier }, data: { actif: true } });
+  });
+
+  describe("rôles et modules", () => {
+    it("le super-administrateur crée et modifie un rôle", async () => {
+      const base = await db(superAdmin);
+      const role = await base.role.create({
+        data: {
+          code: "assistant_test",
+          libelle: "Assistant",
+          permissions: { create: [{ permission: "client.lire" }] },
+          perimetres: { create: [{ module: "clients", perimetre: "clients_attribues" }] },
+        },
+      });
+      await base.rolePermission.create({ data: { roleId: role.id, permission: "document.lire" } });
+      expect(await migrator.rolePermission.count({ where: { roleId: role.id } })).toBe(2);
+    });
+
+    it("l'administrateur ne touche pas aux rôles", async () => {
+      const base = await db(admin);
+      await expect(
+        base.role.create({ data: { code: "pirate", libelle: "Pirate" } }),
+      ).rejects.toThrow();
+      const { count } = await base.role.updateMany({
+        where: { code: "courtier" },
+        data: { libelle: "Modifié" },
+      });
+      expect(count).toBe(0);
+    });
+
+    it("seul le super-administrateur désactive un module, jamais un module système", async () => {
+      const parAdmin = await (
+        await db(admin)
+      ).module.updateMany({ where: { code: "pipeline" }, data: { actif: false } });
+      expect(parAdmin.count).toBe(0);
+
+      const base = await db(superAdmin);
+      const parSuper = await base.module.updateMany({
+        where: { code: "pipeline" },
+        data: { actif: false },
+      });
+      expect(parSuper.count).toBe(1);
+      const systeme = await migrator.module.findFirstOrThrow({ where: { systeme: true } });
+      await expect(
+        base.module.update({ where: { code: systeme.code }, data: { actif: false } }),
+      ).rejects.toThrow();
+      await base.module.update({ where: { code: "pipeline" }, data: { actif: true } });
+    });
+  });
+});

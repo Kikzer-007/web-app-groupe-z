@@ -12,12 +12,21 @@ import {
 } from "@/components/ui/table";
 import { ENTITES_UI } from "@/lib/auth/libelles";
 import { exiger } from "@/lib/authz";
+import { lireRetours, Retours } from "@/components/administration/retours";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { creerCompte } from "./actions";
 import { droitsDeFiche, SELECTION_DROITS } from "@/lib/authz/chargement";
 import { formaterDateHeure } from "@/lib/format";
 
 export const metadata: Metadata = { title: "Collaborateurs" };
 
-export default async function PageUtilisateurs() {
+type Props = { searchParams: Promise<Record<string, string | string[] | undefined>> };
+
+export default async function PageUtilisateurs({ searchParams }: Props) {
   const { db, utilisateur: acteur } = await exiger(
     "utilisateur.gerer",
     "/administration/utilisateurs",
@@ -36,6 +45,12 @@ export default async function PageUtilisateurs() {
       _count: { select: { permissions: true } },
     },
   });
+  const { message, erreur } = lireRetours(await searchParams);
+  const rolesActifs = await db.role.findMany({
+    where: { actif: true },
+    orderBy: { libelle: "asc" },
+    select: { code: true, libelle: true },
+  });
   return (
     <section aria-labelledby="titre">
       <nav aria-label="Fil d'Ariane" className="text-muted-foreground text-sm">
@@ -53,6 +68,9 @@ export default async function PageUtilisateurs() {
         activation ici. Ouvrez un collaborateur pour changer son rôle, l&apos;activer ou lui
         accorder une permission individuelle.
       </p>
+      <div className="mt-4">
+        <Retours message={message} erreur={erreur} />
+      </div>
       <Table className="mt-6">
         <TableCaption className="sr-only">Liste des collaborateurs</TableCaption>
         <TableHeader>
@@ -124,6 +142,52 @@ export default async function PageUtilisateurs() {
           ))}
         </TableBody>
       </Table>
+
+      <Card className="mt-8">
+        <CardHeader>
+          <CardTitle>Créer un compte à l&apos;avance</CardTitle>
+          <CardDescription>
+            Pour un nouveau collaborateur : la fiche sera reprise à sa première connexion Microsoft
+            avec la même adresse. Sans case « actif », il restera en attente d&apos;activation.
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <form action={creerCompte} className="grid gap-4 sm:grid-cols-3">
+            <div className="space-y-1.5">
+              <Label htmlFor="nouveau-prenom">Prénom</Label>
+              <Input id="nouveau-prenom" name="prenom" required maxLength={100} />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="nouveau-nom">Nom</Label>
+              <Input id="nouveau-nom" name="nom" required maxLength={100} />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="nouveau-email">E-mail Microsoft</Label>
+              <Input id="nouveau-email" name="email" type="email" required maxLength={200} />
+            </div>
+            <fieldset className="space-y-2 sm:col-span-2">
+              <legend className="text-sm font-medium">Rôles</legend>
+              <div className="flex flex-wrap gap-4">
+                {rolesActifs.map((r) => (
+                  <div key={r.code} className="flex items-center gap-2">
+                    <Checkbox id={`nouveau-role-${r.code}`} name="roles" value={r.code} />
+                    <Label htmlFor={`nouveau-role-${r.code}`} className="font-normal">
+                      {r.libelle}
+                    </Label>
+                  </div>
+                ))}
+              </div>
+            </fieldset>
+            <div className="flex items-center gap-2">
+              <Checkbox id="nouveau-actif" name="actif" />
+              <Label htmlFor="nouveau-actif">Compte actif</Label>
+            </div>
+            <div>
+              <Button type="submit">Créer le compte</Button>
+            </div>
+          </form>
+        </CardContent>
+      </Card>
     </section>
   );
 }
