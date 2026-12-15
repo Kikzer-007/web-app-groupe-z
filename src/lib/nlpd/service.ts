@@ -161,6 +161,11 @@ export async function chargerDossierClient(db: Lecteur, clientId: string) {
         },
         orderBy: { createdAt: "asc" },
       },
+      // Contacts (FMS lot 1, étape 1.7), avec le nombre de leurs clients.
+      contacts: {
+        include: { contact: { include: { _count: { select: { clients: true } } } } },
+        orderBy: { createdAt: "asc" },
+      },
       effacements: { orderBy: { demandeLe: "desc" } },
       journal: {
         orderBy: { horodatage: "asc" },
@@ -197,6 +202,8 @@ export function comptagesDossier(dossier: DossierClient): Comptages {
     mandat: dossier.mandats.length,
     mandat_prestation: dossier.mandats.reduce((n, m) => n + m.prestations.length, 0),
     mandat_membre: dossier.mandats.reduce((n, m) => n + m.membres.length, 0),
+    contact_client: dossier.contacts.length,
+    contact: dossier.contacts.filter((l) => l.contact._count.clients === 1).length,
     journal: dossier.journal.length,
   };
 }
@@ -418,6 +425,16 @@ export async function executerEffacement(
         await tx.mandatMembre.deleteMany({ where: { mandat: { clientId: dossier.id } } })
       ).count;
       tables["mandat"] = (await tx.mandat.deleteMany({ where: { clientId: dossier.id } })).count;
+      // Contacts (étape 1.7) : la base efface le contact qui n'a plus de client
+      // (trigger contact_client_orphelin) ; on compte ceux-là avant.
+      tables["contact"] = await tx.contact.count({
+        where: {
+          clients: { some: { clientId: dossier.id }, every: { clientId: dossier.id } },
+        },
+      });
+      tables["contact_client"] = (
+        await tx.contactClient.deleteMany({ where: { clientId: dossier.id } })
+      ).count;
 
       // Documents.
       const documentsEffaces: RapportEffacement["documentsEffaces"] = [];

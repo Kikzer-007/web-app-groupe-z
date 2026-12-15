@@ -36,18 +36,19 @@ const systeme: ContexteAcces = { type: "systeme", libelle: "test-roles" };
  *   ne vient plus d'un rôle ;
  * - permissions ajoutées depuis avec un nouvel écran (elles ne donnaient rien
  *   avant) : `referentiel.gerer` (étape 0.6), module Collaborateurs (étape 0.7),
- *   module Mandats (lot 1, étape 1.1).
+ *   module Mandats (lot 1, étape 1.1), contacts (lot 1, étape 1.7).
  */
 const ANNUAIRE = ["collaborateur.consulter", "competence.consulter"];
+const METIER = [...ANNUAIRE, "contact.gerer"];
 const MANDATS_FIDUCIAIRE = ["mandat.consulter", "mandat.creer", "mandat.modifier"];
 const AJOUTEES_DEPUIS: Partial<Record<CodeRoleDepart, readonly string[]>> = {
-  courtier: ANNUAIRE,
-  fiduciaire: [...ANNUAIRE, ...MANDATS_FIDUCIAIRE],
-  informaticien: ANNUAIRE,
-  back_office: [...ANNUAIRE, "mandat.consulter"],
+  courtier: METIER,
+  fiduciaire: [...METIER, ...MANDATS_FIDUCIAIRE],
+  informaticien: METIER,
+  back_office: [...METIER, "mandat.consulter"],
   direction: [
     "referentiel.gerer",
-    ...ANNUAIRE,
+    ...METIER,
     "collaborateur.modifier",
     "collaborateur.rh.consulter",
     "collaborateur.rh.modifier",

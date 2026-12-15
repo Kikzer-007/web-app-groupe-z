@@ -193,6 +193,7 @@ export const CATALOGUE_PERMISSIONS: Readonly<
 > = {
   "client.lire": p("clients", "consulter", "Consulter les fiches clients"),
   "client.ecrire": p("clients", "modifier", "Créer et modifier les fiches clients"),
+  "contact.gerer": p("clients", "modifier", "Ajouter, lier et modifier les contacts des clients"),
   "client.supprimer": p("clients", "supprimer", "Supprimer des fiches clients"),
   "activite.gerer": p("historique_taches", "modifier", "Gérer les activités"),
   "tache.gerer": p("historique_taches", "modifier", "Gérer les tâches"),

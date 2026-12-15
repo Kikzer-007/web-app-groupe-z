@@ -112,7 +112,7 @@ Visibles par toutes les entités du client (comme la fiche) ; modifiables avec `
 | 1.4   | `fms/l1-equipe`        | Dérivation des affectations fiduciaires, périmètre `mandats_attribues`, écran d'affectation fiduciaire en lecture (**fait le 15.12.2026**)                        | 1.2                                        |
 | 1.5   | `fms/l1-portefeuille`  | Portefeuille filtrable, export CSV, carte « Mes mandats » de l'accueil (**fait le 15.12.2026**)                                                                   | 1.3                                        |
 | 1.6   | `fms/l1-rattachements` | `mandat_id` sur tâches et échéances, remplissage automatique, onglet « Tâches et échéances » ; **reprise** des clients fiduciaires (§ 8) (**fait le 15.12.2026**) | 1.3, 1.4                                   |
-| 1.7   | `fms/l1-contacts`      | Tables `contact`, `contact_client`, bloc Contacts de la fiche client, nLPD                                                                                        | 1.1 (peut avancer en parallèle de 1.2–1.6) |
+| 1.7   | `fms/l1-contacts`      | Tables `contact`, `contact_client`, bloc Contacts de la fiche client, nLPD (**fait le 15.12.2026**)                                                               | 1.1 (peut avancer en parallèle de 1.2–1.6) |
 
 Chaque étape : migration (SQL manuel), seed, tests unitaires et d'intégration (refus compris), documentation, recette, fusion dans `main`.
 
@@ -150,7 +150,7 @@ En développement et en test, la reprise tourne sur le jeu fictif ; en productio
 - **L1-3** : correspondance des rôles d'équipe et des affectations (responsable → conseiller principal, gestionnaire → gestionnaire, collaborateur et contrôleur → conseiller). Le rôle « contrôleur » est-il utile dès maintenant (il servira au lot 5, qualité) ?
 - **L1-4** (FM-3) : qui modifie un mandat ? Réponse (15.12.2026) : l'équipe du mandat le modifie ; le responsable et la direction changent l'équipe et le clôturent ; les autres consultent.
 - **L1-5** (FM-1, FM-2, L0-3) : les prestations du mandat remplacent les services texte de la fiduciaire (réponse du 15.12.2026). **Reste à fournir** : la liste réelle des prestations fiduciaires et la correspondance service → prestation pour la reprise en production.
-- **L1-6** : un contact peut-il être partagé entre plusieurs clients (n‑n, proposé) ? Les contacts sont-ils visibles par toutes les entités du client (proposé) ?
+- **L1-6** : un contact peut-il être partagé entre plusieurs clients (n‑n, proposé) ? Les contacts sont-ils visibles par toutes les entités du client (proposé) ? _Étape 1.7 réalisée selon la proposition, à confirmer._
 - **L1-7** : exercice comptable : un mois de début suffit-il, ou faut-il gérer un premier exercice décalé (date de début et de fin du premier exercice) ?
 - **L1-8** : le mode de facturation (forfait, temps passé, mixte) au lot 1 suffit-il, les montants (forfait annuel, honoraires prévus) attendant les budgets du lot 3 ?
 - **L1-9** : la reprise crée-t-elle aussi un mandat `en_preparation` pour les clients fiduciaires au statut « souhaité » (proposé), ou seulement pour les actifs ?
