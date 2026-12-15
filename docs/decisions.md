@@ -448,3 +448,12 @@ Conception dans `evolutions/fms-conception.md` (D1 à D5).
 - **Décision** : une politique **restrictive** de lecture par table de module (`<table>_module_actif`), ajoutée sans réécrire les politiques existantes, appelle `app_module_ouvert(code)` : module actif, ou traitement interne (moteur de règles, relances), ou droits nLPD (l'export et l'effacement doivent couvrir toutes les données d'une personne). Les déclenchements de règles exigent aussi le module Événements (chaque déclenchement porte son événement).
 - **Hors champ** : Clients (socle de tous les modules), journal d'audit, administration (module système), données sensibles (déjà gardées par leurs permissions).
 - **Conséquence** : l'historique de la fiche (`activite`) écrit depuis l'ouverture d'un client et les consentements passe par `createMany`, qui ne relit pas la ligne : il reste alimenté même si le module Historique et tâches est désactivé.
+
+## 15.12.2026 — FMS lot 1 (Mandats) : plan et premières réponses
+
+- Plan détaillé : `docs/plans/fms-lot-1.md` (7 étapes, reprise des clients fiduciaires, 12 critères de recette).
+- **L1-1** : numéro de mandat `M-` + 6 chiffres, séquence simple.
+- **L1-2** : statuts en préparation, actif, suspendu, en résiliation, terminé (codes fixes, libellés modifiables).
+- **L1-4** : l'équipe du mandat le modifie ; le responsable et la direction changent l'équipe et clôturent ; contrôlé en base.
+- **L1-5** : les prestations du mandat remplacent les services texte de la fiduciaire ; la liste réelle des prestations et la correspondance pour la reprise restent à fournir.
+- Ouvertes : L1-3, L1-6 à L1-10 (réponses par défaut proposées dans le plan).

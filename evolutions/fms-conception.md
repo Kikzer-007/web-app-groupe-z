@@ -269,7 +269,7 @@ _Pourquoi d'abord :_ le cahier des charges interdit tout module hors du système
 
 ### MVP (lots 1 et 2) : le mandat et le temps
 
-- **Lot 1 – Mandats** : fiche mandat, prestations, équipe, cycle de vie, portefeuille filtrable, contacts. Les tâches et échéances se rattachent au mandat.
+- **Lot 1 – Mandats** (plan détaillé : `docs/plans/fms-lot-1.md`, à valider) : fiche mandat, prestations, équipe, cycle de vie, portefeuille filtrable, contacts. Les tâches et échéances se rattachent au mandat.
 - **Lot 2 – Opérations et temps** : tâches enrichies (statuts, blocages, dépendances, commentaires, temps prévu), vues liste, Kanban, par personne, calendrier ; processus récurrents (modèles par prestation, génération par période) ; **saisie du temps** (semaine, depuis la tâche) et validation.
 
 _Valeur :_ remplace Asana pour la fiduciaire, donne la charge de chacun et accumule les heures dont la rentabilité aura besoin. Sans temps saisi, aucun indicateur financier n'est fiable.
