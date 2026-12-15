@@ -1,4 +1,5 @@
 import Link from "next/link";
+import type { RoleAffectation } from "@/generated/prisma/enums";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -8,6 +9,17 @@ import type { chargerMandatsClient } from "@/lib/mandats/service";
 
 type Mandats = Awaited<ReturnType<typeof chargerMandatsClient>>;
 
+const LIBELLES_ROLE_AFFECTATION: Record<RoleAffectation, string> = {
+  conseiller_principal: "conseiller principal",
+  gestionnaire: "gestionnaire",
+  conseiller: "conseiller",
+};
+const ORDRE_ROLE: Record<RoleAffectation, number> = {
+  conseiller_principal: 0,
+  gestionnaire: 1,
+  conseiller: 2,
+};
+
 /**
  * Onglet Fiduciaire de la fiche client (FMS lot 1, étape 1.3, écran 4) :
  * résumé du mandat en cours et lien vers sa fiche ; mandats terminés en lien.
@@ -16,10 +28,16 @@ export function ResumeMandat({
   clientId,
   mandats,
   peutCreer,
+  affectations,
 }: {
   clientId: string;
   mandats: Mandats;
   peutCreer: boolean;
+  /** Affectations fiduciaires du client (lecture seule, dérivées du mandat en cours). */
+  affectations: readonly {
+    role: RoleAffectation;
+    utilisateur: { prenom: string; nom: string };
+  }[];
 }) {
   const { ouvert, termines } = mandats;
   const responsable = ouvert?.membres[0];
@@ -71,6 +89,22 @@ export function ResumeMandat({
           <Button asChild>
             <Link href={`/mandats/nouveau?client=${clientId}`}>Créer un mandat</Link>
           </Button>
+        ) : null}
+        {affectations.length > 0 ? (
+          <p>
+            <span className="text-muted-foreground">Affectations : </span>
+            {[...affectations]
+              .sort((a, b) => ORDRE_ROLE[a.role] - ORDRE_ROLE[b.role])
+              .map(
+                (a) => `${nomCollaborateur(a.utilisateur)} (${LIBELLES_ROLE_AFFECTATION[a.role]})`,
+              )
+              .join(", ")}
+            {ouvert ? (
+              <span className="text-muted-foreground block text-xs">
+                Elles suivent l&apos;équipe du mandat : on les change dans son onglet Équipe.
+              </span>
+            ) : null}
+          </p>
         ) : null}
         {termines.length > 0 ? (
           <p className="text-muted-foreground">

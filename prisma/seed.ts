@@ -1080,6 +1080,11 @@ export async function chargerMandatsFictifs(entites: Map<EntiteCode, string>) {
   }
 }
 
+/** Affectations des clients sous mandat recalculées depuis l'équipe (étape 1.4). */
+async function synchroniserAffectationsMandats() {
+  await prisma.$executeRaw`SELECT app_synchroniser_affectations_mandat(id) FROM mandat WHERE statut <> 'termine'`;
+}
+
 export async function seed() {
   await contexteSeed();
   const { entites, roles } = await chargerReferentiels();
@@ -1092,6 +1097,7 @@ export async function seed() {
   await chargerDonneesFictives(jeu, roles, entites);
   await chargerCollaborateursFictifs();
   await chargerMandatsFictifs(entites);
+  await synchroniserAffectationsMandats();
   return jeu;
 }
 
