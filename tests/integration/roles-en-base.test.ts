@@ -4,7 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { EntiteCode } from "@/generated/prisma/enums";
 import { droitsDeFiche, SELECTION_DROITS } from "@/lib/authz/chargement";
 import { journaliserEvenement } from "@/lib/audit";
-import { acteurDeDepart } from "@/lib/authz/decider";
+import { acteurDeDepart, estReserveeSuperAdmin } from "@/lib/authz/decider";
 import {
   CODES_ROLES_DEPART,
   permissionsDeDepart,
@@ -30,6 +30,13 @@ const REFERENCE = JSON.parse(
 
 const systeme: ContexteAcces = { type: "systeme", libelle: "test-roles" };
 
+/**
+ * Étape 0.4 : une permission réservée au super-administrateur (`role.gerer`)
+ * ne vient plus d'un rôle. Seul écart admis avec la référence.
+ */
+const attendues = (code: CodeRoleDepart) =>
+  REFERENCE[code].permissions.filter((p) => !estReserveeSuperAdmin(p));
+
 function contexteDe(
   utilisateurId: string,
   droits: { roles: string[]; entites: EntiteCode[]; permissions: string[] },
@@ -51,9 +58,9 @@ describe("non-régression des droits (référence du 14.12.2026)", () => {
 
   it("les rôles de départ du code reproduisent la référence", () => {
     for (const code of CODES_ROLES_DEPART) {
-      expect(permissionsDeDepart(code), code).toEqual(REFERENCE[code].permissions);
+      expect(permissionsDeDepart(code), code).toEqual(attendues(code));
       expect(acteurDeDepart(code, REFERENCE[code].entites).permissions, code).toEqual(
-        REFERENCE[code].permissions,
+        attendues(code),
       );
     }
   });
@@ -132,7 +139,7 @@ describe("rôles en base", () => {
     for (const code of CODES_ROLES_DEPART) {
       const droits = await droitsLus(ids[code]!);
       expect(droits.roles, code).toEqual([code]);
-      expect(droits.permissions, code).toEqual(REFERENCE[code].permissions);
+      expect(droits.permissions, code).toEqual(attendues(code));
       expect(droits.entites, code).toEqual(REFERENCE[code].entites);
     }
   });
@@ -179,6 +186,7 @@ describe("rôles en base", () => {
       permissions: [],
       entites: [],
       perimetres: {},
+      superAdmin: false,
     });
     const ctx = contexteDe(enAttente, { roles: [], entites: [], permissions: [] });
     expect(await dbPour(ctx).client.findMany()).toEqual([]);

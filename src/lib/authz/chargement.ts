@@ -8,6 +8,7 @@ import { calculerDroits, type Droits, type RoleCharge } from "./decider";
  */
 export const SELECTION_DROITS = {
   actif: true,
+  superAdmin: true,
   roles: {
     select: {
       role: {
@@ -30,6 +31,7 @@ export const SELECTION_DROITS = {
 /** Forme lue avec SELECTION_DROITS. */
 export type FicheDroits = {
   actif: boolean;
+  superAdmin?: boolean;
   roles: readonly {
     role: {
       code: string;
@@ -77,5 +79,6 @@ export function droitsDeFiche(fiche: FicheDroits, modulesInactifs: readonly stri
     entitesAjoutees: (fiche.entitesAjoutees ?? []).map((e) => e.entite.code),
     perimetres: fiche.perimetres ?? [],
     modulesInactifs,
+    superAdmin: fiche.superAdmin === true,
   });
 }

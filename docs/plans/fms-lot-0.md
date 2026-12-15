@@ -142,7 +142,7 @@ Chaque étape : migration (avec SQL manuel), seed, tests unitaires et d'intégra
 | 0.1   | `fms/l0-catalogue`        | Tables `module`, `permission` ; catalogue du code rangé en modules et actions ; synchronisation par migration, contrôlée par un test (**fait le 14.12.2026**)                                       | —                                                  |
 | 0.2   | `fms/l0-roles`            | Rôles en base et multiples (`role_permission`, `utilisateur_role`), fin de `RoleCode` et de `utilisateur.role_id`, `calculerDroits`, **test de non-régression des droits** (**fait le 14.12.2026**) | 0.1                                                |
 | 0.3   | `fms/l0-exceptions`       | Restrictions, entités ajoutées, périmètres, contexte RLS, `app_dans_perimetre`, réécriture de `app_est_administrateur`, règle ESLint « pas de nom de rôle » (**fait le 14.12.2026**)                | 0.2                                                |
-| 0.4   | `fms/l0-super-admin`      | Statut, fonction protégée, script d'exploitation, `peutAttribuer` en code et en base                                                                                                                | 0.3                                                |
+| 0.4   | `fms/l0-super-admin`      | Statut, fonction protégée, script d'exploitation, `peutAttribuer` en code et en base (**fait le 15.12.2026**)                                                                                       | 0.3                                                |
 | 0.5   | `fms/l0-admin-ui`         | Écrans 1 à 6                                                                                                                                                                                        | 0.4                                                |
 | 0.6   | `fms/l0-referentiels`     | Équipes, prestations, niveaux, cantons, formes juridiques, écran 7                                                                                                                                  | 0.1 (peut avancer en parallèle de 0.2–0.5)         |
 | 0.7   | `fms/l0-collaborateurs`   | Tables collaborateurs, écran 8, périmètre `equipe`                                                                                                                                                  | 0.3, 0.6                                           |
@@ -174,7 +174,7 @@ Chaque étape : migration (avec SQL manuel), seed, tests unitaires et d'intégra
 
 ## 10. Questions ouvertes pour ce lot
 
-- **L0-1** : noms des super-administrateurs (D5b) : au moins deux, avant la mise en production.
+- **L0-1** : noms des super-administrateurs (D5b) : au moins deux, avant la mise en production. Pour l'instant : Killian (15.12.2026).
 - **L0-2** : liste des équipes de chaque entité et leur responsable.
 - **L0-3** : liste des prestations fiduciaires et tarif horaire de vente par défaut de chacune.
 - **L0-4** : qui gère les fiches collaborateurs et les coûts horaires : direction seule, ou aussi un responsable RH ?

@@ -507,7 +507,28 @@ export async function chargerCollaborateurs(roles: Map<CodeRoleDepart, string>) 
     });
     await attribuerRoleUnique(ligne.id, roles.get(c.role));
   }
+  // Super-administrateur fictif (FMS lot 0, étape 0.4) : le statut, sans rôle.
+  // Le seed tourne avec le rôle de migration, seul autorisé à poser le statut.
+  const superAdmin = {
+    prenom: SUPER_ADMIN_FICTIF.prenom,
+    nom: SUPER_ADMIN_FICTIF.nom,
+    actif: true,
+    superAdmin: true,
+    superAdminMotif: "Données de démonstration",
+  };
+  await prisma.utilisateur.upsert({
+    where: { email: SUPER_ADMIN_FICTIF.email },
+    update: superAdmin,
+    create: { email: SUPER_ADMIN_FICTIF.email, ...superAdmin },
+  });
 }
+
+/** Compte fictif du serveur OIDC de développement doté du statut de super-administrateur. */
+export const SUPER_ADMIN_FICTIF = {
+  email: "superadmin@groupe-z.test",
+  prenom: "Sam",
+  nom: "Super",
+} as const;
 
 /** Collaborateurs générés, clients et affectations. Idempotent : upsert par clé naturelle. */
 export async function chargerDonneesFictives(

@@ -177,7 +177,6 @@ export const ROLES_DE_DEPART: Readonly<Record<CodeRoleDepart, readonly Permissio
   administrateur: [
     "utilisateur.lire",
     "utilisateur.gerer",
-    "role.gerer",
     "audit.lire",
     "audit.lire_tout",
     "nlpd.exporter",

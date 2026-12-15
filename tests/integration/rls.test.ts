@@ -221,14 +221,16 @@ describe("Row Level Security", () => {
         }),
       ).rejects.toThrow(/row-level security/i);
     });
-    it("peut gérer les rôles", async () => {
+    it("ne gère pas les rôles : réservé au super-administrateur (étape 0.4)", async () => {
       const db = dbPour(jeu.ctxAdmin);
-      await expect(
-        db.role.update({
-          where: { code: "courtier" },
-          data: { description: "Conseiller en assurances" },
-        }),
-      ).resolves.toMatchObject({ description: "Conseiller en assurances" });
+      expect(
+        (
+          await db.role.updateMany({
+            where: { code: "courtier" },
+            data: { description: "Conseiller en assurances" },
+          })
+        ).count,
+      ).toBe(0);
     });
   });
 

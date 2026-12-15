@@ -224,6 +224,11 @@ model Utilisateur {
   /// administrateur.
   actif             Boolean   @default(false)
   derniereConnexion DateTime? @map("derniere_connexion")
+  /// Super-administrateur (FMS lot 0, étape 0.4) : ne se modifie que par
+  /// `app_definir_super_admin()` ou le script `npm run acces:super-admin`.
+  superAdmin        Boolean   @default(false) @map("super_admin")
+  /// Motif du dernier changement de statut (journalisé avec la ligne).
+  superAdminMotif   String?   @map("super_admin_motif")
   createdAt         DateTime  @default(now()) @map("created_at")
   updatedAt         DateTime  @updatedAt @map("updated_at")
 

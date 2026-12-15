@@ -1,5 +1,5 @@
 import type { EntiteCode, Perimetre } from "@/generated/prisma/enums";
-import { CATALOGUE_PERMISSIONS } from "./catalogue";
+import { CATALOGUE_PERMISSIONS, type CodeModule } from "./catalogue";
 import {
   ENTITES,
   entiteDePermission,
@@ -39,6 +39,8 @@ export type EntreeDroits = {
   perimetres?: readonly PerimetreModule[];
   /** Codes des modules désactivés : leurs permissions sont retirées à tous. */
   modulesInactifs?: readonly string[];
+  /** Statut de super-administrateur (`utilisateur.super_admin`, étape 0.4). */
+  superAdmin?: boolean;
 };
 
 /** Droits effectifs d'un utilisateur. */
@@ -49,7 +51,26 @@ export type Droits = {
   entites: EntiteCode[];
   /** Périmètres différents de « entite » (valeur par défaut), par module. */
   perimetres: Record<string, Perimetre>;
+  /** Super-administrateur (statut de la fiche, compte actif). */
+  superAdmin: boolean;
 };
+
+/**
+ * Modules dont le super-administrateur reçoit toutes les permissions : ceux
+ * de l'administration des accès, pas ceux des données clients (séparation des
+ * tâches, comme pour l'administrateur ; nLPD inchangée).
+ */
+export const MODULES_SUPER_ADMIN: readonly CodeModule[] = ["administration", "journal", "regles"];
+
+/** Permissions données par le statut de super-administrateur. */
+export const PERMISSIONS_SUPER_ADMIN: readonly Permission[] = (
+  Object.keys(CATALOGUE_PERMISSIONS) as (keyof typeof CATALOGUE_PERMISSIONS)[]
+).filter((p) => MODULES_SUPER_ADMIN.includes(CATALOGUE_PERMISSIONS[p].module));
+
+/** Une permission réservée (`role.gerer`) ne vient que du statut de super-administrateur. */
+export function estReserveeSuperAdmin(permission: string): boolean {
+  return estPermission(permission) && CATALOGUE_PERMISSIONS[permission].reserveeSuperAdmin;
+}
 
 /** Du plus large au plus étroit : plusieurs rôles, le plus large l'emporte. */
 export const ORDRE_PERIMETRES: readonly Perimetre[] = [
@@ -61,7 +82,13 @@ export const ORDRE_PERIMETRES: readonly Perimetre[] = [
   "propre",
 ];
 
-const AUCUN_DROIT: Droits = { roles: [], permissions: [], entites: [], perimetres: {} };
+const AUCUN_DROIT: Droits = {
+  roles: [],
+  permissions: [],
+  entites: [],
+  perimetres: {},
+  superAdmin: false,
+};
 
 /**
  * Droits effectifs (FMS, lot 0, docs/plans/fms-lot-0.md § 3.2). Fonction pure.
@@ -72,19 +99,27 @@ const AUCUN_DROIT: Droits = { roles: [], permissions: [], entites: [], perimetre
  * 3. Entités = union des entités des rôles ∪ entités ajoutées.
  * 4. Périmètre d'un module = le plus large des rôles (« entite » par défaut),
  *    sauf périmètre individuel, qui l'emporte.
+ * 5. Super-administrateur (même sans rôle) : en plus, toutes les permissions
+ *    de MODULES_SUPER_ADMIN et le périmètre « tout » sur l'administration.
+ *    Une permission réservée ne vient que de ce statut, jamais d'un rôle ni
+ *    d'un octroi.
  */
 export function calculerDroits(entree: EntreeDroits): Droits {
   if (!entree.actif) {
     return AUCUN_DROIT;
   }
   const roles = entree.roles.filter((r) => r.actif);
-  if (roles.length === 0) {
+  const superAdmin = entree.superAdmin === true;
+  if (roles.length === 0 && !superAdmin) {
     return AUCUN_DROIT;
   }
   const restrictions = new Set(entree.restrictions ?? []);
   const inactifs = new Set(entree.modulesInactifs ?? []);
   const permissions = new Set<Permission>();
-  for (const p of [...roles.flatMap((r) => r.permissions), ...entree.octrois]) {
+  const accordees = [...roles.flatMap((r) => r.permissions), ...entree.octrois].filter(
+    (p) => !estReserveeSuperAdmin(p),
+  );
+  for (const p of [...accordees, ...(superAdmin ? PERMISSIONS_SUPER_ADMIN : [])]) {
     if (
       estPermission(p) &&
       !restrictions.has(p) &&
@@ -93,12 +128,17 @@ export function calculerDroits(entree: EntreeDroits): Droits {
       permissions.add(p);
     }
   }
+  const perimetres = calculerPerimetres(roles, entree.perimetres ?? []);
+  if (superAdmin) {
+    perimetres.administration = "tout";
+  }
   const entites = new Set([...roles.flatMap((r) => r.entites), ...(entree.entitesAjoutees ?? [])]);
   return {
     roles: [...new Set(roles.map((r) => r.code))].sort(),
     permissions: [...permissions].sort(),
     entites: ENTITES.filter((e) => entites.has(e)),
-    perimetres: calculerPerimetres(roles, entree.perimetres ?? []),
+    perimetres,
+    superAdmin,
   };
 }
 
@@ -139,6 +179,7 @@ export type Acteur = {
   permissions: readonly Permission[];
   /** Périmètres hors défaut (calculerDroits) ; absent : « entite » partout. */
   perimetres?: Readonly<Record<string, Perimetre>>;
+  superAdmin?: boolean;
 };
 
 export type Decision =
@@ -156,7 +197,7 @@ export function decider(acteur: Acteur, permission: Permission): Decision {
   if (!acteur.actif) {
     return { ok: false, raison: "compte_inactif" };
   }
-  if (acteur.roles.length === 0) {
+  if (acteur.roles.length === 0 && !acteur.superAdmin) {
     return { ok: false, raison: "sans_role" };
   }
   if (estPermissionEntite(permission)) {

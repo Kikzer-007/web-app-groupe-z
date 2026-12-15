@@ -89,9 +89,10 @@ describe("decider — matrice", () => {
   it("seule la direction supprime un client", () => {
     expect(decider(direction, "client.supprimer").ok).toBe(true);
   });
-  it("l'administrateur gère utilisateurs et rôles mais ne voit aucun client", () => {
+  it("l'administrateur gère les utilisateurs mais ne voit aucun client ni ne gère les rôles", () => {
     expect(decider(admin, "utilisateur.gerer").ok).toBe(true);
-    expect(decider(admin, "role.gerer").ok).toBe(true);
+    // Réservée au super-administrateur depuis l'étape 0.4.
+    expect(decider(admin, "role.gerer").ok).toBe(false);
     expect(decider(admin, "client.lire").ok).toBe(false);
     expect(decider(courtier, "utilisateur.gerer").ok).toBe(false);
     expect(decider(direction, "role.gerer").ok).toBe(false);
@@ -215,7 +216,13 @@ describe("calculerDroits — plusieurs rôles (lot 0, étape 0.2)", () => {
       roles: [role("ancien", ["client.lire"], ["courtage"], false)],
       octrois: ["sensibilite.fiscal.lire"],
     });
-    expect(seulementDesactive).toEqual({ roles: [], permissions: [], entites: [], perimetres: {} });
+    expect(seulementDesactive).toEqual({
+      roles: [],
+      permissions: [],
+      entites: [],
+      perimetres: {},
+      superAdmin: false,
+    });
   });
 
   it("ignore les permissions inconnues du catalogue", () => {
@@ -303,5 +310,52 @@ describe("calculerDroits — exceptions et périmètres (lot 0, étape 0.3)", ()
     expect(acteurDeDepart("direction", []).perimetres).toEqual({ administration: "tout" });
     expect(acteurDeDepart("administrateur", []).perimetres).toEqual({ administration: "tout" });
     expect(acteurDeDepart("courtier", ["courtage"]).perimetres).toEqual({});
+  });
+});
+
+describe("calculerDroits — super-administrateur (lot 0, étape 0.4)", () => {
+  it("le statut donne l'administration, le journal et les règles, même sans rôle", () => {
+    const droits = calculerDroits({ actif: true, roles: [], octrois: [], superAdmin: true });
+    expect(droits.superAdmin).toBe(true);
+    expect(droits.permissions).toEqual(
+      expect.arrayContaining(["utilisateur.gerer", "role.gerer", "audit.lire_tout", "regle.gerer"]),
+    );
+    expect(droits.permissions).not.toContain("client.lire");
+    expect(droits.permissions).not.toContain("nlpd.effacer");
+    expect(droits.perimetres).toEqual({ administration: "tout" });
+    expect(decider({ actif: true, ...droits }, "role.gerer").ok).toBe(true);
+  });
+
+  it("un compte inactif perd le statut", () => {
+    expect(
+      calculerDroits({ actif: false, roles: [], octrois: [], superAdmin: true }).superAdmin,
+    ).toBe(false);
+  });
+
+  it("une permission réservée ne vient jamais d'un rôle ni d'un octroi", () => {
+    const droits = calculerDroits({
+      actif: true,
+      roles: [{ code: "x", actif: true, permissions: ["role.gerer", "audit.lire"], entites: [] }],
+      octrois: ["role.gerer"],
+    });
+    expect(droits.permissions).toEqual(["audit.lire"]);
+  });
+
+  it("le statut s'ajoute aux rôles : un super-administrateur peut aussi être de la direction", () => {
+    const direction = acteurDeDepart("direction", ["courtage"]);
+    const droits = calculerDroits({
+      actif: true,
+      roles: [
+        {
+          code: "direction",
+          actif: true,
+          permissions: direction.permissions,
+          entites: ["courtage"],
+        },
+      ],
+      octrois: [],
+      superAdmin: true,
+    });
+    expect(droits.permissions).toEqual(expect.arrayContaining(["client.lire", "role.gerer"]));
   });
 });

@@ -25,6 +25,8 @@ export type UtilisateurConnecte = {
   permissions: Permission[];
   /** Périmètres hors défaut (« entite »), par module. */
   perimetres: Record<string, Perimetre>;
+  /** Super-administrateur (étape 0.4). */
+  superAdmin: boolean;
   permissionsSupplementaires: Permission[];
   sessionId: string;
   /** Contexte d'accès à passer à dbPour() / transactionPour(). */
@@ -68,7 +70,7 @@ export const getSession = cache(async (): Promise<UtilisateurConnecte | null> =>
   }
   // Droits relus à chaque requête : calculerDroits (compte inactif ou sans
   // rôle actif : aucun droit, et RLS refuse tout).
-  const { roles, entites, permissions, perimetres } = droitsDeFiche(
+  const { roles, entites, permissions, perimetres, superAdmin } = droitsDeFiche(
     fiche,
     modulesInactifs.map((m) => m.code),
   );
@@ -100,6 +102,7 @@ export const getSession = cache(async (): Promise<UtilisateurConnecte | null> =>
     entites,
     permissions,
     perimetres,
+    superAdmin,
     permissionsSupplementaires,
     sessionId: session.id,
     contexte,
@@ -115,7 +118,7 @@ export async function requireUser(): Promise<UtilisateurConnecte> {
   if (!utilisateur) {
     redirect("/connexion");
   }
-  if (!utilisateur.actif || utilisateur.roles.length === 0) {
+  if (!utilisateur.actif || (utilisateur.roles.length === 0 && !utilisateur.superAdmin)) {
     redirect("/compte-en-attente");
   }
   return utilisateur;
