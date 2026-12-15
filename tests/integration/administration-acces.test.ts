@@ -14,10 +14,17 @@ const systeme: ContexteAcces = { type: "systeme", libelle: "test-administration-
 type ContexteUtilisateur = Extract<ContexteAcces, { type: "utilisateur" }>;
 
 async function contexteDe(utilisateurId: string): Promise<ContexteUtilisateur> {
-  const fiche = await transactionPour(systeme, (tx) =>
-    tx.utilisateur.findUniqueOrThrow({ where: { id: utilisateurId }, select: SELECTION_DROITS }),
+  // Comme src/lib/auth/session.ts : les modules désactivés retirent leurs permissions.
+  const [fiche, inactifs] = await transactionPour(systeme, (tx) =>
+    Promise.all([
+      tx.utilisateur.findUniqueOrThrow({ where: { id: utilisateurId }, select: SELECTION_DROITS }),
+      tx.module.findMany({ where: { actif: false }, select: { code: true } }),
+    ]),
   );
-  const { roles, entites, permissions, perimetres } = droitsDeFiche(fiche);
+  const { roles, entites, permissions, perimetres } = droitsDeFiche(
+    fiche,
+    inactifs.map((m) => m.code),
+  );
   return { type: "utilisateur", utilisateurId, roles, entites, permissions, perimetres };
 }
 
@@ -155,6 +162,40 @@ describe("écrans d'administration des accès", () => {
         base.module.update({ where: { code: systeme.code }, data: { actif: false } }),
       ).rejects.toThrow();
       await base.module.update({ where: { code: "pipeline" }, data: { actif: true } });
+    });
+
+    it("un module désactivé : la base refuse l'écriture de ses données (recette § 8.3)", async () => {
+      const client = await migrator.client.create({
+        data: { numeroGroupe: "Z-000901", type: "societe", nom: "Delta SA" },
+      });
+      const opportunite = await migrator.opportunite.create({
+        data: {
+          clientId: client.id,
+          entiteId: ref.entites.courtage.id,
+          service: "lpp",
+          titre: "Opportunité fictive",
+          origine: "manuelle",
+          responsableId: courtier,
+        },
+      });
+      const modifier = async () =>
+        (
+          await (
+            await db(courtier)
+          ).opportunite.updateMany({ where: { id: opportunite.id }, data: { notes: "Suivi" } })
+        ).count;
+      expect(await modifier()).toBe(1);
+
+      await (
+        await db(superAdmin)
+      ).module.update({ where: { code: "pipeline" }, data: { actif: false } });
+      expect((await contexteDe(courtier)).permissions).not.toContain("opportunite.gerer");
+      expect(await modifier()).toBe(0);
+
+      await (
+        await db(superAdmin)
+      ).module.update({ where: { code: "pipeline" }, data: { actif: true } });
+      expect(await modifier()).toBe(1);
     });
   });
 });
