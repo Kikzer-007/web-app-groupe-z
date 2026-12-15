@@ -970,6 +970,116 @@ export async function chargerCollaborateursFictifs() {
   }
 }
 
+/**
+ * Mandats fictifs (FMS lot 1, étape 1.2) : un mandat pour les premiers
+ * clients fiduciaires actifs du jeu, équipe reprise des affectations
+ * fiduciaires, prestations variées ; un mandat de chaque statut utile aux
+ * écrans. Idempotent : un client qui a déjà un mandat fiduciaire n'en reçoit
+ * pas d'autre. La reprise réelle (étape 1.6) suivra la même logique.
+ */
+const PRESTATIONS_MANDAT_FICTIVES: readonly (readonly [string, "nous" | "client" | "tiers"])[][] = [
+  [
+    ["comptabilite", "nous"],
+    ["bouclement", "nous"],
+    ["salaires", "client"],
+  ],
+  [
+    ["comptabilite", "client"],
+    ["bouclement", "nous"],
+    ["conseil_fiscal", "nous"],
+  ],
+  [["declaration_pp", "nous"]],
+  [
+    ["comptabilite", "nous"],
+    ["salaires", "nous"],
+    ["revision", "tiers"],
+  ],
+];
+
+export async function chargerMandatsFictifs(entites: Map<EntiteCode, string>) {
+  const fiduciaire = entites.get("fiduciaire")!;
+  const parDefaut = await prisma.utilisateur.findUniqueOrThrow({
+    where: { email: "fiduciaire@groupe-z.test" },
+    select: { id: true },
+  });
+  const prestations = new Map(
+    (await prisma.prestation.findMany({ where: { entiteId: fiduciaire } })).map((p) => [
+      p.code,
+      p.id,
+    ]),
+  );
+  const relations = await prisma.clientEntite.findMany({
+    where: {
+      entiteId: fiduciaire,
+      statut: "actif",
+      client: { numeroGroupe: { startsWith: "Z-" } },
+    },
+    orderBy: { client: { numeroGroupe: "asc" } },
+    take: 8,
+    select: { clientId: true, depuis: true },
+  });
+  for (const [i, r] of relations.entries()) {
+    if (await prisma.mandat.count({ where: { clientId: r.clientId, entiteId: fiduciaire } })) {
+      continue;
+    }
+    const affectations = await prisma.affectation.findMany({
+      where: { clientId: r.clientId, entiteId: fiduciaire },
+      orderBy: { role: "asc" },
+    });
+    const responsable =
+      affectations.find((a) => a.role === "conseiller_principal")?.utilisateurId ?? parDefaut.id;
+    const mandat = await prisma.mandat.create({
+      data: {
+        clientId: r.clientId,
+        entiteId: fiduciaire,
+        modeFacturation: i % 3 === 0 ? "forfait" : i % 3 === 1 ? "temps_passe" : "mixte",
+        frequenceComptable: i % 2 === 0 ? "trimestrielle" : "annuelle",
+        tvaAssujetti: i % 4 !== 2,
+        ...(i % 4 !== 2
+          ? { tvaMethode: i % 2 === 0 ? "effective" : "tdfn", tvaPeriodicite: "semestrielle" }
+          : {}),
+        logicielClient: i % 2 === 0 ? "Bexio" : null,
+        logicielTenue: "Abacus",
+        assurances: i % 3 === 0 ? "externe" : i % 3 === 1 ? "chez_nous" : "inconnu",
+        membres: {
+          create: [
+            { utilisateurId: responsable, role: "responsable" },
+            ...affectations
+              .filter((a) => a.utilisateurId !== responsable)
+              .map((a) => ({
+                utilisateurId: a.utilisateurId,
+                role:
+                  a.role === "gestionnaire"
+                    ? ("gestionnaire" as const)
+                    : ("collaborateur" as const),
+              })),
+          ],
+        },
+        prestations: {
+          create: PRESTATIONS_MANDAT_FICTIVES[i % PRESTATIONS_MANDAT_FICTIVES.length]!.flatMap(
+            ([code, realisePar]) =>
+              prestations.has(code) ? [{ prestationId: prestations.get(code)!, realisePar }] : [],
+          ),
+        },
+      },
+    });
+    // Le dernier reste en préparation ; un autre est suspendu (motif obligatoire).
+    if (i === relations.length - 1) {
+      continue;
+    }
+    await prisma.mandat.update({
+      where: { id: mandat.id },
+      data: { statut: "actif", debut: r.depuis ?? new Date("2025-01-01") },
+    });
+    if (i === 3) {
+      await prisma.mandat.update({
+        where: { id: mandat.id },
+        data: { statut: "suspendu", motifStatut: "Client en liquidation, en attente de décision" },
+      });
+    }
+  }
+}
+
 export async function seed() {
   await contexteSeed();
   const { entites, roles } = await chargerReferentiels();
@@ -981,6 +1091,7 @@ export async function seed() {
   const jeu = genererJeuFictif(COLLABORATEURS);
   await chargerDonneesFictives(jeu, roles, entites);
   await chargerCollaborateursFictifs();
+  await chargerMandatsFictifs(entites);
   return jeu;
 }
 
@@ -990,7 +1101,7 @@ if (lanceDirectement) {
   seed()
     .then(async (jeu) => {
       console.warn(
-        `Seed terminé : ${ENTITES.length} entités, ${ROLES.length} rôles, ${jeu.collaborateurs.length} collaborateurs, ${jeu.clients.length} clients, ${jeu.affectations.length} affectations, ${jeu.liens.length} liens, ${jeu.identifiants.length} identifiants externes, ${jeu.consentements.length} consentements, ${jeu.evenements.length} événements métier, ${jeu.echeances.length} échéances, ${CATALOGUE_REGLES.length} règles.`,
+        `Seed terminé : ${ENTITES.length} entités, ${ROLES.length} rôles, ${jeu.collaborateurs.length} collaborateurs, ${jeu.clients.length} clients, ${jeu.affectations.length} affectations, ${jeu.liens.length} liens, ${jeu.identifiants.length} identifiants externes, ${jeu.consentements.length} consentements, ${jeu.evenements.length} événements métier, ${jeu.echeances.length} échéances, ${CATALOGUE_REGLES.length} règles, ${await prisma.mandat.count()} mandats.`,
       );
     })
     .catch((e) => {

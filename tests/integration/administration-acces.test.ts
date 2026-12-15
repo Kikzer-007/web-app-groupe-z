@@ -226,8 +226,11 @@ describe("écrans d'administration des accès", () => {
         activite: ["historique_taches"],
         cout_horaire: ["collaborateurs"],
         declenchement_regle: ["regles", "evenements"],
+        mandat: ["mandats"],
+        mandat_prestation: ["mandats"],
+        mandat_membre: ["mandats"],
       });
-      expect(Object.keys(modules)).toHaveLength(23);
+      expect(Object.keys(modules)).toHaveLength(26);
       // Le socle reste lisible : clients, journal, administration.
       expect(modules).not.toHaveProperty("client");
       expect(modules).not.toHaveProperty("journal_audit");

@@ -116,6 +116,10 @@ export const TABLES_EFFACEES = [
   "piece_permanente",
   // Accès en ligne (14.12.2026).
   "acces",
+  // Mandats (FMS lot 1).
+  "mandat",
+  "mandat_prestation",
+  "mandat_membre",
 ] as const;
 export type TableEffacee = (typeof TABLES_EFFACEES)[number];
 export const LIBELLES_TABLE: Readonly<Record<TableEffacee, string>> = {
@@ -137,6 +141,9 @@ export const LIBELLES_TABLE: Readonly<Record<TableEffacee, string>> = {
   affiliation_sociale: "Assurances sociales",
   piece_permanente: "Pièces permanentes",
   acces: "Accès en ligne",
+  mandat: "Mandats",
+  mandat_prestation: "Prestations des mandats",
+  mandat_membre: "Équipes des mandats",
 };
 
 export type Comptages = Record<TableEffacee, number> & { journal: number };

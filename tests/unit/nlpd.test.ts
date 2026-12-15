@@ -41,6 +41,9 @@ const COMPTAGES: Comptages = {
   affiliation_sociale: 2,
   piece_permanente: 3,
   acces: 2,
+  mandat: 1,
+  mandat_prestation: 3,
+  mandat_membre: 2,
   journal: 40,
 };
 
@@ -140,7 +143,7 @@ describe("nLPD : plan d'effacement", () => {
       AUJOURDHUI,
     );
     expect(plan[0]).toEqual({ type: "fiche", decision: "anonymisee" });
-    expect(plan.filter((l) => l.type === "table")).toHaveLength(18);
+    expect(plan.filter((l) => l.type === "table")).toHaveLength(21);
     const parId = Object.fromEntries(
       plan.flatMap((l) => (l.type === "document" ? [[l.id, l]] : [])),
     );
