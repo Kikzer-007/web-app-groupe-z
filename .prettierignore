@@ -7,3 +7,4 @@ test-results
 prisma/migrations
 package-lock.json
 src/generated
+docs/maquettes/

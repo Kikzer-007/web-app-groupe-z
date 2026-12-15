@@ -4,21 +4,47 @@
 @custom-variant dark (&:is(.dark *));
 
 /*
- * Jetons de couleur du groupe Z.
- * Chaque entité a sa couleur (instructions) ; les actions principales sont en
- * vert-bleu. Les contrastes texte blanc sur fond sont vérifiés AA (>= 4.5:1).
+ * Jetons du groupe Z (charte graphique V1, 03.2026 ; refonte UX, direction A).
+ * Charte : anthracite #393939, rouge #D10F34, gris #EFEFEF, blanc.
+ * Les actions principales sont en anthracite ; le rouge est réservé à la marque
+ * et aux alertes. Chaque module a sa couleur (menu, titres, boutons du module).
+ * Contrastes texte blanc sur fond vérifiés AA (>= 4.5:1).
  */
 :root {
-  --muted: oklch(0.97 0 0);
-  --muted-foreground: oklch(0.556 0 0);
-  --border: oklch(0.922 0 0);
+  --muted: #f5f5f7;
+  --muted-foreground: #6e6e73;
+  --border: #e4e4e7;
 
-  --courtage: #1d4ed8; /* bleu, contraste 6.7:1 sur blanc */
-  --fiduciaire: #c2410c; /* orange foncé, 5.4:1 */
-  --informatique: #6d28d9; /* violet, 7.2:1 */
-  --action: #0f766e; /* vert-bleu, 5.9:1 */
+  --anthracite: #393939; /* 11.7:1 sur blanc */
+  --rouge: #d10f34; /* 5.6:1 */
+  --gris-charte: #efefef;
+  --fond: #f5f5f7;
+
+  /* Couleurs des modules : pleine (texte, bouton) et teinte (fond d'icône). */
+  --module-accueil: #393939;
+  --module-accueil-teinte: #efefef;
+  --module-clients: #2563eb; /* 5.2:1 */
+  --module-clients-teinte: #eaf1fe;
+  --module-mandats: #7c3aed; /* 5.7:1 */
+  --module-mandats-teinte: #f1ebfe;
+  --module-taches: #b45309; /* 5.0:1 */
+  --module-taches-teinte: #fff3e0;
+  --module-echeances: #0f766e; /* 5.5:1 */
+  --module-echeances-teinte: #e3f6f3;
+  --module-pipeline: #15803d; /* 5.0:1 */
+  --module-pipeline-teinte: #e7f7ec;
+  --module-equipe: #be185d; /* 6.0:1 */
+  --module-equipe-teinte: #fdebf3;
+  --module-gestion: #52525b;
+  --module-gestion-teinte: #efefef;
+
+  /* Les entités ne portent plus de couleur propre : libellé sur pastille neutre. */
+  --courtage: var(--anthracite);
+  --fiduciaire: var(--anthracite);
+  --informatique: var(--anthracite);
+  --action: var(--anthracite);
   --action-foreground: #ffffff;
-  --danger: #b91c1c;
+  --danger: #b00c2c; /* rouge de la charte assombri pour le texte : AA sur fonds teintés */
   --background: oklch(1 0 0);
   --foreground: oklch(0.145 0 0);
   --card: oklch(1 0 0);
@@ -33,14 +59,14 @@
   --accent-foreground: oklch(0.205 0 0);
   --destructive: oklch(0.577 0.245 27.325);
   --input: oklch(0.922 0 0);
-  --ring: var(--action);
+  --ring: #2563eb;
   --chart-1: oklch(0.87 0 0);
   --chart-2: oklch(0.556 0 0);
   --chart-3: oklch(0.439 0 0);
   --chart-4: oklch(0.371 0 0);
   --chart-5: oklch(0.269 0 0);
-  --radius: 0.625rem;
-  --sidebar: oklch(0.985 0 0);
+  --radius: 0.875rem;
+  --sidebar: #ffffff;
   --sidebar-foreground: oklch(0.145 0 0);
   --sidebar-primary: oklch(0.205 0 0);
   --sidebar-primary-foreground: oklch(0.985 0 0);
@@ -62,9 +88,13 @@
   --color-action: var(--action);
   --color-action-foreground: var(--action-foreground);
   --color-danger: var(--danger);
+  --color-anthracite: var(--anthracite);
+  --color-rouge: var(--rouge);
+  --color-fond: var(--fond);
   --font-sans:
-    ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-  --font-heading: var(--font-sans);
+    var(--police-texte), ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Arial,
+    sans-serif;
+  --font-heading: var(--police-titre), var(--font-sans);
   --color-sidebar-ring: var(--sidebar-ring);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
@@ -104,10 +134,19 @@ body {
   font-family: var(--font-sans);
 }
 
-/* Focus visible au clavier, partout. */
+/* Focus visible au clavier, partout (bleu : visible sur l'anthracite comme sur le blanc). */
 :focus-visible {
-  outline: 3px solid var(--action);
+  outline: 3px solid #2563eb;
   outline-offset: 2px;
+}
+
+/* Titres en Montserrat semi-bold (charte). */
+h1,
+h2,
+h3 {
+  font-family: var(--font-heading);
+  font-weight: 600;
+  letter-spacing: -0.01em;
 }
 .dark {
   --background: oklch(0.145 0 0);

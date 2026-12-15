@@ -57,10 +57,15 @@ export function construireMenu(acteur: Acteur): SectionMenu[] {
   if (decider(acteur, "validation.traiter").ok) {
     general.push({ href: "/validation", libelle: "Validation", icone: "validation" });
   }
+  const groupe: ElementMenu[] = [];
   if (decider(acteur, "collaborateur.consulter").ok) {
-    general.push({ href: "/collaborateurs", libelle: "Collaborateurs", icone: "collaborateurs" });
+    groupe.push({ href: "/collaborateurs", libelle: "Collaborateurs", icone: "collaborateurs" });
   }
-  const sections: SectionMenu[] = [{ elements: general }];
+  // L'accueil seul en tête, puis le travail courant et le groupe (même ordre qu'avant).
+  const [accueil, ...travail] = general;
+  const sections: SectionMenu[] = [{ elements: [accueil!] }];
+  if (travail.length > 0) sections.push({ titre: "Mon travail", elements: travail });
+  if (groupe.length > 0) sections.push({ titre: "Le groupe", elements: groupe });
 
   const volets: ElementMenu[] = ORDRE_ENTITES.filter(
     (code) => decider(acteur, permissionEntite(code)).ok,
