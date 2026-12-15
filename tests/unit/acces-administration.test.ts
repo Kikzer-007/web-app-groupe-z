@@ -151,5 +151,7 @@ describe("revue des accès", () => {
     expect(perimetreAdmis("clients", "equipe")).toBe(false);
     expect(perimetreAdmis("administration", "tout")).toBe(true);
     expect(perimetreAdmis("pipeline", "entite")).toBe(false);
+    expect(perimetreAdmis("mandats", "mandats_attribues")).toBe(true);
+    expect(perimetreAdmis("clients", "mandats_attribues")).toBe(false);
   });
 });

@@ -310,6 +310,7 @@ describe("calculerDroits — exceptions et périmètres (lot 0, étape 0.3)", ()
     expect(acteurDeDepart("direction", []).perimetres).toEqual({
       administration: "tout",
       collaborateurs: "tout",
+      mandats: "tout",
     });
     expect(acteurDeDepart("administrateur", []).perimetres).toEqual({
       administration: "tout",

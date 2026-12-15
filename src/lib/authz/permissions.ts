@@ -26,6 +26,11 @@ export type Permission =
   | "cout_horaire.modifier"
   | "competence.consulter"
   | "competence.modifier"
+  | "mandat.consulter"
+  | "mandat.creer"
+  | "mandat.modifier"
+  | "mandat.attribuer"
+  | "mandat.cloturer"
   | "audit.lire"
   | "audit.lire_tout"
   | "activite.gerer"
@@ -173,9 +178,13 @@ export const ROLES_DE_DEPART: Readonly<Record<CodeRoleDepart, readonly Permissio
     "sensibilite.fiscal.lire",
     "validation.traiter",
     "dossier.gerer",
+    // FMS lot 1 : mandats fiduciaires (L1-4 : l'équipe du mandat le modifie).
+    "mandat.consulter",
+    "mandat.creer",
+    "mandat.modifier",
   ],
   informaticien: [...METIER],
-  back_office: [...METIER, "document.supprimer", "regle.lire", "dossier.gerer"],
+  back_office: [...METIER, "document.supprimer", "regle.lire", "dossier.gerer", "mandat.consulter"],
   direction: [
     ...METIER,
     "document.supprimer",
@@ -193,6 +202,12 @@ export const ROLES_DE_DEPART: Readonly<Record<CodeRoleDepart, readonly Permissio
     "cout_horaire.consulter",
     "cout_horaire.modifier",
     "competence.modifier",
+    // FMS lot 1 : tous les mandats (périmètre « tout »), équipe et clôture.
+    "mandat.consulter",
+    "mandat.creer",
+    "mandat.modifier",
+    "mandat.attribuer",
+    "mandat.cloturer",
   ],
   administrateur: [
     "utilisateur.lire",
@@ -233,6 +248,7 @@ export const PERIMETRES_DE_DEPART: Readonly<
   direction: [
     { module: "administration", perimetre: "tout" },
     { module: "collaborateurs", perimetre: "tout" },
+    { module: "mandats", perimetre: "tout" },
   ],
   administrateur: [
     { module: "administration", perimetre: "tout" },

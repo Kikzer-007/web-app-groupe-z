@@ -35,14 +35,16 @@ const systeme: ContexteAcces = { type: "systeme", libelle: "test-roles" };
  * - étape 0.4 : une permission réservée au super-administrateur (`role.gerer`)
  *   ne vient plus d'un rôle ;
  * - permissions ajoutées depuis avec un nouvel écran (elles ne donnaient rien
- *   avant) : `referentiel.gerer` (étape 0.6), module Collaborateurs (étape 0.7).
+ *   avant) : `referentiel.gerer` (étape 0.6), module Collaborateurs (étape 0.7),
+ *   module Mandats (lot 1, étape 1.1).
  */
 const ANNUAIRE = ["collaborateur.consulter", "competence.consulter"];
+const MANDATS_FIDUCIAIRE = ["mandat.consulter", "mandat.creer", "mandat.modifier"];
 const AJOUTEES_DEPUIS: Partial<Record<CodeRoleDepart, readonly string[]>> = {
   courtier: ANNUAIRE,
-  fiduciaire: ANNUAIRE,
+  fiduciaire: [...ANNUAIRE, ...MANDATS_FIDUCIAIRE],
   informaticien: ANNUAIRE,
-  back_office: ANNUAIRE,
+  back_office: [...ANNUAIRE, "mandat.consulter"],
   direction: [
     "referentiel.gerer",
     ...ANNUAIRE,
@@ -52,6 +54,9 @@ const AJOUTEES_DEPUIS: Partial<Record<CodeRoleDepart, readonly string[]>> = {
     "cout_horaire.consulter",
     "cout_horaire.modifier",
     "competence.modifier",
+    ...MANDATS_FIDUCIAIRE,
+    "mandat.attribuer",
+    "mandat.cloturer",
   ],
   administrateur: ["referentiel.gerer", ...ANNUAIRE],
 };

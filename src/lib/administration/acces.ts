@@ -22,12 +22,13 @@ type PermissionFonctionnelle = keyof typeof CATALOGUE_PERMISSIONS;
 /**
  * Périmètres admis par module, miroir des contraintes CHECK de la base
  * (`role_perimetre`, `utilisateur_perimetre`). `equipe` arrive à l'étape 0.7,
- * `mandats_attribues` au lot 1.
+ * `mandats_attribues` au lot 1 (module Mandats).
  */
 export const PERIMETRES_ADMIS: Readonly<Partial<Record<CodeModule, readonly Perimetre[]>>> = {
   clients: ["entite", "clients_attribues", "propre"],
   administration: ["entite", "tout"],
   collaborateurs: ["propre", "equipe", "entite", "tout"],
+  mandats: ["mandats_attribues", "equipe", "entite", "tout"],
 };
 
 export const LIBELLES_PERIMETRES: Readonly<Record<Perimetre, string>> = {

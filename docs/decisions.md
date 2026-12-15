@@ -457,3 +457,10 @@ Conception dans `evolutions/fms-conception.md` (D1 à D5).
 - **L1-4** : l'équipe du mandat le modifie ; le responsable et la direction changent l'équipe et clôturent ; contrôlé en base.
 - **L1-5** : les prestations du mandat remplacent les services texte de la fiduciaire ; la liste réelle des prestations et la correspondance pour la reprise restent à fournir.
 - Ouvertes : L1-3, L1-6 à L1-10 (réponses par défaut proposées dans le plan).
+
+## 15.12.2026 — FMS lot 1, étape 1.1 : module Mandats
+
+- Module `mandats` (ordre 15, entre Clients et Historique) et cinq permissions : `mandat.consulter` (fiduciaire, back-office, direction), `mandat.creer` et `mandat.modifier` (fiduciaire, direction), `mandat.attribuer` et `mandat.cloturer` (direction).
+- **L1-4 en base** : le fiduciaire n'a pas `mandat.attribuer` ni `mandat.cloturer` ; les politiques de l'étape 1.2 lui permettront de modifier les mandats dont il est membre, et au responsable de changer l'équipe et de clôturer le sien. La direction le fait sur tous les mandats (périmètre `tout`).
+- Périmètres admis sur Mandats : `mandats_attribues`, `equipe`, `entite` (défaut), `tout`. Un test d'intégration vérifie désormais, pour chaque module et chaque périmètre, que la base admet exactement ce que le code admet.
+- La référence des droits du 14.12.2026 reste inchangée ; les nouvelles permissions sont listées comme ajouts admis dans `roles-en-base.test.ts`.
