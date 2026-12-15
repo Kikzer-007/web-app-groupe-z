@@ -66,6 +66,7 @@ model Entite {
   affiliations         AffiliationSociale[]
   piecesPermanentes    PiecePermanente[]
   acces                Acces[]
+  mandats              Mandat[]
 
   @@map("entite")
 }
@@ -287,6 +288,9 @@ model Utilisateur {
   absencesSaisies            Absence[]               @relation("AbsenceSaisiePar")
   contratsSaisis             CollaborateurContrat[]  @relation("ContratSaisiPar")
   accesModifies              Acces[]                 @relation("AccesModifiePar")
+  mandatsCrees               Mandat[]                @relation("MandatCreePar")
+  mandatsModifies            Mandat[]                @relation("MandatModifiePar")
+  membreDeMandats            MandatMembre[]          @relation("MandatMembreUtilisateur")
 
   @@map("utilisateur")
 }
@@ -477,6 +481,7 @@ model Client {
   affiliations         AffiliationSociale[]
   piecesPermanentes    PiecePermanente[]
   acces                Acces[]
+  mandats              Mandat[]
 
   @@index([email])
   @@index([nomFamille, dateNaissance])
@@ -1658,7 +1663,8 @@ model Prestation {
 
   entite Entite @relation(fields: [entiteId], references: [id], onDelete: Restrict)
 
-  competences Competence[]
+  competences       Competence[]
+  mandatPrestations MandatPrestation[]
 
   @@index([entiteId, actif, ordre])
   @@map("prestation")
@@ -1816,4 +1822,144 @@ model Absence {
   @@index([collaborateurId, du])
   @@index([du, au])
   @@map("absence")
+}
+
+// ===========================================================================
+// FMS lot 1 : mandats (docs/plans/fms-lot-1.md § 4).
+// ===========================================================================
+
+/// Cycle de vie d'un mandat (L1-2) : codes fixes, transitions contrôlées en base.
+enum StatutMandat {
+  en_preparation
+  actif
+  suspendu
+  en_resiliation
+  termine
+}
+
+enum ModeFacturation {
+  forfait
+  temps_passe
+  mixte
+}
+
+enum Periodicite {
+  mensuelle
+  trimestrielle
+  semestrielle
+  annuelle
+}
+
+enum MethodeTva {
+  effective
+  tdfn
+  taux_forfaitaire
+}
+
+enum ContrePrestationsTva {
+  convenues
+  recues
+}
+
+enum AssurancesMandat {
+  chez_nous
+  externe
+  inconnu
+}
+
+/// Qui réalise une prestation du mandat (« nous nous occupons de… »).
+enum RealisePar {
+  nous
+  client
+  tiers
+  non_concerne
+}
+
+enum RoleMembreMandat {
+  responsable
+  gestionnaire
+  collaborateur
+  controleur
+}
+
+/// Mandat d'une entité (la fiduciaire) pour un client : au plus un mandat non
+/// terminé par client et par entité (index partiel, migration). Donnée
+/// d'entité (RLS), périmètre du module Mandats ; l'équipe modifie (L1-4).
+model Mandat {
+  id                   String                @id @default(uuid(7))
+  /// M-000123, attribué par la base (séquence).
+  numero               String                @unique @default(dbgenerated("app_prochain_numero_mandat()"))
+  clientId             String                @map("client_id")
+  entiteId             String                @map("entite_id")
+  statut               StatutMandat          @default(en_preparation)
+  /// Motif du dernier changement de statut (obligatoire : suspendu, en résiliation, terminé).
+  motifStatut          String?               @map("motif_statut")
+  statutChangeLe       DateTime              @default(now()) @map("statut_change_le")
+  debut                DateTime?             @db.Date
+  fin                  DateTime?             @db.Date
+  modeFacturation      ModeFacturation?      @map("mode_facturation")
+  /// Mois de début de l'exercice comptable (1 = janvier).
+  exerciceMoisDebut    Int                   @default(1) @map("exercice_mois_debut")
+  frequenceComptable   Periodicite?          @map("frequence_comptable")
+  tvaAssujetti         Boolean?              @map("tva_assujetti")
+  tvaMethode           MethodeTva?           @map("tva_methode")
+  tvaContrePrestations ContrePrestationsTva? @map("tva_contre_prestations")
+  tvaPeriodicite       Periodicite?          @map("tva_periodicite")
+  logicielClient       String?               @map("logiciel_client")
+  logicielTenue        String?               @map("logiciel_tenue")
+  logicielsRemarque    String?               @map("logiciels_remarque")
+  assurances           AssurancesMandat      @default(inconnu)
+  remarques            String?
+  creeParId            String?               @map("cree_par_id")
+  modifieParId         String?               @map("modifie_par_id")
+  createdAt            DateTime              @default(now()) @map("created_at")
+  updatedAt            DateTime              @updatedAt @map("updated_at")
+
+  client      Client             @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  entite      Entite             @relation(fields: [entiteId], references: [id], onDelete: Restrict)
+  creePar     Utilisateur?       @relation("MandatCreePar", fields: [creeParId], references: [id], onDelete: SetNull)
+  modifiePar  Utilisateur?       @relation("MandatModifiePar", fields: [modifieParId], references: [id], onDelete: SetNull)
+  prestations MandatPrestation[]
+  membres     MandatMembre[]
+
+  @@index([clientId])
+  @@index([entiteId, statut])
+  @@map("mandat")
+}
+
+/// Prestation vendue dans un mandat, et qui la réalise. Même entité que le mandat (trigger).
+model MandatPrestation {
+  id           String       @id @default(uuid(7))
+  mandatId     String       @map("mandat_id")
+  prestationId String       @map("prestation_id")
+  realisePar   RealisePar   @default(nous) @map("realise_par")
+  frequence    Periodicite?
+  remarque     String?
+  createdAt    DateTime     @default(now()) @map("created_at")
+  updatedAt    DateTime     @updatedAt @map("updated_at")
+
+  mandat     Mandat     @relation(fields: [mandatId], references: [id], onDelete: Cascade)
+  prestation Prestation @relation(fields: [prestationId], references: [id], onDelete: Restrict)
+
+  @@unique([mandatId, prestationId])
+  @@index([prestationId])
+  @@map("mandat_prestation")
+}
+
+/// Équipe du mandat : un seul responsable (index partiel), obligatoire dès l'activation.
+model MandatMembre {
+  id            String           @id @default(uuid(7))
+  mandatId      String           @map("mandat_id")
+  utilisateurId String           @map("utilisateur_id")
+  role          RoleMembreMandat
+  depuis        DateTime         @default(now()) @db.Date
+  createdAt     DateTime         @default(now()) @map("created_at")
+  updatedAt     DateTime         @updatedAt @map("updated_at")
+
+  mandat      Mandat      @relation(fields: [mandatId], references: [id], onDelete: Cascade)
+  utilisateur Utilisateur @relation("MandatMembreUtilisateur", fields: [utilisateurId], references: [id], onDelete: Restrict)
+
+  @@unique([mandatId, utilisateurId])
+  @@index([utilisateurId])
+  @@map("mandat_membre")
 }

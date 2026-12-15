@@ -146,6 +146,21 @@ export async function chargerDossierClient(db: Lecteur, clientId: string) {
       },
       // Accès en ligne (14.12.2026) : identifiants et liens, jamais de mot de passe.
       acces: { orderBy: { createdAt: "asc" } },
+      // Mandats (FMS lot 1).
+      mandats: {
+        include: {
+          entite: { select: { code: true } },
+          prestations: {
+            include: { prestation: { select: { code: true, libelle: true } } },
+            orderBy: { createdAt: "asc" },
+          },
+          membres: {
+            include: { utilisateur: { select: { prenom: true, nom: true } } },
+            orderBy: { createdAt: "asc" },
+          },
+        },
+        orderBy: { createdAt: "asc" },
+      },
       effacements: { orderBy: { demandeLe: "desc" } },
       journal: {
         orderBy: { horodatage: "asc" },
@@ -179,6 +194,9 @@ export function comptagesDossier(dossier: DossierClient): Comptages {
     affiliation_sociale: dossier.affiliations.length,
     piece_permanente: dossier.piecesPermanentes.length,
     acces: dossier.acces.length,
+    mandat: dossier.mandats.length,
+    mandat_prestation: dossier.mandats.reduce((n, m) => n + m.prestations.length, 0),
+    mandat_membre: dossier.mandats.reduce((n, m) => n + m.membres.length, 0),
     journal: dossier.journal.length,
   };
 }
@@ -392,6 +410,14 @@ export async function executerEffacement(
       tables["donnees_entreprise"] = (
         await tx.donneesEntreprise.deleteMany({ where: { clientId: dossier.id } })
       ).count;
+      // Mandats (FMS lot 1) : prestations et équipe comptées avant la cascade.
+      tables["mandat_prestation"] = (
+        await tx.mandatPrestation.deleteMany({ where: { mandat: { clientId: dossier.id } } })
+      ).count;
+      tables["mandat_membre"] = (
+        await tx.mandatMembre.deleteMany({ where: { mandat: { clientId: dossier.id } } })
+      ).count;
+      tables["mandat"] = (await tx.mandat.deleteMany({ where: { clientId: dossier.id } })).count;
 
       // Documents.
       const documentsEffaces: RapportEffacement["documentsEffaces"] = [];

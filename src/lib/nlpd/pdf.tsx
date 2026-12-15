@@ -19,6 +19,11 @@ import {
 } from "@/lib/dossier/regles";
 import { formaterDate, formaterDateHeure, nomCollaborateur } from "@/lib/format";
 import {
+  LIBELLES_REALISE_PAR,
+  LIBELLES_ROLE_MEMBRE,
+  LIBELLES_STATUT_MANDAT,
+} from "@/lib/mandats/regles";
+import {
   LIBELLES_STATUT_DEMANDE,
   LIBELLES_STATUT_ECHEANCE,
   LIBELLES_STATUT_RELANCE,
@@ -304,6 +309,13 @@ export function DocumentExport({
           lignes={dossier.acces.map(
             (a) =>
               `${LIBELLES_CATEGORIE_ACCES[a.categorie]} · ${a.libelle} · identifiant ${a.identifiant ?? "—"}${a.urlSite ? ` · ${a.urlSite}` : ""}${a.remarque ? ` — ${a.remarque}` : ""}`,
+          )}
+        />
+        <Section
+          titre="Mandats"
+          lignes={dossier.mandats.map(
+            (m) =>
+              `${m.numero} · ${entite(m.entite.code)} · ${LIBELLES_STATUT_MANDAT[m.statut]}${m.debut ? ` · depuis le ${formaterDate(m.debut)}` : ""}${m.fin ? ` · jusqu'au ${formaterDate(m.fin)}` : ""}${m.prestations.length ? ` · prestations : ${m.prestations.map((p) => `${p.prestation.libelle} (${LIBELLES_REALISE_PAR[p.realisePar].toLowerCase()})`).join(", ")}` : ""}${m.membres.length ? ` · équipe : ${m.membres.map((e) => `${nomCollaborateur(e.utilisateur)} (${LIBELLES_ROLE_MEMBRE[e.role].toLowerCase()})`).join(", ")}` : ""}${m.motifStatut ? ` — ${m.motifStatut}` : ""}${m.remarques ? ` — ${m.remarques}` : ""}`,
           )}
         />
         <Section
