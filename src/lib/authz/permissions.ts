@@ -17,6 +17,7 @@ export type Permission =
   | "utilisateur.lire"
   | "utilisateur.gerer"
   | "role.gerer"
+  | "referentiel.gerer"
   | "audit.lire"
   | "audit.lire_tout"
   | "activite.gerer"
@@ -173,6 +174,7 @@ export const ROLES_DE_DEPART: Readonly<Record<CodeRoleDepart, readonly Permissio
     "regle.gerer",
     "rubrique.gerer",
     "acces.gerer",
+    "referentiel.gerer",
   ],
   administrateur: [
     "utilisateur.lire",
@@ -187,6 +189,7 @@ export const ROLES_DE_DEPART: Readonly<Record<CodeRoleDepart, readonly Permissio
     "rubrique.gerer",
     "acces.gerer",
     "acces.interne",
+    "referentiel.gerer",
   ],
 };
 

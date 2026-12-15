@@ -68,6 +68,10 @@ const PAR_FORME: Readonly<Partial<Record<FormeJuridique, Partial<Table>>>> = {
   sa: { "fiduciaire:revision": 1 },
   sarl: { "fiduciaire:revision": 0.5 },
   snc: { "fiduciaire:revision": 0 },
+  // Formes ajoutées au lot 0 (FMS) : alignées sur la forme la plus proche.
+  societe_commandite: { "fiduciaire:revision": 0 },
+  societe_commandite_actions: { "fiduciaire:revision": 1 },
+  cooperative: { "fiduciaire:revision": 0.5 },
   association: {
     "courtage:prevoyance_lpp": 0.5,
     "fiduciaire:salaires": 0.5,

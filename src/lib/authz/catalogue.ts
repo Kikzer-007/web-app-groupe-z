@@ -257,6 +257,11 @@ export const CATALOGUE_PERMISSIONS: Readonly<
   "role.gerer": p("administration", "administrer", "Gérer les rôles", {
     reserveeSuperAdmin: true,
   }),
+  "referentiel.gerer": p(
+    "administration",
+    "administrer",
+    "Tenir les référentiels (équipes, prestations, niveaux de compétence)",
+  ),
   "nlpd.exporter": p("nlpd", "exporter", "nLPD : exporter les données d'un client", {
     sensible: true,
     attribuableIndividuellement: false,

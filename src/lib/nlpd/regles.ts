@@ -236,6 +236,7 @@ export function ficheAnonymisee(numeroGroupe: string) {
     adresseComplement: null,
     npa: null,
     localite: null,
+    canton: null,
     pays: "CH",
     remarques: null,
   };

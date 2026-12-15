@@ -51,7 +51,7 @@ export function ApercuFiche({
   const adresse = [
     [client.adresseRue, client.adresseNumero].filter(Boolean).join(" "),
     client.adresseComplement,
-    [client.npa, client.localite].filter(Boolean).join(" "),
+    [client.npa, client.localite, client.canton].filter(Boolean).join(" "),
     client.pays !== "CH" ? client.pays : null,
   ]
     .filter(Boolean)

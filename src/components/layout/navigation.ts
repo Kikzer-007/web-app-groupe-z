@@ -24,6 +24,7 @@ export type ElementMenu = {
     | "echeances"
     | "validation"
     | "rubriques"
+    | "referentiels"
     | "acces";
 };
 
@@ -86,6 +87,14 @@ export function construireMenu(acteur: Acteur): SectionMenu[] {
       href: "/administration/rubriques",
       libelle: "Pièces du dossier permanent",
       icone: "rubriques",
+    });
+  }
+  if (!decider(acteur, "utilisateur.gerer").ok && decider(acteur, "referentiel.gerer").ok) {
+    // La direction tient les référentiels (équipes, prestations) sans l'administration complète.
+    gestion.push({
+      href: "/administration/referentiels",
+      libelle: "Référentiels",
+      icone: "referentiels",
     });
   }
   if (decider(acteur, "acces.interne").ok) {

@@ -31,11 +31,21 @@ const REFERENCE = JSON.parse(
 const systeme: ContexteAcces = { type: "systeme", libelle: "test-roles" };
 
 /**
- * Étape 0.4 : une permission réservée au super-administrateur (`role.gerer`)
- * ne vient plus d'un rôle. Seul écart admis avec la référence.
+ * Écarts admis avec la référence :
+ * - étape 0.4 : une permission réservée au super-administrateur (`role.gerer`)
+ *   ne vient plus d'un rôle ;
+ * - permissions ajoutées depuis avec un nouvel écran (elles ne donnaient rien
+ *   avant) : `referentiel.gerer` (étape 0.6).
  */
+const AJOUTEES_DEPUIS: Partial<Record<CodeRoleDepart, readonly string[]>> = {
+  direction: ["referentiel.gerer"],
+  administrateur: ["referentiel.gerer"],
+};
 const attendues = (code: CodeRoleDepart) =>
-  REFERENCE[code].permissions.filter((p) => !estReserveeSuperAdmin(p));
+  [
+    ...REFERENCE[code].permissions.filter((p) => !estReserveeSuperAdmin(p)),
+    ...(AJOUTEES_DEPUIS[code] ?? []),
+  ].sort();
 
 function contexteDe(
   utilisateurId: string,

@@ -1,7 +1,9 @@
 import { z } from "zod";
+import type { FormeJuridique } from "@/generated/prisma/enums";
+import { CODES_CANTONS } from "@/lib/referentiels/cantons";
 import { ideValide, normaliserIde } from "./ide";
 import { nomAffichage, normaliserEmail, normaliserTelephone } from "./normaliser";
-import { SERVICES_PAR_ENTITE, servicesValides } from "./referentiels";
+import { LIBELLES_FORME_JURIDIQUE, SERVICES_PAR_ENTITE, servicesValides } from "./referentiels";
 
 /**
  * Saisie de l'écran « Ouverture d'un client ». Schéma zod partagé entre le
@@ -46,6 +48,7 @@ const communs = {
   adresseComplement: optionnel(texteCourt(120)),
   npa: optionnel(texteCourt(10).pipe(z.string().regex(/^[0-9A-Za-z -]{3,10}$/, "NPA invalide"))),
   localite: optionnel(texteCourt(80)),
+  canton: optionnel(z.enum(CODES_CANTONS, "Canton inconnu")),
   pays: texteCourt(2)
     .toUpperCase()
     .regex(/^[A-Z]{2}$/, "Code pays à deux lettres")
@@ -89,7 +92,7 @@ const societe = z.object({
     texteCourt(20).refine(ideValide, "IDE invalide (format CHE-123.456.789, chiffre de contrôle)"),
   ).transform((v) => (v ? (normaliserIde(v) ?? undefined) : undefined)),
   formeJuridique: optionnel(
-    z.enum(["entreprise_individuelle", "sarl", "sa", "snc", "association", "fondation", "autre"]),
+    z.enum(Object.keys(LIBELLES_FORME_JURIDIQUE) as [FormeJuridique, ...FormeJuridique[]]),
   ),
   ...communs,
 });
@@ -133,6 +136,7 @@ export function lireFormulaireOuverture(formData: FormData): unknown {
     adresseComplement: champ("adresseComplement"),
     npa: champ("npa"),
     localite: champ("localite"),
+    canton: champ("canton"),
     pays: champ("pays") || "CH",
     langue: champ("langue") || "fr",
     remarques: champ("remarques"),
@@ -165,6 +169,7 @@ export function champsClient(saisie: SaisieModification) {
     adresseComplement: saisie.adresseComplement ?? null,
     npa: saisie.npa ?? null,
     localite: saisie.localite ?? null,
+    canton: saisie.canton ?? null,
     pays: saisie.pays,
     langue: saisie.langue,
     remarques: saisie.remarques ?? null,

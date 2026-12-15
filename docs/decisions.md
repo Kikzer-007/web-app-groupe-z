@@ -406,3 +406,12 @@ Conception dans `evolutions/fms-conception.md` (D1 à D5).
   - la matrice renvoie vers la fiche d'accès par un lien, et non vers un panneau latéral (Sheet) : la fiche est longue, et une page a sa propre adresse ;
   - un seul choix de périmètre par module sur la fiche (« module : périmètre »), et non une grille ;
   - le filtre par équipe arrivera avec les équipes (étape 0.7).
+
+## 15.12.2026 — FMS lot 0, étape 0.6 : référentiels
+
+- **Tables** : `equipe` (par entité, responsable facultatif), `prestation` (code stable, entité, unité heure ou forfait, tarif horaire de vente en CHF), `niveau_competence` (rang croissant), `canton` (les 26 cantons). Colonne facultative `canton` sur `client`, saisie à l'ouverture et à la modification, vidée par l'effacement nLPD.
+- **Formes juridiques** : ajout de la société en commandite, de la société en commandite par actions, de la société coopérative, de la succursale et de l'entreprise publique. Le score de potentiel les aligne sur la forme la plus proche (révision).
+- **Droits** : nouvelle permission `referentiel.gerer` (module Administration), donnée aux rôles Direction et Administrateur. La lecture est ouverte à tout collaborateur, car l'annuaire et les compétences (étape 0.7) en auront besoin. Les cantons ne se modifient que par migration.
+- **Données** : les niveaux de compétence de départ et les cantons sont posés par la migration, en production aussi. Les équipes (L0-2) et les prestations avec leurs tarifs (L0-3) restent à fournir : elles partent vides en production et se saisissent à l'écran Référentiels ; le seed de développement n'en contient que des fictives.
+- **Rien ne se supprime** : une équipe, une prestation ou un niveau qui ne sert plus se désactive. Le code d'une prestation ou d'un niveau ne change plus une fois créé.
+- **Écart au plan** : la Direction, qui n'a pas l'administration complète, ouvre l'écran par une entrée « Référentiels » de son menu (comme les pièces du dossier permanent).

@@ -54,6 +54,7 @@ describe("construireMenu", () => {
       "Journal d'audit",
       "Règles d'automatisation",
       "Pièces du dossier permanent",
+      "Référentiels",
     ]);
   });
   it("l'administrateur voit le journal et l'administration, aucune entité", () => {

@@ -710,11 +710,120 @@ export async function chargerDonneesFictives(
   });
 }
 
+/**
+ * Équipes et prestations fictives (FMS lot 0, étape 0.6) : les listes réelles
+ * restent à fournir (L0-2, L0-3) et se saisissent à l'écran Référentiels. Une
+ * ligne existante n'est pas modifiée.
+ */
+const EQUIPES_FICTIVES: readonly { entite: EntiteCode; libelle: string; responsable: string }[] = [
+  { entite: "courtage", libelle: "Courtage particuliers", responsable: "courtier@groupe-z.test" },
+  { entite: "courtage", libelle: "Courtage entreprises", responsable: "direction@groupe-z.test" },
+  { entite: "fiduciaire", libelle: "Comptabilité PME", responsable: "fiduciaire@groupe-z.test" },
+  { entite: "fiduciaire", libelle: "Fiscalité", responsable: "fiduciaire@groupe-z.test" },
+  { entite: "informatique", libelle: "Infogérance", responsable: "informaticien@groupe-z.test" },
+];
+
+const PRESTATIONS_FICTIVES: readonly {
+  code: string;
+  libelle: string;
+  entite: EntiteCode;
+  unite: "heure" | "forfait";
+  tarif: string | null;
+}[] = [
+  {
+    code: "comptabilite",
+    libelle: "Tenue de comptabilité",
+    entite: "fiduciaire",
+    unite: "heure",
+    tarif: "140",
+  },
+  {
+    code: "bouclement",
+    libelle: "Bouclement annuel",
+    entite: "fiduciaire",
+    unite: "heure",
+    tarif: "160",
+  },
+  {
+    code: "declaration_pp",
+    libelle: "Déclaration d'impôt (personne physique)",
+    entite: "fiduciaire",
+    unite: "forfait",
+    tarif: null,
+  },
+  {
+    code: "salaires",
+    libelle: "Gestion des salaires",
+    entite: "fiduciaire",
+    unite: "heure",
+    tarif: "130",
+  },
+  { code: "revision", libelle: "Révision", entite: "fiduciaire", unite: "heure", tarif: "180" },
+  {
+    code: "conseil_fiscal",
+    libelle: "Conseil fiscal",
+    entite: "fiduciaire",
+    unite: "heure",
+    tarif: "200",
+  },
+  {
+    code: "analyse_assurances",
+    libelle: "Analyse du portefeuille d'assurances",
+    entite: "courtage",
+    unite: "heure",
+    tarif: "150",
+  },
+  {
+    code: "infogerance",
+    libelle: "Infogérance",
+    entite: "informatique",
+    unite: "heure",
+    tarif: "150",
+  },
+  {
+    code: "developpement",
+    libelle: "Développement sur mesure",
+    entite: "informatique",
+    unite: "heure",
+    tarif: "160",
+  },
+];
+
+export async function chargerEquipesPrestationsFictives(entites: Map<EntiteCode, string>) {
+  for (const e of EQUIPES_FICTIVES) {
+    const responsable = await prisma.utilisateur.findUnique({
+      where: { email: e.responsable },
+      select: { id: true },
+    });
+    const entiteId = entites.get(e.entite)!;
+    await prisma.equipe.upsert({
+      where: { entiteId_libelle: { entiteId, libelle: e.libelle } },
+      update: {},
+      create: { entiteId, libelle: e.libelle, responsableId: responsable?.id ?? null },
+    });
+  }
+  for (const [i, p] of PRESTATIONS_FICTIVES.entries()) {
+    await prisma.prestation.upsert({
+      where: { code: p.code },
+      update: {},
+      create: {
+        code: p.code,
+        libelle: p.libelle,
+        entiteId: entites.get(p.entite)!,
+        unite: p.unite,
+        tarifHoraireVente: p.tarif,
+        ordre: (i + 1) * 10,
+      },
+    });
+  }
+}
+
 export async function seed() {
   await contexteSeed();
   const { entites, roles } = await chargerReferentiels();
   await chargerReferentielsPhase1();
   await chargerCollaborateurs(roles);
+  await chargerEquipesPrestationsFictives(entites);
   await chargerReferentielsPhase3(entites);
   await chargerRubriquesPermanentes();
   const jeu = genererJeuFictif(COLLABORATEURS);
