@@ -90,6 +90,11 @@ export async function modifierCompte(formData: FormData): Promise<void> {
         if (resultat.count === 0) {
           return "Collaborateur introuvable.";
         }
+        if (!changement.actif) {
+          // Désactivé : ses sessions ouvertes sont fermées (les droits sont de
+          // toute façon relus à chaque requête).
+          await tx.authSession.deleteMany({ where: { userId: changement.utilisateurId } });
+        }
         const ids = roles.map((r) => r.id);
         // Rôles retirés, puis rôles ajoutés : chaque ligne est journalisée par trigger.
         await tx.utilisateurRole.deleteMany({

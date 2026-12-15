@@ -13,12 +13,22 @@ import { permissionsAccordables } from "@/lib/administration/regles";
 import { journaliserLecture } from "@/lib/audit";
 import { ENTITES_UI } from "@/lib/auth/libelles";
 import { exiger, LIBELLES_PERMISSIONS, estPermission } from "@/lib/authz";
+import type { Prisma } from "@/lib/db";
 import { droitsDeFiche, rolesCharges, SELECTION_DROITS } from "@/lib/authz/chargement";
-import type { Permission, PermissionEntite } from "@/lib/authz";
 
-type PermissionIndividuelle = Exclude<Permission, PermissionEntite>;
 import { formaterDateHeure } from "@/lib/format";
 import { accorderPermission, modifierCompte, retirerPermission } from "./actions";
+import { detaillerDroits, LIBELLES_PERIMETRES } from "@/lib/administration/acces";
+import { ENTITES } from "@/lib/authz/permissions";
+import {
+  DroitsEffectifs,
+  Duplication,
+  EntitesAjoutees,
+  FormulaireRestriction,
+  Historique,
+  Perimetres,
+  type LigneHistorique,
+} from "./sections-acces";
 
 const schemaParams = z.object({ id: z.string().min(1).max(64) });
 const schemaRecherche = z.object({ message: z.string().optional(), erreur: z.string().optional() });
@@ -63,6 +73,27 @@ export default async function PageUtilisateur({ params, searchParams }: Props) {
           accordeePar: { select: { nom: true, prenom: true } },
         },
       },
+      entitesAjoutees: {
+        orderBy: { createdAt: "asc" },
+        select: {
+          id: true,
+          motif: true,
+          createdAt: true,
+          entite: { select: { code: true } },
+          attribuePar: { select: { prenom: true, nom: true } },
+        },
+      },
+      perimetres: {
+        orderBy: { module: "asc" },
+        select: {
+          id: true,
+          module: true,
+          perimetre: true,
+          motif: true,
+          createdAt: true,
+          attribuePar: { select: { prenom: true, nom: true } },
+        },
+      },
     },
   });
   // Un administrateur ne voit pas la fiche d'un super-administrateur (D5).
@@ -74,10 +105,28 @@ export default async function PageUtilisateur({ params, searchParams }: Props) {
   const retours = schemaRecherche.safeParse(await searchParams);
   const message = retours.success ? retours.data.message : undefined;
   const erreur = retours.success ? retours.data.erreur : undefined;
-  const roles = await db.role.findMany({
-    where: { OR: [{ actif: true }, { utilisateurs: { some: { utilisateurId: fiche.id } } }] },
-    orderBy: { libelle: "asc" },
-    select: { code: true, libelle: true, actif: true },
+  const [roles, modulesInactifs, collegues, historique, entitesRef] = await Promise.all([
+    db.role.findMany({
+      where: { OR: [{ actif: true }, { utilisateurs: { some: { utilisateurId: fiche.id } } }] },
+      orderBy: { libelle: "asc" },
+      select: { id: true, code: true, libelle: true, actif: true },
+    }),
+    db.module.findMany({ where: { actif: false }, select: { code: true } }),
+    db.utilisateur.findMany({
+      where: { id: { not: fiche.id }, ...(acteur.superAdmin ? {} : { superAdmin: false }) },
+      orderBy: [{ nom: "asc" }, { prenom: "asc" }],
+      select: { id: true, prenom: true, nom: true },
+    }),
+    chargerHistorique(db, fiche.id),
+    db.entite.findMany({ select: { id: true, code: true } }),
+  ]);
+  const inactifs = modulesInactifs.map((m) => m.code);
+  const droitsDetailles = detaillerDroits(fiche, inactifs);
+  const droitsEffectifs = droitsDeFiche(fiche, inactifs);
+  const restreignables = droitsDetailles.filter((d) => d.effectif).map((d) => d.permission);
+  const lignesHistorique = decrireHistorique(historique, {
+    roles: new Map(roles.map((r) => [r.id, r.libelle])),
+    entites: new Map(entitesRef.map((e) => [e.id, ENTITES_UI[e.code].libelle])),
   });
   const codesAttribues = new Set(fiche.roles.map(({ role }) => role.code));
   // Permissions et entités portées par les rôles (sans les octrois individuels).
@@ -206,32 +255,14 @@ export default async function PageUtilisateur({ params, searchParams }: Props) {
           </CardContent>
         </Card>
 
-        <Card>
-          <CardHeader>
-            <CardTitle>Permissions des rôles</CardTitle>
-            <CardDescription>
-              Portées automatiquement par{" "}
-              {droitsDesRoles.roles.length > 1 ? "les rôles attribués" : "le rôle attribué"}.
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            {droitsDesRoles.roles.length > 0 ? (
-              <ul className="space-y-1 text-sm" aria-label="Permissions des rôles">
-                {droitsDesRoles.permissions
-                  .filter((p): p is PermissionIndividuelle => estPermission(p))
-                  .map((p) => (
-                    <li key={p} className="flex items-baseline gap-2">
-                      <span>{LIBELLES_PERMISSIONS[p]}</span>
-                      <code className="text-muted-foreground text-xs">{p}</code>
-                    </li>
-                  ))}
-              </ul>
-            ) : (
-              <p className="text-muted-foreground text-sm">Aucun rôle attribué.</p>
-            )}
-          </CardContent>
-        </Card>
+        <EntitesAjoutees
+          utilisateurId={fiche.id}
+          lignes={fiche.entitesAjoutees}
+          disponibles={ENTITES.filter((e) => !droitsEffectifs.entites.includes(e))}
+        />
       </div>
+
+      <DroitsEffectifs droits={droitsDetailles} perimetres={droitsEffectifs.perimetres} />
 
       <Card>
         <CardHeader>
@@ -329,8 +360,109 @@ export default async function PageUtilisateur({ params, searchParams }: Props) {
               Accorder
             </Button>
           </form>
+
+          <FormulaireRestriction utilisateurId={fiche.id} restreignables={restreignables} />
         </CardContent>
       </Card>
+
+      <div className="grid gap-6 lg:grid-cols-2">
+        <Perimetres
+          utilisateurId={fiche.id}
+          lignes={fiche.perimetres}
+          effectifs={droitsEffectifs.perimetres}
+        />
+        <Duplication utilisateurId={fiche.id} collegues={collegues} />
+      </div>
+
+      <Historique lignes={lignesHistorique} />
     </section>
   );
+}
+
+const RESSOURCES_ATTRIBUTION = [
+  "utilisateur_role",
+  "permission_utilisateur",
+  "utilisateur_entite",
+  "utilisateur_perimetre",
+] as const;
+
+/** Changements du compte et de ses attributions (journal ; RLS : `audit.lire_tout`). */
+function chargerHistorique(db: Awaited<ReturnType<typeof exiger>>["db"], id: string) {
+  const parUtilisateur = (champ: "avant" | "apres") =>
+    RESSOURCES_ATTRIBUTION.map((ressource): Prisma.JournalAuditWhereInput => ({
+      ressource,
+      [champ]: { path: ["utilisateur_id"], equals: id },
+    }));
+  return db.journalAudit.findMany({
+    where: {
+      OR: [
+        { ressource: "utilisateur", ressourceId: id, action: { in: ["creation", "modification"] } },
+        ...parUtilisateur("apres"),
+        ...parUtilisateur("avant"),
+      ],
+    },
+    orderBy: { horodatage: "desc" },
+    take: 30,
+    select: {
+      id: true,
+      horodatage: true,
+      action: true,
+      ressource: true,
+      acteurLibelle: true,
+      avant: true,
+      apres: true,
+      utilisateur: { select: { prenom: true, nom: true } },
+    },
+  });
+}
+
+type Ligne = Record<string, unknown> | null;
+
+function decrireHistorique(
+  lignes: Awaited<ReturnType<typeof chargerHistorique>>,
+  noms: { roles: Map<string, string>; entites: Map<string, string> },
+): LigneHistorique[] {
+  return lignes.map((l) => {
+    const avant = (l.avant ?? null) as Ligne;
+    const apres = (l.apres ?? null) as Ligne;
+    const valeur = apres ?? avant ?? {};
+    const texte = (cle: string) => (typeof valeur[cle] === "string" ? (valeur[cle] as string) : "");
+    let detail = "";
+    switch (l.ressource) {
+      case "utilisateur_role":
+        detail = noms.roles.get(texte("role_id")) ?? "rôle supprimé";
+        break;
+      case "permission_utilisateur":
+        detail = `${texte("effet") === "restriction" ? "restriction" : "octroi"} ${texte("permission")}`;
+        break;
+      case "utilisateur_entite":
+        detail = noms.entites.get(texte("entite_id")) ?? "";
+        break;
+      case "utilisateur_perimetre": {
+        const p = texte("perimetre");
+        detail = `${texte("module")} : ${p in LIBELLES_PERIMETRES ? LIBELLES_PERIMETRES[p as keyof typeof LIBELLES_PERIMETRES] : p}`;
+        break;
+      }
+      case "utilisateur": {
+        const changes = ["actif", "super_admin", "nom", "prenom", "email"].filter(
+          (c) => avant && apres && JSON.stringify(avant[c]) !== JSON.stringify(apres[c]),
+        );
+        detail = changes
+          .map((c) => `${c} : ${JSON.stringify(avant?.[c])} → ${JSON.stringify(apres?.[c])}`)
+          .join(", ");
+        break;
+      }
+    }
+    const motif = texte("motif");
+    return {
+      id: l.id,
+      horodatage: l.horodatage,
+      action: l.action,
+      ressource: l.ressource,
+      acteur: l.utilisateur
+        ? `${l.utilisateur.prenom} ${l.utilisateur.nom}`
+        : (l.acteurLibelle ?? "système"),
+      detail: motif ? `${detail} (${motif})` : detail,
+    };
+  });
 }
