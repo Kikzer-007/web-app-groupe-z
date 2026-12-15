@@ -1,5 +1,6 @@
 "use client";
 
+import type { CSSProperties } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
@@ -44,10 +45,28 @@ const ICONES = {
   acces: KeyRound,
 } as const;
 
-const ACCENTS: Record<NonNullable<ElementMenu["entite"]>, string> = {
-  courtage: "border-l-courtage text-courtage",
-  fiduciaire: "border-l-fiduciaire text-fiduciaire",
-  informatique: "border-l-informatique text-informatique",
+/**
+ * Couleur de chaque module (jetons --module-* de globals.css). Les entités et la
+ * gestion restent neutres : la couleur sert à savoir dans quel module on est.
+ */
+const MODULE: Record<ElementMenu["icone"], string> = {
+  accueil: "accueil",
+  clients: "clients",
+  mandats: "mandats",
+  taches: "taches",
+  pipeline: "pipeline",
+  echeances: "echeances",
+  validation: "mandats",
+  collaborateurs: "equipe",
+  courtage: "gestion",
+  fiduciaire: "gestion",
+  informatique: "gestion",
+  administration: "gestion",
+  journal: "gestion",
+  regles: "gestion",
+  rubriques: "gestion",
+  referentiels: "gestion",
+  acces: "gestion",
 };
 
 function estActif(pathname: string, href: string): boolean {
@@ -56,7 +75,7 @@ function estActif(pathname: string, href: string): boolean {
 
 /**
  * Menu latéral. Les liens sont de vrais `<a>`, l'élément courant porte
- * `aria-current="page"`, la couleur d'accent suit l'entité.
+ * `aria-current="page"`, chaque module a sa couleur.
  */
 export function MenuLateral({
   sections,
@@ -67,33 +86,40 @@ export function MenuLateral({
 }) {
   const pathname = usePathname();
   return (
-    <nav aria-label="Navigation principale" className="flex flex-col gap-6">
+    <nav aria-label="Navigation principale" className="flex flex-col gap-5">
       {sections.map((section, i) => (
         <div key={section.titre ?? i}>
           {section.titre ? (
-            <p className="text-muted-foreground mb-2 px-3 text-xs font-semibold tracking-wide uppercase">
+            <p className="text-muted-foreground mb-1.5 px-3 text-[0.7rem] font-medium tracking-[0.08em] uppercase">
               {section.titre}
             </p>
           ) : null}
-          <ul className="flex flex-col gap-1">
+          <ul className="flex flex-col gap-0.5">
             {section.elements.map((el) => {
               const Icone = ICONES[el.icone];
               const actif = estActif(pathname, el.href);
+              const couleur = MODULE[el.icone];
               return (
                 <li key={el.href}>
                   <Link
                     href={el.href}
                     onClick={onNaviguer}
                     aria-current={actif ? "page" : undefined}
+                    style={
+                      {
+                        "--m": `var(--module-${couleur})`,
+                        "--mt": `var(--module-${couleur}-teinte)`,
+                      } as CSSProperties
+                    }
                     className={cn(
-                      "flex items-center gap-3 rounded-md border-l-4 border-l-transparent px-3 py-2 text-sm font-medium transition-colors",
+                      "flex items-center gap-3 rounded-xl px-2.5 py-1.5 text-[0.9rem] font-medium transition-colors",
                       "hover:bg-muted focus-visible:bg-muted",
-                      actif && "bg-muted",
-                      actif && el.entite && ACCENTS[el.entite],
-                      actif && !el.entite && "border-l-action text-action",
+                      actif && "bg-(--mt) text-(--m) hover:bg-(--mt)",
                     )}
                   >
-                    <Icone aria-hidden="true" className="size-4 shrink-0" />
+                    <span className="grid size-8 shrink-0 place-items-center rounded-[0.6rem] bg-(--mt) text-(--m)">
+                      <Icone aria-hidden="true" className="size-4" />
+                    </span>
                     <span>{el.libelle}</span>
                   </Link>
                 </li>

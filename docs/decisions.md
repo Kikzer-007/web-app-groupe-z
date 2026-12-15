@@ -543,3 +543,9 @@ Réponses du 15.12.2026 aux questions sur la saisie des prestations réelles (L1
 
 - **Mandats à compléter** (plan § 8, point 5) : un mandat non terminé est « à compléter » s'il lui manque le mode de facturation, la TVA (assujettissement inconnu, ou méthode ou périodicité manquante pour un assujetti), les logiciels (ni celui du client ni celui de tenue) ou les assurances (« inconnu »). Règle unique en code (`aCompleter`) et en filtre Prisma (`FILTRE_A_COMPLETER`), vérifiées d'accord par un test. Affichage : case « À compléter seulement » et mention par ligne dans le portefeuille (`?incomplets=1`), encart sur l'aperçu du mandat, lien « N mandats à compléter » sur la carte d'accueil (mandats dont on est responsable).
 - **Module Mandats désactivé** (recette, point 11) : vérifié en base (mandats, prestations et équipes illisibles, permissions `mandat.*` retirées ; fiche client et tâches lisibles, rattachement conservé) et à l'écran (menu, carte d'accueil et résumé de l'onglet Fiduciaire masqués, `/mandats` refusé, fiche client normale).
+
+## 15.12.2026 — Refonte UX : direction A « Épurée », fondations
+
+- Maquettes : deux directions (A épurée, B guidée et colorée) sur l'accueil, la fiche client, la fiche mandat et le portefeuille (`docs/maquettes/refonte-ux.html`). **Direction A retenue.**
+- Fondations (branche `ux/fondations`) : charte du groupe (anthracite, rouge réservé à la marque et aux alertes, Montserrat et Fira Sans en polices locales, logo officiel), une couleur par module dans le menu, boutons arrondis, cartes plus aérées, fond gris clair. Les entités perdent leur couleur propre (pastille neutre) pour ne pas se confondre avec les modules. Détails : `docs/design/guide-de-style.md`.
+- Suite prévue, écran par écran : accueil, fiche client (5 onglets, « Prochaine étape », fenêtres guidées), fiche mandat, portefeuille (filtres rapides).
