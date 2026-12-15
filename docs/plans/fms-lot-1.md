@@ -104,15 +104,15 @@ Visibles par toutes les entités du client (comme la fiche) ; modifiables avec `
 
 ## 7. Étapes et branches
 
-| Étape | Branche                | Contenu                                                                                                                                                        | Dépend de                                  |
-| ----- | ---------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------ |
-| 1.1   | `fms/l1-catalogue`     | Module `mandats`, permissions, périmètres admis, nouvelle référence des droits (**fait le 15.12.2026**)                                                        | —                                          |
-| 1.2   | `fms/l1-mandats`       | Tables `mandat`, `mandat_prestation`, `mandat_membre`, RLS, triggers (responsable, entité, `client_entite`), audit, nLPD, seed fictif (**fait le 15.12.2026**) | 1.1                                        |
-| 1.3   | `fms/l1-fiche-mandat`  | Création, fiche mandat (Aperçu, Prestations, Équipe, Historique), cycle de vie, résumé dans l'onglet Fiduciaire (**fait le 15.12.2026**)                       | 1.2                                        |
-| 1.4   | `fms/l1-equipe`        | Dérivation des affectations fiduciaires, périmètre `mandats_attribues`, écran d'affectation fiduciaire en lecture (**fait le 15.12.2026**)                     | 1.2                                        |
-| 1.5   | `fms/l1-portefeuille`  | Portefeuille filtrable, export CSV, carte « Mes mandats » de l'accueil (**fait le 15.12.2026**)                                                                | 1.3                                        |
-| 1.6   | `fms/l1-rattachements` | `mandat_id` sur tâches et échéances, remplissage automatique, onglet « Tâches et échéances » ; **reprise** des clients fiduciaires (§ 8)                       | 1.3, 1.4                                   |
-| 1.7   | `fms/l1-contacts`      | Tables `contact`, `contact_client`, bloc Contacts de la fiche client, nLPD                                                                                     | 1.1 (peut avancer en parallèle de 1.2–1.6) |
+| Étape | Branche                | Contenu                                                                                                                                                           | Dépend de                                  |
+| ----- | ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------ |
+| 1.1   | `fms/l1-catalogue`     | Module `mandats`, permissions, périmètres admis, nouvelle référence des droits (**fait le 15.12.2026**)                                                           | —                                          |
+| 1.2   | `fms/l1-mandats`       | Tables `mandat`, `mandat_prestation`, `mandat_membre`, RLS, triggers (responsable, entité, `client_entite`), audit, nLPD, seed fictif (**fait le 15.12.2026**)    | 1.1                                        |
+| 1.3   | `fms/l1-fiche-mandat`  | Création, fiche mandat (Aperçu, Prestations, Équipe, Historique), cycle de vie, résumé dans l'onglet Fiduciaire (**fait le 15.12.2026**)                          | 1.2                                        |
+| 1.4   | `fms/l1-equipe`        | Dérivation des affectations fiduciaires, périmètre `mandats_attribues`, écran d'affectation fiduciaire en lecture (**fait le 15.12.2026**)                        | 1.2                                        |
+| 1.5   | `fms/l1-portefeuille`  | Portefeuille filtrable, export CSV, carte « Mes mandats » de l'accueil (**fait le 15.12.2026**)                                                                   | 1.3                                        |
+| 1.6   | `fms/l1-rattachements` | `mandat_id` sur tâches et échéances, remplissage automatique, onglet « Tâches et échéances » ; **reprise** des clients fiduciaires (§ 8) (**fait le 15.12.2026**) | 1.3, 1.4                                   |
+| 1.7   | `fms/l1-contacts`      | Tables `contact`, `contact_client`, bloc Contacts de la fiche client, nLPD                                                                                        | 1.1 (peut avancer en parallèle de 1.2–1.6) |
 
 Chaque étape : migration (SQL manuel), seed, tests unitaires et d'intégration (refus compris), documentation, recette, fusion dans `main`.
 

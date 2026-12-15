@@ -706,6 +706,8 @@ model Tache {
   declenchementId String?     @map("declenchement_id")
   /// Relance d'échéance à l'origine de la tâche (phase 3, étape 5).
   relanceId       String?     @unique @map("relance_id")
+  /// Mandat de rattachement (FMS lot 1, étape 1.6) : même client et même entité.
+  mandatId        String?     @map("mandat_id")
   termineeLe      DateTime?   @map("terminee_le")
   createdAt       DateTime    @default(now()) @map("created_at")
   updatedAt       DateTime    @updatedAt @map("updated_at")
@@ -716,8 +718,10 @@ model Tache {
   creePar       Utilisateur?        @relation("TacheCreePar", fields: [creeParId], references: [id], onDelete: Restrict)
   declenchement DeclenchementRegle? @relation(fields: [declenchementId], references: [id], onDelete: SetNull)
   relance       Relance?            @relation(fields: [relanceId], references: [id], onDelete: SetNull)
+  mandat        Mandat?             @relation(fields: [mandatId], references: [id], onDelete: SetNull)
 
   @@index([responsableId, statut, echeance])
+  @@index([mandatId])
   @@index([declenchementId])
   @@index([clientId])
   @@index([entiteId])
@@ -1096,11 +1100,14 @@ model Echeance {
   relancesCollaborateur Boolean        @default(true) @map("relances_collaborateur")
   notes                 String?
   creeParId             String?        @map("cree_par_id")
+  /// Mandat de rattachement (FMS lot 1, étape 1.6) : même client et même entité.
+  mandatId              String?        @map("mandat_id")
   createdAt             DateTime       @default(now()) @map("created_at")
   updatedAt             DateTime       @updatedAt @map("updated_at")
 
   client      Client         @relation(fields: [clientId], references: [id], onDelete: Cascade)
   entite      Entite         @relation(fields: [entiteId], references: [id], onDelete: Restrict)
+  mandat      Mandat?        @relation(fields: [mandatId], references: [id], onDelete: SetNull)
   responsable Utilisateur    @relation("EcheanceResponsable", fields: [responsableId], references: [id], onDelete: Restrict)
   creePar     Utilisateur?   @relation("EcheanceCreePar", fields: [creeParId], references: [id], onDelete: SetNull)
   relances    Relance[]
@@ -1108,6 +1115,7 @@ model Echeance {
 
   @@index([entiteId, date])
   @@index([clientId])
+  @@index([mandatId])
   @@index([responsableId, statut])
   @@map("echeance")
 }
@@ -1921,6 +1929,8 @@ model Mandat {
   modifiePar  Utilisateur?       @relation("MandatModifiePar", fields: [modifieParId], references: [id], onDelete: SetNull)
   prestations MandatPrestation[]
   membres     MandatMembre[]
+  taches      Tache[]
+  echeances   Echeance[]
 
   @@index([clientId])
   @@index([entiteId, statut])
