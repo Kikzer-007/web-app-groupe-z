@@ -69,10 +69,10 @@ for (const cas of CAS) {
     ).toBeVisible();
 
     // Le volet de son entité s'ouvre et porte aria-current.
-    await page.getByRole("link", { name: cas.badge }).click();
+    await page.getByRole("link", { name: cas.badge, exact: true }).click();
     await expect(page).toHaveURL(new RegExp(`/${cas.badge.toLowerCase()}$`));
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(cas.badge);
-    await expect(page.getByRole("link", { name: cas.badge })).toHaveAttribute(
+    await expect(page.getByRole("link", { name: cas.badge, exact: true })).toHaveAttribute(
       "aria-current",
       "page",
     );

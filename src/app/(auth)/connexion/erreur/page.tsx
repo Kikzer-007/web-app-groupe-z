@@ -7,6 +7,8 @@ export const metadata: Metadata = { title: "Connexion impossible" };
 const MESSAGES: Record<string, string> = {
   mfa_requise:
     "Votre connexion n'a pas été validée par une authentification à deux facteurs. Reconnectez-vous en utilisant Microsoft Authenticator ou votre clé de sécurité.",
+  compte_local:
+    "Ce compte se connecte par e-mail et mot de passe, pas par Microsoft. Utilisez le formulaire de la page de connexion.",
   methode_non_autorisee: "Seule la connexion par le compte Microsoft du groupe est autorisée.",
   access_denied: "Vous avez annulé la connexion ou l'accès a été refusé par Microsoft.",
   indisponible: "Le service d'authentification est momentanément indisponible.",

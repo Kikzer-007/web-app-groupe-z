@@ -146,7 +146,7 @@ Chaque étape : migration (avec SQL manuel), seed, tests unitaires et d'intégra
 | 0.5   | `fms/l0-admin-ui`         | Écrans 1 à 6 (**fait le 15.12.2026**)                                                                                                                                                               | 0.4                                                |
 | 0.6   | `fms/l0-referentiels`     | Équipes, prestations, niveaux, cantons, formes juridiques, écran 7 (**fait le 15.12.2026**)                                                                                                         | 0.1 (peut avancer en parallèle de 0.2–0.5)         |
 | 0.7   | `fms/l0-collaborateurs`   | Tables collaborateurs, écran 8, périmètre `equipe` (**fait le 15.12.2026**)                                                                                                                         | 0.3, 0.6                                           |
-| 0.8   | `fms/l0-connexion-locale` | Compte local avec double authentification (GU-3)                                                                                                                                                    | **conditionnelle** : Q30 (envoi d'e-mails) et GU-6 |
+| 0.8   | `fms/l0-connexion-locale` | Compte local avec double authentification (GU-3) (**fait le 15.12.2026**, envoi réel des invitations après Q30)                                                                                     | **conditionnelle** : Q30 (envoi d'e-mails) et GU-6 |
 
 ## 8. Recette
 
@@ -179,4 +179,4 @@ Chaque étape : migration (avec SQL manuel), seed, tests unitaires et d'intégra
 - **L0-3** : liste des prestations fiduciaires et tarif horaire de vente par défaut de chacune.
 - **L0-4** : qui gère les fiches collaborateurs et les coûts horaires : direction seule, ou aussi un responsable RH ? Pour l'instant : la direction seule (15.12.2026).
 - **L0-5** : un responsable d'équipe voit-il le taux d'activité et les absences (sans motif) de son équipe ? (Proposition : oui, pour la capacité.) Réponse : oui (15.12.2026).
-- **L0-6** : GU-4 et GU-6 : la création de compte par l'administrateur suffit-elle ? Un collaborateur Microsoft peut-il aussi avoir un mot de passe local ? (Conditionne l'étape 0.8.)
+- **L0-6** : GU-4 et GU-6 : la création de compte par l'administrateur suffit-elle ? Un collaborateur Microsoft peut-il aussi avoir un mot de passe local ? (Conditionne l'étape 0.8.) Réponse (15.12.2026) : une seule méthode par compte (Microsoft pour toute adresse du tenant, compte local sinon) ; l'administrateur seul crée les comptes et envoie l'invitation ; l'étape 0.8 est codée et testée en local, l'envoi réel attend Q30.

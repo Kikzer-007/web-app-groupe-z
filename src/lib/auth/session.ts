@@ -2,7 +2,7 @@ import "server-only";
 import { cache } from "react";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
-import type { EntiteCode, Perimetre } from "@/generated/prisma/enums";
+import type { EntiteCode, MethodeConnexion, Perimetre } from "@/generated/prisma/enums";
 import { dbPour, type ContexteAcces } from "@/lib/db";
 import { contexteDepuisEntetes } from "@/lib/requete/contexte";
 import { droitsDeFiche, permissionsIndividuelles, SELECTION_DROITS } from "@/lib/authz/chargement";
@@ -27,6 +27,13 @@ export type UtilisateurConnecte = {
   perimetres: Record<string, Perimetre>;
   /** Super-administrateur (étape 0.4). */
   superAdmin: boolean;
+  /** Microsoft ou compte local (étape 0.8, GU-6). */
+  methodeConnexion: MethodeConnexion;
+  /**
+   * Compte local connecté par mot de passe mais sans double authentification
+   * configurée : aucun droit tant qu'elle ne l'est pas (GU-3).
+   */
+  doubleAuthentificationAConfigurer: boolean;
   permissionsSupplementaires: Permission[];
   sessionId: string;
   /** Contexte d'accès à passer à dbPour() / transactionPour(). */
@@ -60,6 +67,7 @@ export const getSession = cache(async (): Promise<UtilisateurConnecte | null> =>
         email: true,
         prenom: true,
         nom: true,
+        methodeConnexion: true,
         ...SELECTION_DROITS,
       },
     }),
@@ -68,12 +76,20 @@ export const getSession = cache(async (): Promise<UtilisateurConnecte | null> =>
   if (!fiche) {
     return null;
   }
+  // Double authentification d'un compte local pas encore configurée : la
+  // session ne sert qu'à la configurer (aucun droit, RLS refuse tout).
+  const doubleAuthentificationAConfigurer =
+    fiche.methodeConnexion === "local" &&
+    !(user as { twoFactorEnabled?: boolean | null }).twoFactorEnabled;
   // Droits relus à chaque requête : calculerDroits (compte inactif ou sans
   // rôle actif : aucun droit, et RLS refuse tout).
-  const { roles, entites, permissions, perimetres, superAdmin } = droitsDeFiche(
+  const droits = droitsDeFiche(
     fiche,
     modulesInactifs.map((m) => m.code),
   );
+  const { roles, entites, permissions, perimetres, superAdmin } = doubleAuthentificationAConfigurer
+    ? { roles: [], entites: [], permissions: [], perimetres: {}, superAdmin: false }
+    : droits;
   const libellesRoles = fiche.roles
     .filter(({ role }) => fiche.actif && role.actif)
     .map(({ role }) => role.libelle)
@@ -103,7 +119,9 @@ export const getSession = cache(async (): Promise<UtilisateurConnecte | null> =>
     permissions,
     perimetres,
     superAdmin,
-    permissionsSupplementaires,
+    methodeConnexion: fiche.methodeConnexion,
+    doubleAuthentificationAConfigurer,
+    permissionsSupplementaires: doubleAuthentificationAConfigurer ? [] : permissionsSupplementaires,
     sessionId: session.id,
     contexte,
   };
@@ -117,6 +135,9 @@ export async function requireUser(): Promise<UtilisateurConnecte> {
   const utilisateur = await getSession();
   if (!utilisateur) {
     redirect("/connexion");
+  }
+  if (utilisateur.doubleAuthentificationAConfigurer) {
+    redirect("/compte/double-authentification");
   }
   if (!utilisateur.actif || (utilisateur.roles.length === 0 && !utilisateur.superAdmin)) {
     redirect("/compte-en-attente");

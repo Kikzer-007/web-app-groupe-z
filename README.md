@@ -257,10 +257,23 @@ Accessibilité : lien d'évitement, `aria-current`, menu mobile au clavier, anal
 
 Aucun e-mail n'est envoyé en phase 1 (Q13), mais l'emplacement est livré : `src/lib/courriel/` expose une interface `Courriel` (`envoyer({ a, sujet, texte, html? })`) et une fabrique `courriel()` qui choisit l'implémentation selon `COURRIEL_FOURNISSEUR` :
 
-- `journal` (défaut, développement, tests) : rien n'est envoyé ; une ligne de log indique destinataires, sujet et taille du message, jamais son contenu ;
+- `journal` (défaut) : rien n'est envoyé ; une ligne de log indique destinataires, sujet et taille du message, jamais son contenu ;
+- `fichier` (développement et tests de bout en bout, interdit en production) : chaque message est écrit en JSON dans `COURRIEL_DOSSIER` (`./courriels-dev`, ignoré par git). C'est là qu'on ouvre un lien d'invitation ou de réinitialisation tant que la boîte d'envoi n'existe pas (Q30) ;
 - `microsoft-graph` : envoi depuis une boîte Microsoft 365 dédiée (`COURRIEL_EXPEDITEUR`) avec une application Entra ID en `client_credentials` (permission d'application `Mail.Send`, à restreindre à cette boîte par une _application access policy_ Exchange). Variables `GRAPH_TENANT_ID`, `GRAPH_CLIENT_ID`, `GRAPH_CLIENT_SECRET` ; `src/env.ts` refuse de démarrer si l'une manque.
 
 Pour activer l'envoi : créer la boîte partagée, enregistrer l'application dans Entra ID (secret dans les variables d'environnement, jamais dans le dépôt), poser les cinq variables, redéployer. Les messages transitent alors par Microsoft 365 (tenant du groupe) : à inscrire dans le registre des traitements. Les appels à `courriel().envoyer()` viendront des fonctionnalités qui en auront besoin (rappels de tâches, notifications).
+
+## Compte local (e-mail, mot de passe et double authentification)
+
+Étape 0.8 du lot 0 (GU-3, GU-6). Une adresse des domaines du tenant (`AUTH_DOMAINES_MICROSOFT`, ex. `groupe-z.ch`) se connecte avec Microsoft ; toute autre adresse reçoit un **compte local**. La méthode est fixée à la création et ne change plus.
+
+- **Création** : l'administrateur crée le compte (Administration › Collaborateurs) ; une invitation valable 72 heures part par e-mail. La fiche affiche l'état du compte et propose « Renvoyer l'invitation » ou « Réinitialiser l'accès » (retire mot de passe, double authentification et sessions, puis renvoie une invitation).
+- **Activation** : le lien ouvre `/activer`, où la personne choisit son mot de passe (12 caractères au moins, refus des mots de passe connus comme compromis : API Have I Been Pwned en k-anonymat, désactivable par `AUTH_VERIFIER_FUITES=false`).
+- **Première connexion** : la double authentification (application TOTP, 10 codes de secours) est obligatoire avant tout accès ; la session n'a aucun droit d'ici là.
+- **Connexions suivantes** : mot de passe, puis code (`/connexion/code`). Cinq mots de passe faux en quinze minutes bloquent l'adresse quinze minutes ; cinq codes faux bloquent le compte quinze minutes. Chaque connexion et chaque échec sont journalisés.
+- **Mot de passe oublié** et **Mon compte** (changement de mot de passe, autres sessions fermées).
+
+En développement, `COURRIEL_FOURNISSEUR=fichier` écrit l'invitation dans `./courriels-dev`. En production, l'envoi réel attend la boîte Microsoft Graph (Q30) : sans elle, aucun compte local ne peut être activé.
 
 ## API interne pour Windmill
 

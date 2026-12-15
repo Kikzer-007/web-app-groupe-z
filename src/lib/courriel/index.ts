@@ -1,6 +1,7 @@
 import "server-only";
 import { env } from "@/env";
 import { creerCourrielGraph } from "./microsoft-graph";
+import { courrielFichier } from "./fichier";
 import { courrielJournal } from "./journal";
 import type { Courriel } from "./types";
 
@@ -27,7 +28,9 @@ export function courriel(): Courriel {
             clientSecret: env.GRAPH_CLIENT_SECRET ?? "",
             expediteur: env.COURRIEL_EXPEDITEUR ?? "",
           })
-        : courrielJournal();
+        : env.COURRIEL_FOURNISSEUR === "fichier"
+          ? courrielFichier(env.COURRIEL_DOSSIER)
+          : courrielJournal();
   }
   return instance;
 }

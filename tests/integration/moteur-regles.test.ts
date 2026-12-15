@@ -39,6 +39,8 @@ function connecte(
     libellesRoles: [role],
     perimetres: {},
     superAdmin: false,
+    methodeConnexion: "microsoft",
+    doubleAuthentificationAConfigurer: false,
     permissionsSupplementaires: [],
     sessionId: "session-test",
     contexte: { type: "utilisateur", utilisateurId: u.id, roles: [role], entites, permissions },

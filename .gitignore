@@ -60,3 +60,7 @@ AGENTS.md
 # documents déposés (stockage local)
 /stockage-documents/
 /.stockage-test/
+
+# Courriels écrits par le fournisseur « fichier » (développement, tests)
+/courriels-dev/
+/courriels-test/

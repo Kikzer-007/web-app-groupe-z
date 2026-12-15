@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { LogOut } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -33,7 +34,9 @@ export function EnTete({
         </div>
         <div className="text-right leading-tight">
           <p className="text-sm font-medium">
-            {utilisateur.prenom} {utilisateur.nom}
+            <Link href="/compte" className="hover:underline">
+              {utilisateur.prenom} {utilisateur.nom}
+            </Link>
           </p>
           <p className="text-muted-foreground text-xs">
             {utilisateur.libellesRoles.length > 0

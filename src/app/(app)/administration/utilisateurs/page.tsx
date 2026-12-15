@@ -147,8 +147,10 @@ export default async function PageUtilisateurs({ searchParams }: Props) {
         <CardHeader>
           <CardTitle>Créer un compte à l&apos;avance</CardTitle>
           <CardDescription>
-            Pour un nouveau collaborateur : la fiche sera reprise à sa première connexion Microsoft
-            avec la même adresse. Sans case « actif », il restera en attente d&apos;activation.
+            Pour un nouveau collaborateur : une adresse du groupe se connectera avec Microsoft (la
+            fiche est reprise à sa première connexion) ; toute autre adresse reçoit un compte local
+            et une invitation par e-mail (mot de passe et double authentification). Sans case «
+            actif », le compte reste en attente d&apos;activation.
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -162,7 +164,7 @@ export default async function PageUtilisateurs({ searchParams }: Props) {
               <Input id="nouveau-nom" name="nom" required maxLength={100} />
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor="nouveau-email">E-mail Microsoft</Label>
+              <Label htmlFor="nouveau-email">E-mail</Label>
               <Input id="nouveau-email" name="email" type="email" required maxLength={200} />
             </div>
             <fieldset className="space-y-2 sm:col-span-2">
