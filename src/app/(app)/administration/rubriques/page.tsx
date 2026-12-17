@@ -48,7 +48,7 @@ export default async function PageRubriques({ searchParams }: Props) {
         <span aria-current="page">Pièces du dossier permanent</span>
       </nav>
       <div>
-        <h1 id="titre" className="text-2xl font-semibold">
+        <h1 id="titre" className="text-3xl">
           Pièces du dossier permanent
         </h1>
         <p className="text-muted-foreground mt-1 text-sm">

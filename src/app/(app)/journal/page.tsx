@@ -7,7 +7,7 @@ export default async function PageJournal() {
   await exiger("audit.lire_tout", "/journal");
   return (
     <section aria-labelledby="titre">
-      <h1 id="titre" className="text-2xl font-semibold">
+      <h1 id="titre" className="text-3xl">
         Journal d&apos;audit
       </h1>
       <p className="text-muted-foreground mt-2 text-sm">

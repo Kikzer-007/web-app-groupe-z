@@ -56,7 +56,7 @@ export default async function PageNlpd({
         <span aria-current="page">nLPD</span>
       </nav>
       <div>
-        <h1 id="titre" className="text-2xl font-semibold">
+        <h1 id="titre" className="text-3xl">
           nLPD : export et effacement
         </h1>
         <p className="text-muted-foreground mt-1 text-sm">

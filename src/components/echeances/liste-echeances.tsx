@@ -25,24 +25,30 @@ export function ListeEcheances({
         const prevues = e.relances.filter((r) => r.statut === "prevue").length;
         const echecs = e.relances.filter((r) => r.statut === "echec").length;
         return (
-          <li key={e.id} className="flex flex-wrap items-start justify-between gap-3 py-3 text-sm">
-            <div className="min-w-0">
+          <li key={e.id} className="flex flex-wrap items-center gap-4 py-3.5 text-sm">
+            <span
+              aria-hidden="true"
+              className="grid w-12 shrink-0 place-items-center rounded-xl bg-(--module-echeances-teinte) py-1 text-(--module-echeances)"
+            >
+              <span className="font-heading text-lg leading-tight font-semibold">
+                {e.date.getUTCDate()}
+              </span>
+              <span className="text-[0.65rem] uppercase">
+                {e.date.toLocaleDateString("fr-CH", { month: "short", timeZone: "UTC" })}
+              </span>
+            </span>
+            <div className="min-w-0 flex-1">
               <p className="flex flex-wrap items-center gap-2">
-                <span className="font-mono text-xs">{formaterDate(e.date)}</span>
-                <Link href={lienDetail(e.id)} className="font-medium underline">
+                <span className="sr-only">{formaterDate(e.date)}</span>
+                <Link href={lienDetail(e.id)} className="font-medium hover:underline">
                   {e.libelle}
                 </Link>
-                <Badge
-                  variant="outline"
-                  className={`border-l-2 ${ENTITES_UI[e.entite.code].couleurBordure}`}
-                >
-                  {ENTITES_UI[e.entite.code].libelle}
-                </Badge>
+                <Badge variant="outline">{ENTITES_UI[e.entite.code].libelle}</Badge>
                 <Badge variant={e.statut === "a_venir" ? "secondary" : "outline"}>
                   {LIBELLES_STATUT_ECHEANCE[e.statut]}
                 </Badge>
               </p>
-              <p className="text-muted-foreground text-xs">
+              <p className="text-muted-foreground mt-1 text-xs">
                 <Link href={`/clients/${e.client.id}`} className="underline">
                   {e.client.nom}
                 </Link>{" "}

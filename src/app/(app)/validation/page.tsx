@@ -57,7 +57,7 @@ export default async function PageValidation({ searchParams }: Props) {
   return (
     <section aria-labelledby="titre" className="space-y-6">
       <div>
-        <h1 id="titre" className="text-2xl font-semibold">
+        <h1 id="titre" className="text-3xl">
           File de validation
         </h1>
         <p className="text-muted-foreground mt-1 text-sm">

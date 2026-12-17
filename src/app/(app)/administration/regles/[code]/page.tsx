@@ -84,7 +84,7 @@ export default async function PageRegle({ params, searchParams }: Props) {
       ) : null}
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h1 id="titre" className="flex flex-wrap items-center gap-2 text-2xl font-semibold">
+          <h1 id="titre" className="flex flex-wrap items-center gap-2 text-3xl">
             {regle.libelle}
             <Badge variant={regle.active ? "default" : "secondary"}>
               {regle.active ? "Active" : "Inactive"}

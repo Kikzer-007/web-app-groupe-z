@@ -5,7 +5,9 @@ import { CalendrierMois } from "@/components/echeances/calendrier-mois";
 import { DetailEcheance } from "@/components/echeances/detail-echeance";
 import { FormulaireEcheance } from "@/components/echeances/formulaire-echeance";
 import { ListeEcheances } from "@/components/echeances/liste-echeances";
+import { CalendarDays, ChevronLeft, ChevronRight, Plus } from "lucide-react";
 import { Button, buttonVariants } from "@/components/ui/button";
+import { EnTeteModule, couleursModule } from "@/components/ui/module";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
@@ -87,16 +89,23 @@ export default async function PageEcheances({ searchParams }: Props) {
   };
 
   return (
-    <section aria-labelledby="titre" className="space-y-6">
-      <div>
-        <h1 id="titre" className="text-2xl font-semibold">
-          Échéances
-        </h1>
-        <p className="text-muted-foreground mt-1 text-sm">
-          Les échéances de vos entités, avec leurs relances automatiques au client (courriel) et au
-          collaborateur responsable (tâche).
-        </p>
-      </div>
+    <section
+      aria-labelledby="titre"
+      className="mx-auto max-w-6xl space-y-6"
+      style={couleursModule("echeances")}
+    >
+      <EnTeteModule
+        module="echeances"
+        icone={<CalendarDays />}
+        titre="Échéances"
+        description="Les échéances de vos entités. Le client et le collaborateur responsable sont relancés automatiquement."
+        actions={
+          <a href="#nouvelle-echeance" className={buttonVariants()}>
+            <Plus aria-hidden="true" />
+            Nouvelle échéance
+          </a>
+        }
+      />
       {recherche.message ? (
         <p
           role="status"
@@ -118,7 +127,7 @@ export default async function PageEcheances({ searchParams }: Props) {
         method="get"
         action="/echeances"
         aria-label="Filtres des échéances"
-        className="flex flex-wrap items-end gap-2"
+        className="flex flex-wrap items-end gap-3 rounded-2xl bg-white p-4 shadow-[0_1px_2px_rgba(0,0,0,0.04)] ring-1 ring-black/5"
       >
         <div className="space-y-1">
           <Label htmlFor="filtre-vue">Vue</Label>
@@ -178,27 +187,45 @@ export default async function PageEcheances({ searchParams }: Props) {
             ))}
           </NativeSelect>
         </div>
-        <Button type="submit" variant="outline">
-          Filtrer
-        </Button>
+        <Button type="submit">Filtrer</Button>
       </form>
 
       {recherche.vue === "mois" ? (
-        <div className="space-y-2">
+        <div className="space-y-3">
           <nav aria-label="Navigation par mois" className="flex items-center justify-between gap-2">
-            <Link
-              href={lienMois(moisVoisin(mois, -1))}
-              className={buttonVariants({ variant: "outline", size: "sm" })}
-            >
-              ‹ Mois précédent
-            </Link>
-            <h2 className="text-lg font-semibold capitalize">{libelleMois(annee, numero)}</h2>
-            <Link
-              href={lienMois(moisVoisin(mois, 1))}
-              className={buttonVariants({ variant: "outline", size: "sm" })}
-            >
-              Mois suivant ›
-            </Link>
+            <h2 className="text-2xl capitalize">{libelleMois(annee, numero)}</h2>
+            <div className="flex items-center gap-1">
+              <Link
+                href={lienMois(moisVoisin(mois, -1))}
+                className={buttonVariants({
+                  variant: "outline",
+                  size: "sm",
+                  className: "bg-white",
+                })}
+              >
+                <ChevronLeft aria-hidden="true" />
+                Mois précédent
+              </Link>
+              {mois === cleMois(aujourdhui) ? null : (
+                <Link
+                  href={lienMois(cleMois(aujourdhui))}
+                  className={buttonVariants({ variant: "ghost", size: "sm" })}
+                >
+                  Ce mois-ci
+                </Link>
+              )}
+              <Link
+                href={lienMois(moisVoisin(mois, 1))}
+                className={buttonVariants({
+                  variant: "outline",
+                  size: "sm",
+                  className: "bg-white",
+                })}
+              >
+                Mois suivant
+                <ChevronRight aria-hidden="true" />
+              </Link>
+            </div>
           </nav>
           <CalendrierMois
             mois={mois}
@@ -208,11 +235,13 @@ export default async function PageEcheances({ searchParams }: Props) {
           />
         </div>
       ) : (
-        <ListeEcheances
-          echeances={echeances}
-          lienDetail={lienDetail}
-          vide="Aucune échéance à venir."
-        />
+        <div className="rounded-2xl bg-white px-5 py-2 shadow-[0_1px_2px_rgba(0,0,0,0.04)] ring-1 ring-black/5">
+          <ListeEcheances
+            echeances={echeances}
+            lienDetail={lienDetail}
+            vide="Aucune échéance à venir."
+          />
+        </div>
       )}
 
       {detail ? (
@@ -228,7 +257,7 @@ export default async function PageEcheances({ searchParams }: Props) {
         </p>
       ) : null}
 
-      <Card>
+      <Card id="nouvelle-echeance" className="scroll-mt-24">
         <CardHeader>
           <CardTitle>Nouvelle échéance</CardTitle>
           <CardDescription>

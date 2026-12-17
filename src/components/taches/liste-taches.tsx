@@ -1,8 +1,10 @@
 import Link from "next/link";
+import { CalendarClock, Circle, CircleCheck, CircleDot, CircleX } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ENTITES_UI } from "@/lib/auth/libelles";
-import { formaterDate, nomCollaborateur } from "@/lib/format";
+import { formaterDate, initiales, nomCollaborateur } from "@/lib/format";
+import { cn } from "@/lib/utils";
 import {
   aujourdhuiUtc,
   estEchue,
@@ -41,44 +43,86 @@ export function ListeTaches({
     return <p className="text-muted-foreground text-sm">{vide}</p>;
   }
   return (
-    <ul className="divide-border divide-y" aria-label={libelle}>
+    <ul className="divide-border -my-2 divide-y" aria-label={libelle}>
       {triees.map((t) => {
         const echue = estEchue(t, aujourdhui);
+        const duJour =
+          !echue &&
+          t.echeance !== null &&
+          t.echeance.getTime() === aujourdhui.getTime() &&
+          (t.statut === "a_faire" || t.statut === "en_cours");
+        const close = t.statut === "terminee" || t.statut === "annulee";
+        const IconeStatut = ICONES_STATUT[t.statut];
         return (
-          <li key={t.id} className="flex flex-wrap items-start justify-between gap-3 py-3">
-            <div className="min-w-0 text-sm">
+          <li key={t.id} className="flex flex-wrap items-start gap-3 py-3.5">
+            <IconeStatut
+              aria-hidden="true"
+              className={cn(
+                "mt-0.5 size-5 shrink-0",
+                t.statut === "en_cours" && "text-(--module-taches)",
+                t.statut === "terminee" && "text-(--module-pipeline)",
+                (t.statut === "a_faire" || t.statut === "annulee") && "text-muted-foreground",
+              )}
+            />
+            <div className="min-w-0 flex-1 text-sm">
               <p className="flex flex-wrap items-center gap-2">
-                <span className="font-medium">{t.titre}</span>
+                <span
+                  className={cn(
+                    "font-medium",
+                    close && "text-muted-foreground line-through decoration-1",
+                  )}
+                >
+                  {t.titre}
+                </span>
                 <Badge variant={t.statut === "terminee" ? "secondary" : "outline"}>
                   {LIBELLES_STATUT_TACHE[t.statut]}
                 </Badge>
                 {t.priorite === "haute" ? (
                   <Badge variant="destructive">Priorité haute</Badge>
                 ) : null}
-                {echue ? <Badge variant="destructive">Échue</Badge> : null}
               </p>
-              <p className="text-muted-foreground text-xs">
-                {t.echeance ? `Échéance ${formaterDate(t.echeance)}` : "Sans échéance"}
-                {" · priorité "}
-                {LIBELLES_PRIORITE[t.priorite].toLowerCase()}
-                {" · "}
-                {nomCollaborateur(t.responsable)}
-                {t.creePar && t.creePar.id !== t.responsable?.id
-                  ? ` (confiée par ${nomCollaborateur(t.creePar)})`
-                  : ""}
-                {t.declenchement ? ` (règle « ${t.declenchement.regle.libelle} »)` : ""}
-                {t.entite ? ` · ${ENTITES_UI[t.entite.code].libelle}` : " · groupe"}
+              <p className="text-muted-foreground mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
+                <span
+                  className={cn(
+                    "inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-medium",
+                    echue
+                      ? "bg-danger/10 text-danger"
+                      : duJour
+                        ? "bg-(--module-taches-teinte) text-(--module-taches)"
+                        : "bg-muted",
+                  )}
+                >
+                  <CalendarClock aria-hidden="true" className="size-3.5" />
+                  {echue ? "Échue · " : duJour ? "Aujourd'hui · " : ""}
+                  {t.echeance ? formaterDate(t.echeance) : "Sans échéance"}
+                </span>
+                <span className="inline-flex items-center gap-1.5">
+                  <span
+                    aria-hidden="true"
+                    className="grid size-5 place-items-center rounded-full bg-(--module-taches-teinte) text-[0.55rem] font-semibold text-(--module-taches)"
+                  >
+                    {initiales(nomCollaborateur(t.responsable))}
+                  </span>
+                  {nomCollaborateur(t.responsable)}
+                  {t.creePar && t.creePar.id !== t.responsable?.id
+                    ? ` (confiée par ${nomCollaborateur(t.creePar)})`
+                    : ""}
+                </span>
                 {afficherClient && t.client ? (
-                  <>
-                    {" · "}
-                    <Link href={`/clients/${t.client.id}`} className="underline">
-                      {t.client.nom}
-                    </Link>
-                  </>
+                  <Link href={`/clients/${t.client.id}`} className="text-foreground underline">
+                    {t.client.nom}
+                  </Link>
                 ) : null}
+                <span>{t.entite ? ENTITES_UI[t.entite.code].libelle : "Groupe"}</span>
+                {t.priorite === "haute" ? null : (
+                  <span className="sr-only">
+                    priorité {LIBELLES_PRIORITE[t.priorite].toLowerCase()}
+                  </span>
+                )}
+                {t.declenchement ? <span>règle « {t.declenchement.regle.libelle} »</span> : null}
               </p>
               {t.description ? (
-                <p className="mt-1 text-sm whitespace-pre-line">{t.description}</p>
+                <p className="mt-1.5 text-sm whitespace-pre-line">{t.description}</p>
               ) : null}
             </div>
             {peutGerer ? (
@@ -91,7 +135,9 @@ export function ListeTaches({
                     <Button
                       type="submit"
                       size="sm"
-                      variant={vers === "annulee" ? "ghost" : "outline"}
+                      variant={
+                        vers === "terminee" ? "default" : vers === "annulee" ? "ghost" : "outline"
+                      }
                     >
                       {LIBELLES_TRANSITION[vers]}
                       <span className="sr-only"> la tâche {t.titre}</span>
@@ -106,3 +152,10 @@ export function ListeTaches({
     </ul>
   );
 }
+
+const ICONES_STATUT = {
+  a_faire: Circle,
+  en_cours: CircleDot,
+  terminee: CircleCheck,
+  annulee: CircleX,
+} as const;

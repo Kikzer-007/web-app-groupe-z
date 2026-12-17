@@ -2,7 +2,11 @@ import type { Metadata } from "next";
 import { z } from "zod";
 import { FormulaireTache } from "@/components/taches/formulaire-tache";
 import { ListeTaches } from "@/components/taches/liste-taches";
+import { ListChecks, Plus } from "lucide-react";
+import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { ChiffreCle, EnTeteModule, couleursModule } from "@/components/ui/module";
+import { aujourdhuiUtc, estEchue } from "@/lib/taches/regles";
 import { exiger } from "@/lib/authz";
 import { chargerCollaborateurs, chargerMesTaches } from "@/lib/taches/service";
 import { changerStatutTacheAction, creerTacheAction } from "./actions";
@@ -33,16 +37,33 @@ export default async function PageTaches({ searchParams }: Props) {
     chargerCollaborateurs(db),
   ]);
 
+  const aujourdhui = aujourdhuiUtc();
+  const enRetard = miennes.filter((t) => estEchue(t, aujourdhui)).length;
+  const duJour = miennes.filter((t) => t.echeance?.getTime() === aujourdhui.getTime()).length;
+
   return (
-    <section aria-labelledby="titre" className="space-y-6">
-      <div>
-        <h1 id="titre" className="text-2xl font-semibold">
-          Mes tâches
-        </h1>
-        <p className="text-muted-foreground mt-1 text-sm">
-          Les tâches échues apparaissent en premier. Une tâche liée à un client se retrouve aussi
-          dans l&apos;onglet Tâches de sa fiche.
-        </p>
+    <section
+      aria-labelledby="titre"
+      className="mx-auto max-w-6xl space-y-6"
+      style={couleursModule("taches")}
+    >
+      <EnTeteModule
+        module="taches"
+        icone={<ListChecks />}
+        titre="Mes tâches"
+        description="Les tâches en retard apparaissent en premier. Une tâche liée à un client se retrouve aussi dans sa fiche."
+        actions={
+          <a href="#nouvelle-tache" className={buttonVariants()}>
+            <Plus aria-hidden="true" />
+            Nouvelle tâche
+          </a>
+        }
+      />
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <ChiffreCle valeur={miennes.length} libelle="à faire" ton="module" />
+        <ChiffreCle valeur={enRetard} libelle="en retard" ton="alerte" />
+        <ChiffreCle valeur={duJour} libelle="pour aujourd'hui" ton="attention" />
+        <ChiffreCle valeur={confiees.length} libelle="confiées à d'autres" />
       </div>
       {recherche.message ? (
         <p
@@ -61,6 +82,23 @@ export default async function PageTaches({ searchParams }: Props) {
         </p>
       ) : null}
 
+      <Card>
+        <CardHeader>
+          <CardTitle>À faire</CardTitle>
+          <CardDescription>Vos tâches ouvertes, les plus urgentes en haut.</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <ListeTaches
+            taches={miennes}
+            libelle="Mes tâches à faire"
+            retour="/taches"
+            action={changerStatutTacheAction}
+            peutGerer
+            vide="Aucune tâche ouverte : tout est à jour."
+          />
+        </CardContent>
+      </Card>
+
       <Card id="nouvelle-tache" className="scroll-mt-24">
         <CardHeader>
           <CardTitle>Nouvelle tâche</CardTitle>
@@ -76,22 +114,6 @@ export default async function PageTaches({ searchParams }: Props) {
             entites={utilisateur.entites}
             collaborateurs={collaborateurs}
             responsableParDefaut={utilisateur.id}
-          />
-        </CardContent>
-      </Card>
-
-      <Card>
-        <CardHeader>
-          <CardTitle>À faire</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <ListeTaches
-            taches={miennes}
-            libelle="Mes tâches à faire"
-            retour="/taches"
-            action={changerStatutTacheAction}
-            peutGerer
-            vide="Aucune tâche ouverte : tout est à jour."
           />
         </CardContent>
       </Card>

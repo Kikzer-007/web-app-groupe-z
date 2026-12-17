@@ -21,6 +21,17 @@ import type { Pipeline } from "@/lib/opportunites/service";
 
 const ICONES_ORIGINE = { regle: Workflow, recommandation: Share2, manuelle: PencilLine } as const;
 
+/** Intensité de la pastille de chaque colonne : plus on avance, plus elle est pleine. */
+const OPACITE_COLONNE: Partial<Record<OpportuniteStatut, number>> = {
+  detectee: 0.35,
+  proposee: 0.6,
+  offre_en_cours: 0.8,
+  signee: 1,
+};
+
+const total = (cartes: readonly CarteOpportunite[]) =>
+  cartes.reduce((somme, c) => somme + (c.montantEstime ?? 0), 0);
+
 type Action = (formData: FormData) => Promise<void>;
 
 /**
@@ -93,15 +104,32 @@ export function TableauPipeline({
             onDragLeave={() => setSurvolee((s) => (s === colonne.statut ? null : s))}
             onDrop={deposer(colonne.statut)}
             className={[
-              "bg-muted/40 flex min-h-40 flex-col gap-2 rounded-lg border p-2 transition-colors",
-              acceptable ? "border-dashed" : "border-border",
-              survolee === colonne.statut ? "bg-action/10 border-action" : "",
+              "flex min-h-48 flex-col gap-3 rounded-2xl bg-white/60 p-3 ring-1 transition-colors",
+              acceptable ? "ring-dashed ring-(--module-pipeline)" : "ring-transparent",
+              survolee === colonne.statut ? "bg-(--module-pipeline-teinte)" : "",
             ].join(" ")}
           >
-            <h2 id={`colonne-${colonne.statut}`} className="px-1 text-sm font-semibold">
-              {colonne.libelle}{" "}
-              <span className="text-muted-foreground font-normal">({colonne.cartes.length})</span>
-            </h2>
+            <div className="flex items-center justify-between gap-2 px-1">
+              <h2
+                id={`colonne-${colonne.statut}`}
+                className="flex items-center gap-2 text-sm font-semibold"
+              >
+                <span
+                  aria-hidden="true"
+                  className="size-2.5 rounded-full bg-(--module-pipeline)"
+                  style={{ opacity: OPACITE_COLONNE[colonne.statut] ?? 1 }}
+                />
+                {colonne.libelle}
+                <span className="bg-background text-muted-foreground rounded-full px-2 text-xs font-medium">
+                  {colonne.cartes.length}
+                </span>
+              </h2>
+              {total(colonne.cartes) > 0 ? (
+                <span className="text-muted-foreground text-xs">
+                  {formaterMontant(total(colonne.cartes), { devise: true })}
+                </span>
+              ) : null}
+            </div>
             <ul className="flex flex-col gap-2" aria-label={`Opportunités ${colonne.libelle}`}>
               {colonne.cartes.map((carte) => (
                 <li key={carte.id}>
@@ -124,7 +152,9 @@ export function TableauPipeline({
               ))}
             </ul>
             {colonne.cartes.length === 0 ? (
-              <p className="text-muted-foreground px-1 text-xs">Aucune opportunité.</p>
+              <p className="text-muted-foreground rounded-xl border border-dashed px-3 py-6 text-center text-xs">
+                Aucune opportunité.
+              </p>
             ) : null}
           </section>
         );
@@ -154,10 +184,10 @@ function Carte({
       onDragStart={onDragStart}
       onDragEnd={onDragEnd}
       aria-label={`${carte.client.nom} : ${carte.titre}`}
-      className={`bg-background space-y-1.5 rounded-md border border-l-4 p-2.5 text-sm shadow-xs ${entite.couleurBordure}`}
+      className="bg-background space-y-2 rounded-xl p-3.5 text-sm shadow-[0_1px_3px_rgba(0,0,0,0.08)] ring-1 ring-black/5 transition-shadow hover:shadow-md"
     >
       <p className="flex items-start justify-between gap-2">
-        <Link href={`/clients/${carte.client.id}`} className="font-medium underline">
+        <Link href={`/clients/${carte.client.id}`} className="font-medium hover:underline">
           {carte.client.nom}
         </Link>
         <span
@@ -171,9 +201,7 @@ function Carte({
       </p>
       <p>{carte.titre}</p>
       <p className="flex flex-wrap items-center gap-1.5">
-        <Badge variant="outline" className={`border-l-2 ${entite.couleurBordure}`}>
-          {carte.serviceLibelle}
-        </Badge>
+        <Badge variant="outline">{carte.serviceLibelle}</Badge>
         {carte.montantEstime !== null ? (
           <Badge variant="secondary">
             {formaterMontant(carte.montantEstime, { devise: true })}
@@ -181,7 +209,7 @@ function Carte({
         ) : null}
       </p>
       <p className="text-muted-foreground text-xs">
-        {carte.responsable} · depuis {carte.ageJours} j
+        {entite.libelle} · {carte.responsable} · depuis {carte.ageJours} j
         {carte.regle ? ` · règle « ${carte.regle} »` : ""}
         {carte.recommandePar ? ` · recommandée par ${carte.recommandePar}` : ""}
       </p>
@@ -207,7 +235,7 @@ export function MenuDeplacer({
   }
   return (
     <details className="group text-xs">
-      <summary className="hover:bg-muted inline-flex cursor-pointer items-center rounded-md border px-2 py-1 font-medium select-none">
+      <summary className="hover:bg-muted inline-flex cursor-pointer items-center rounded-full border px-3 py-1 font-medium select-none">
         Déplacer vers
         <span className="sr-only"> : {carte.titre}</span>
       </summary>

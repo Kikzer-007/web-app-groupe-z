@@ -46,7 +46,7 @@ export default async function PageRevue() {
     <section aria-labelledby="titre" className="space-y-6">
       <FilAdministration pages={[{ libelle: "Revue des accès" }]} />
       <div>
-        <h1 id="titre" className="text-2xl font-semibold">
+        <h1 id="titre" className="text-3xl">
           Revue des accès
         </h1>
         <p className="text-muted-foreground mt-1 text-sm">

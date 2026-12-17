@@ -65,7 +65,7 @@ export default async function PageCompetences({ searchParams }: Props) {
         <span aria-current="page">Compétences</span>
       </nav>
       <div>
-        <h1 id="titre" className="text-2xl font-semibold">
+        <h1 id="titre" className="text-3xl">
           Matrice des compétences
         </h1>
         <p className="text-muted-foreground mt-1 text-sm">

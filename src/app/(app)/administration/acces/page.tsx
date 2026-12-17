@@ -103,7 +103,7 @@ export default async function PageMatrice({ searchParams }: Props) {
     <section aria-labelledby="titre" className="space-y-6">
       <FilAdministration pages={[{ libelle: "Matrice des accès" }]} />
       <div>
-        <h1 id="titre" className="text-2xl font-semibold">
+        <h1 id="titre" className="text-3xl">
           Matrice des accès
         </h1>
         <p className="text-muted-foreground mt-1 text-sm">

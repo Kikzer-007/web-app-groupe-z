@@ -3,7 +3,9 @@ import { z } from "zod";
 import { FormulaireOpportunite } from "@/components/opportunites/formulaire-opportunite";
 import { MesRecommandations } from "@/components/opportunites/mes-recommandations";
 import { TableauPipeline } from "@/components/opportunites/tableau-pipeline";
-import { Button } from "@/components/ui/button";
+import { Plus, TrendingUp } from "lucide-react";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { EnTeteModule, couleursModule } from "@/components/ui/module";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
@@ -62,16 +64,23 @@ export default async function PagePipeline({ searchParams }: Props) {
   );
 
   return (
-    <section aria-labelledby="titre" className="space-y-6">
-      <div>
-        <h1 id="titre" className="text-2xl font-semibold">
-          Pipeline
-        </h1>
-        <p className="text-muted-foreground mt-1 text-sm">
-          Les opportunités de vos entités, détectées par les règles, saisies à la main ou
-          recommandées par un collègue. Déplacez une carte à la souris ou avec « Déplacer vers ».
-        </p>
-      </div>
+    <section
+      aria-labelledby="titre"
+      className="mx-auto max-w-7xl space-y-6"
+      style={couleursModule("pipeline")}
+    >
+      <EnTeteModule
+        module="pipeline"
+        icone={<TrendingUp />}
+        titre="Pipeline"
+        description="Les opportunités de vos entités : détectées par les règles, saisies à la main ou recommandées par un collègue. Glissez une carte d'une colonne à l'autre, ou utilisez « Déplacer vers »."
+        actions={
+          <a href="#nouvelle-opportunite" className={buttonVariants()}>
+            <Plus aria-hidden="true" />
+            Nouvelle opportunité
+          </a>
+        }
+      />
       {recherche.message ? (
         <p
           role="status"
@@ -93,7 +102,7 @@ export default async function PagePipeline({ searchParams }: Props) {
         method="get"
         action="/pipeline"
         aria-label="Filtres du pipeline"
-        className="flex flex-wrap items-end gap-2"
+        className="flex flex-wrap items-end gap-3 rounded-2xl bg-white p-4 shadow-[0_1px_2px_rgba(0,0,0,0.04)] ring-1 ring-black/5"
       >
         <div className="space-y-1">
           <Label htmlFor="filtre-entite">Entité</Label>
@@ -143,9 +152,7 @@ export default async function PagePipeline({ searchParams }: Props) {
             ))}
           </NativeSelect>
         </div>
-        <Button type="submit" variant="outline">
-          Filtrer
-        </Button>
+        <Button type="submit">Filtrer</Button>
       </form>
 
       <TableauPipeline
@@ -154,14 +161,14 @@ export default async function PagePipeline({ searchParams }: Props) {
         action={changerStatutOpportuniteAction}
       />
 
-      <details className="rounded-lg border">
-        <summary className="cursor-pointer px-3 py-2 text-sm font-medium">
+      <details className="rounded-2xl bg-white shadow-[0_1px_2px_rgba(0,0,0,0.04)] ring-1 ring-black/5">
+        <summary className="cursor-pointer px-5 py-3 text-sm font-medium">
           {LIBELLES_STATUT_OPPORTUNITE.perdue}s ({pipeline.perdues.length})
         </summary>
         {pipeline.perdues.length === 0 ? (
-          <p className="text-muted-foreground px-3 pb-3 text-sm">Aucune opportunité perdue.</p>
+          <p className="text-muted-foreground px-5 pb-4 text-sm">Aucune opportunité perdue.</p>
         ) : (
-          <ul className="divide-border divide-y px-3 pb-2" aria-label="Opportunités perdues">
+          <ul className="divide-border divide-y px-5 pb-3" aria-label="Opportunités perdues">
             {pipeline.perdues.map((c) => (
               <li
                 key={c.id}
@@ -192,7 +199,7 @@ export default async function PagePipeline({ searchParams }: Props) {
       </details>
 
       <div className="grid gap-6 lg:grid-cols-2">
-        <Card className="lg:col-span-2">
+        <Card id="nouvelle-opportunite" className="scroll-mt-24 lg:col-span-2">
           <CardHeader>
             <CardTitle>Nouvelle opportunité ou recommandation</CardTitle>
             <CardDescription>
