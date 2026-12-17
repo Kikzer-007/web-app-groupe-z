@@ -60,7 +60,7 @@ export default async function PageUtilisateurs({ searchParams }: Props) {
         <span aria-hidden="true"> / </span>
         <span aria-current="page">Collaborateurs</span>
       </nav>
-      <h1 id="titre" className="mt-2 text-2xl font-semibold">
+      <h1 id="titre" className="mt-2 text-3xl">
         Collaborateurs
       </h1>
       <p className="text-muted-foreground mt-2 text-sm">

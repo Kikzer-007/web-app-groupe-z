@@ -186,7 +186,7 @@ export default async function PageUtilisateur({ params, searchParams }: Props) {
         <span aria-current="page">{nomComplet}</span>
       </nav>
       <div>
-        <h1 id="titre" className="text-2xl font-semibold">
+        <h1 id="titre" className="text-3xl">
           {nomComplet}
           {fiche.superAdmin ? (
             <Badge variant="secondary" className="ml-3 align-middle">

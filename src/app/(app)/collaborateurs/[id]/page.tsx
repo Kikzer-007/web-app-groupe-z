@@ -186,7 +186,7 @@ export default async function PageCollaborateur({ params, searchParams }: Props)
         <span aria-current="page">{nom}</span>
       </nav>
       <div>
-        <h1 id="titre" className="text-2xl font-semibold">
+        <h1 id="titre" className="text-3xl">
           {nom}
           {fiche.statut !== "actif" ? (
             <Badge variant="outline" className="ml-3 align-middle">

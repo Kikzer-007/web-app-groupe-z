@@ -73,3 +73,67 @@ export function ActionRapide({
     </Link>
   );
 }
+
+/**
+ * En-tête d'un écran de module (refonte UX) : pastille, titre h1, phrase
+ * d'explication et actions à droite.
+ */
+export function EnTeteModule({
+  module,
+  icone,
+  titre,
+  description,
+  actions,
+}: {
+  module: Module;
+  icone: ReactNode;
+  titre: string;
+  description?: ReactNode;
+  actions?: ReactNode;
+}) {
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-4">
+      <div className="flex items-center gap-4">
+        <PastilleModule module={module} taille="lg">
+          {icone}
+        </PastilleModule>
+        <div>
+          <h1 id="titre" className="text-3xl">
+            {titre}
+          </h1>
+          {description ? (
+            <p className="text-muted-foreground mt-1 max-w-2xl text-sm">{description}</p>
+          ) : null}
+        </div>
+      </div>
+      {actions ? <div className="flex flex-wrap items-center gap-2">{actions}</div> : null}
+    </div>
+  );
+}
+
+/** Chiffre clé d'un écran : une valeur, un libellé, une couleur d'accent facultative. */
+export function ChiffreCle({
+  valeur,
+  libelle,
+  ton = "neutre",
+}: {
+  valeur: number;
+  libelle: string;
+  ton?: "neutre" | "alerte" | "attention" | "module";
+}) {
+  return (
+    <div className="rounded-2xl bg-white px-5 py-4 shadow-[0_1px_2px_rgba(0,0,0,0.04)] ring-1 ring-black/5">
+      <p
+        className={cn(
+          "font-heading text-3xl font-semibold",
+          ton === "alerte" && valeur > 0 && "text-danger",
+          ton === "attention" && valeur > 0 && "text-(--module-taches)",
+          ton === "module" && "text-(--m)",
+        )}
+      >
+        {valeur}
+      </p>
+      <p className="text-muted-foreground text-sm">{libelle}</p>
+    </div>
+  );
+}

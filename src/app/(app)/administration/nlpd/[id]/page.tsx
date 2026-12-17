@@ -81,7 +81,7 @@ export default async function PageDossierNlpd({
         <span aria-current="page">{dossier.numeroGroupe}</span>
       </nav>
       <div>
-        <h1 id="titre" className="flex flex-wrap items-center gap-3 text-2xl font-semibold">
+        <h1 id="titre" className="flex flex-wrap items-center gap-3 text-3xl">
           {dossier.nom}
           <Badge variant={dossier.statut === "efface" ? "destructive" : "secondary"}>
             {LIBELLES_STATUT_CLIENT[dossier.statut]}

@@ -40,7 +40,7 @@ export function FormulaireOpportunite({
   return (
     <form
       action={action}
-      className="border-border grid gap-3 rounded-lg border p-3 md:grid-cols-2 lg:grid-cols-4"
+      className="grid gap-4 md:grid-cols-2 lg:grid-cols-4"
       aria-label="Nouvelle opportunité"
     >
       <input type="hidden" name="retour" value={retour} />

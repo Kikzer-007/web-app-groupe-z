@@ -53,7 +53,7 @@ export default async function PageConservation({
         <span aria-current="page">Durées de conservation</span>
       </nav>
       <div>
-        <h1 id="titre" className="text-2xl font-semibold">
+        <h1 id="titre" className="text-3xl">
           Durées de conservation
         </h1>
         <p className="text-muted-foreground mt-1 text-sm">

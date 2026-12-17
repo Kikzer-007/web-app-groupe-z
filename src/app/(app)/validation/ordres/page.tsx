@@ -53,7 +53,7 @@ export default async function PageOrdres({ searchParams }: Props) {
         <span aria-current="page">Ordres externes</span>
       </nav>
       <div>
-        <h1 id="titre" className="text-2xl font-semibold">
+        <h1 id="titre" className="text-3xl">
           Ordres externes
         </h1>
         <p className="text-muted-foreground mt-1 text-sm">

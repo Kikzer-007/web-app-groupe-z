@@ -40,7 +40,7 @@ export default async function PageModules({ searchParams }: Props) {
     <section aria-labelledby="titre" className="space-y-6">
       <FilAdministration pages={[{ libelle: "Modules" }]} />
       <div>
-        <h1 id="titre" className="text-2xl font-semibold">
+        <h1 id="titre" className="text-3xl">
           Modules
         </h1>
         <p className="text-muted-foreground mt-1 text-sm">

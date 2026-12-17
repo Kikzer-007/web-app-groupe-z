@@ -10,10 +10,12 @@ import {
   CalendarClock,
   FolderCheck,
   ShieldCheck,
+  Settings,
   Users,
   Workflow,
 } from "lucide-react";
-import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import type { ReactNode } from "react";
+import { EnTeteModule, PastilleModule, couleursModule } from "@/components/ui/module";
 import { exiger } from "@/lib/authz";
 
 export const metadata: Metadata = { title: "Administration" };
@@ -33,235 +35,172 @@ export default async function PageAdministration() {
       where: { OR: [{ actif: false }, { roles: { none: { role: { actif: true } } } }] },
     }),
   ]);
+  const groupes: { titre: string; tuiles: Tuile[] }[] = [
+    {
+      titre: "Collaborateurs et accès",
+      tuiles: [
+        {
+          href: "/administration/utilisateurs",
+          icone: <Users />,
+          titre: "Collaborateurs",
+          texte: `${total} compte${total > 1 ? "s" : ""}, ${enAttente} en attente d'activation ou sans rôle. Rôle, activation et permissions individuelles.`,
+          alerte: enAttente > 0,
+        },
+        {
+          href: "/administration/acces",
+          icone: <Grid3x3 />,
+          titre: "Matrice des accès",
+          texte: "Qui a accès à quel module, à quel niveau et avec quelles exceptions.",
+        },
+        {
+          href: "/administration/revue",
+          icone: <ClipboardCheck />,
+          titre: "Revue des accès",
+          texte: "Export « qui a accès à quoi » et comptes sans connexion depuis 90 jours.",
+        },
+        ...(peutGererRoles
+          ? [
+              {
+                href: "/administration/roles",
+                icone: <KeyRound />,
+                titre: "Rôles",
+                texte: "Créer, dupliquer et ajuster les rôles : permissions, entités, périmètres.",
+              },
+              {
+                href: "/administration/modules",
+                icone: <Blocks />,
+                titre: "Modules",
+                texte: "Activer ou désactiver un module pour toute l'organisation.",
+              },
+            ]
+          : []),
+      ],
+    },
+    {
+      titre: "Paramètres métier",
+      tuiles: [
+        ...(peutGererReferentiels
+          ? [
+              {
+                href: "/administration/referentiels",
+                icone: <ListTree />,
+                titre: "Référentiels",
+                texte: "Équipes, prestations et niveaux de compétence.",
+              },
+            ]
+          : []),
+        ...(peutLireRegles
+          ? [
+              {
+                href: "/administration/regles",
+                icone: <Workflow />,
+                titre: "Règles d'automatisation",
+                texte:
+                  "Événements d'une entité qui créent tâches, alertes et opportunités chez une autre : activation, seuils, déclenchements.",
+              },
+            ]
+          : []),
+        ...(peutGererRubriques
+          ? [
+              {
+                href: "/administration/rubriques",
+                icone: <FolderCheck />,
+                titre: "Pièces du dossier permanent",
+                texte:
+                  "Liste des pièces que la fiduciaire suit pour chaque client : ordre, catégorie, rubriques retirées.",
+              },
+            ]
+          : []),
+        ...(peutLireOrdres
+          ? [
+              {
+                href: "/validation/ordres",
+                icone: <ArrowRightLeft />,
+                titre: "Ordres externes",
+                texte:
+                  "Écritures validées à destination d'Abacus ou de Zammad : en attente, prises en charge, confirmées, en échec.",
+              },
+            ]
+          : []),
+      ],
+    },
+    {
+      titre: "Protection des données",
+      tuiles: [
+        ...(peutExporter
+          ? [
+              {
+                href: "/administration/nlpd",
+                icone: <ShieldCheck />,
+                titre: "nLPD",
+                texte:
+                  "Export des données d'un client (droit d'accès) et effacement avec aperçu de ce qui est effacé ou conservé.",
+              },
+            ]
+          : []),
+        ...(peutEffacer
+          ? [
+              {
+                href: "/administration/conservation",
+                icone: <CalendarClock />,
+                titre: "Durées de conservation",
+                texte: "Durée, base légale et point de départ par catégorie de document.",
+              },
+            ]
+          : []),
+      ],
+    },
+  ];
+
   return (
-    <section aria-labelledby="titre">
-      <h1 id="titre" className="text-2xl font-semibold">
-        Administration
-      </h1>
-      <p className="text-muted-foreground mt-2 text-sm">
-        Collaborateurs, rôles et permissions individuelles ; nLPD (export et effacement), durées de
-        conservation et règles d&apos;automatisation. La consultation du journal d&apos;audit arrive
-        en phase 2.
-      </p>
-      <ul className="mt-6 grid gap-4 sm:grid-cols-2" aria-label="Modules d'administration">
-        <li>
-          <Link
-            href="/administration/utilisateurs"
-            className="focus-visible:ring-ring block rounded-xl focus-visible:ring-2 focus-visible:outline-none"
-          >
-            <Card className="hover:bg-muted/50 h-full transition-colors">
-              <CardHeader>
-                <CardTitle className="flex items-center gap-2">
-                  <Users className="size-4" aria-hidden="true" />
-                  Collaborateurs
-                </CardTitle>
-                <CardDescription>
-                  {total} compte{total > 1 ? "s" : ""}, {enAttente} en attente d&apos;activation ou
-                  sans rôle. Rôle, activation et permissions individuelles.
-                </CardDescription>
-              </CardHeader>
-            </Card>
-          </Link>
-        </li>
-        <li>
-          <Link
-            href="/administration/acces"
-            className="focus-visible:ring-ring block rounded-xl focus-visible:ring-2 focus-visible:outline-none"
-          >
-            <Card className="hover:bg-muted/50 h-full transition-colors">
-              <CardHeader>
-                <CardTitle className="flex items-center gap-2">
-                  <Grid3x3 className="size-4" aria-hidden="true" />
-                  Matrice des accès
-                </CardTitle>
-                <CardDescription>
-                  Qui a accès à quel module, à quel niveau et avec quelles exceptions.
-                </CardDescription>
-              </CardHeader>
-            </Card>
-          </Link>
-        </li>
-        <li>
-          <Link
-            href="/administration/revue"
-            className="focus-visible:ring-ring block rounded-xl focus-visible:ring-2 focus-visible:outline-none"
-          >
-            <Card className="hover:bg-muted/50 h-full transition-colors">
-              <CardHeader>
-                <CardTitle className="flex items-center gap-2">
-                  <ClipboardCheck className="size-4" aria-hidden="true" />
-                  Revue des accès
-                </CardTitle>
-                <CardDescription>
-                  Export « qui a accès à quoi » et comptes sans connexion depuis 90 jours.
-                </CardDescription>
-              </CardHeader>
-            </Card>
-          </Link>
-        </li>
-        {peutGererRoles ? (
-          <li>
-            <Link
-              href="/administration/roles"
-              className="focus-visible:ring-ring block rounded-xl focus-visible:ring-2 focus-visible:outline-none"
-            >
-              <Card className="hover:bg-muted/50 h-full transition-colors">
-                <CardHeader>
-                  <CardTitle className="flex items-center gap-2">
-                    <KeyRound className="size-4" aria-hidden="true" />
-                    Rôles
-                  </CardTitle>
-                  <CardDescription>
-                    Créer, dupliquer et ajuster les rôles : permissions, entités, périmètres.
-                  </CardDescription>
-                </CardHeader>
-              </Card>
-            </Link>
-          </li>
-        ) : null}
-        {peutGererRoles ? (
-          <li>
-            <Link
-              href="/administration/modules"
-              className="focus-visible:ring-ring block rounded-xl focus-visible:ring-2 focus-visible:outline-none"
-            >
-              <Card className="hover:bg-muted/50 h-full transition-colors">
-                <CardHeader>
-                  <CardTitle className="flex items-center gap-2">
-                    <Blocks className="size-4" aria-hidden="true" />
-                    Modules
-                  </CardTitle>
-                  <CardDescription>
-                    Activer ou désactiver un module pour toute l&apos;organisation.
-                  </CardDescription>
-                </CardHeader>
-              </Card>
-            </Link>
-          </li>
-        ) : null}
-        {peutGererReferentiels ? (
-          <li>
-            <Link
-              href="/administration/referentiels"
-              className="focus-visible:ring-ring block rounded-xl focus-visible:ring-2 focus-visible:outline-none"
-            >
-              <Card className="hover:bg-muted/50 h-full transition-colors">
-                <CardHeader>
-                  <CardTitle className="flex items-center gap-2">
-                    <ListTree className="size-4" aria-hidden="true" />
-                    Référentiels
-                  </CardTitle>
-                  <CardDescription>Équipes, prestations et niveaux de compétence.</CardDescription>
-                </CardHeader>
-              </Card>
-            </Link>
-          </li>
-        ) : null}
-        {peutLireRegles ? (
-          <li>
-            <Link
-              href="/administration/regles"
-              className="focus-visible:ring-ring block rounded-xl focus-visible:ring-2 focus-visible:outline-none"
-            >
-              <Card className="hover:bg-muted/50 h-full transition-colors">
-                <CardHeader>
-                  <CardTitle className="flex items-center gap-2">
-                    <Workflow className="size-4" aria-hidden="true" />
-                    Règles d&apos;automatisation
-                  </CardTitle>
-                  <CardDescription>
-                    Événements d&apos;une entité qui créent tâches, alertes et opportunités chez une
-                    autre : activation, seuils, déclenchements.
-                  </CardDescription>
-                </CardHeader>
-              </Card>
-            </Link>
-          </li>
-        ) : null}
-        {peutGererRubriques ? (
-          <li>
-            <Link
-              href="/administration/rubriques"
-              className="focus-visible:ring-ring block rounded-xl focus-visible:ring-2 focus-visible:outline-none"
-            >
-              <Card className="hover:bg-muted/50 h-full transition-colors">
-                <CardHeader>
-                  <CardTitle className="flex items-center gap-2">
-                    <FolderCheck className="size-4" aria-hidden="true" />
-                    Pièces du dossier permanent
-                  </CardTitle>
-                  <CardDescription>
-                    Liste des pièces que la fiduciaire suit pour chaque client : ordre, catégorie,
-                    rubriques retirées.
-                  </CardDescription>
-                </CardHeader>
-              </Card>
-            </Link>
-          </li>
-        ) : null}
-        {peutLireOrdres ? (
-          <li>
-            <Link
-              href="/validation/ordres"
-              className="focus-visible:ring-ring block rounded-xl focus-visible:ring-2 focus-visible:outline-none"
-            >
-              <Card className="hover:bg-muted/50 h-full transition-colors">
-                <CardHeader>
-                  <CardTitle className="flex items-center gap-2">
-                    <ArrowRightLeft className="size-4" aria-hidden="true" />
-                    Ordres externes
-                  </CardTitle>
-                  <CardDescription>
-                    Écritures validées à destination d&apos;Abacus ou de Zammad : en attente, prises
-                    en charge, confirmées, en échec, avec la réponse du système maître.
-                  </CardDescription>
-                </CardHeader>
-              </Card>
-            </Link>
-          </li>
-        ) : null}
-        {peutExporter ? (
-          <li>
-            <Link
-              href="/administration/nlpd"
-              className="focus-visible:ring-ring block rounded-xl focus-visible:ring-2 focus-visible:outline-none"
-            >
-              <Card className="hover:bg-muted/50 h-full transition-colors">
-                <CardHeader>
-                  <CardTitle className="flex items-center gap-2">
-                    <ShieldCheck className="size-4" aria-hidden="true" />
-                    nLPD
-                  </CardTitle>
-                  <CardDescription>
-                    Export des données d&apos;un client (droit d&apos;accès) et effacement avec
-                    aperçu de ce qui est effacé ou conservé.
-                  </CardDescription>
-                </CardHeader>
-              </Card>
-            </Link>
-          </li>
-        ) : null}
-        {peutEffacer ? (
-          <li>
-            <Link
-              href="/administration/conservation"
-              className="focus-visible:ring-ring block rounded-xl focus-visible:ring-2 focus-visible:outline-none"
-            >
-              <Card className="hover:bg-muted/50 h-full transition-colors">
-                <CardHeader>
-                  <CardTitle className="flex items-center gap-2">
-                    <CalendarClock className="size-4" aria-hidden="true" />
-                    Durées de conservation
-                  </CardTitle>
-                  <CardDescription>
-                    Durée, base légale et point de départ par catégorie de document.
-                  </CardDescription>
-                </CardHeader>
-              </Card>
-            </Link>
-          </li>
-        ) : null}
+    <section
+      aria-labelledby="titre"
+      className="mx-auto max-w-6xl space-y-8"
+      style={couleursModule("gestion")}
+    >
+      <EnTeteModule
+        module="gestion"
+        icone={<Settings />}
+        titre="Administration"
+        description="Collaborateurs, rôles et accès ; paramètres métier ; protection des données. Choisissez ce que vous voulez régler."
+      />
+      <ul className="space-y-8" aria-label="Modules d'administration">
+        {groupes
+          .filter((g) => g.tuiles.length > 0)
+          .map((g) => (
+            <li key={g.titre} className="space-y-3">
+              <h2 className="text-muted-foreground text-sm font-semibold tracking-wide uppercase">
+                {g.titre}
+              </h2>
+              <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3" aria-label={g.titre}>
+                {g.tuiles.map((t) => (
+                  <li key={t.href}>
+                    <Link
+                      href={t.href}
+                      className="group flex h-full gap-4 rounded-2xl bg-white p-5 shadow-[0_1px_2px_rgba(0,0,0,0.04)] ring-1 ring-black/5 transition hover:shadow-md hover:ring-(--m) focus-visible:ring-2 focus-visible:ring-(--ring) focus-visible:outline-none"
+                    >
+                      <PastilleModule module="gestion">{t.icone}</PastilleModule>
+                      <span className="min-w-0 space-y-1">
+                        <span className="font-heading flex items-center gap-2 font-semibold">
+                          {t.titre}
+                          {t.alerte ? (
+                            <span
+                              aria-hidden="true"
+                              className="size-2 rounded-full bg-(--module-taches)"
+                            />
+                          ) : null}
+                        </span>
+                        <span className="text-muted-foreground block text-sm">{t.texte}</span>
+                      </span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </li>
+          ))}
       </ul>
     </section>
   );
 }
+
+type Tuile = { href: string; icone: ReactNode; titre: string; texte: string; alerte?: boolean };

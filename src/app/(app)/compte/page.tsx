@@ -30,7 +30,7 @@ export default async function PageMonCompte({ searchParams }: Props) {
   const local = utilisateur.methodeConnexion === "local";
   return (
     <section aria-labelledby="titre" className="max-w-2xl space-y-6">
-      <h1 id="titre" className="text-2xl font-semibold">
+      <h1 id="titre" className="text-3xl">
         Mon compte
       </h1>
       <Retours message={message} erreur={erreur} />
