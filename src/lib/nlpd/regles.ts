@@ -123,6 +123,9 @@ export const TABLES_EFFACEES = [
   "mandat_membre",
   // Processus lancés sur les mandats (FMS lot 2, étape 2.3).
   "processus",
+  // Heures saisies (FMS lot 2, étape 2.5) : détachées du client, gardées sans
+  // commentaire pour le temps de travail des collaborateurs.
+  "saisie_temps",
   // Contacts (FMS lot 1, étape 1.7) : les liens, et les contacts qui ne sont
   // plus liés à personne.
   "contact_client",
@@ -153,6 +156,7 @@ export const LIBELLES_TABLE: Readonly<Record<TableEffacee, string>> = {
   mandat_prestation: "Prestations des mandats",
   mandat_membre: "Équipes des mandats",
   processus: "Processus des mandats",
+  saisie_temps: "Heures saisies (détachées du client, sans commentaire)",
   contact_client: "Liens avec les contacts",
   contact: "Contacts sans autre client",
 };

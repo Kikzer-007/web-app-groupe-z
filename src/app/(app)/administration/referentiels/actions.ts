@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import type { z } from "zod";
 import { avecAutorisation } from "@/lib/authz";
 import { lireFormulaire, schemaEquipe, schemaNiveau } from "@/lib/referentiels/schemas";
+import { schemaActivite } from "@/lib/temps/regles";
 
 /**
  * Référentiels (FMS lot 0, étape 0.6, écran 7) : équipes et niveaux de
@@ -82,5 +83,16 @@ export async function enregistrerNiveau(formData: FormData): Promise<void> {
     return saisie.id
       ? db.niveauCompetence.update({ where: { id: saisie.id }, data: donnees })
       : db.niveauCompetence.create({ data: { code: saisie.code, ...donnees } });
+  });
+}
+
+/** Activités internes (FMS lot 2, étape 2.5) : temps sans client. */
+export async function enregistrerActivite(formData: FormData): Promise<void> {
+  const saisie = lire(schemaActivite, formData, "activites");
+  await executer("activites", "Ce code est déjà pris.", async ({ db }) => {
+    const donnees = { libelle: saisie.libelle, ordre: saisie.ordre, actif: saisie.actif };
+    return saisie.id
+      ? db.activiteInterne.update({ where: { id: saisie.id }, data: donnees })
+      : db.activiteInterne.create({ data: { code: saisie.code, ...donnees } });
   });
 }

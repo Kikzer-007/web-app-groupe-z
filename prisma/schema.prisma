@@ -60,6 +60,7 @@ model Entite {
   opportunites            Opportunite[]
   echeances               Echeance[]
   modelesProcessus        ModeleProcessus[]
+  saisiesTemps            SaisieTemps[]
   demandesPiece           DemandePiece[]
   elementsValidation      ElementValidation[]
   ordresExternes          OrdreExterne[]
@@ -265,6 +266,8 @@ model Utilisateur {
   dependancesCreees          TacheDependance[]       @relation("TacheDependanceCreePar")
   commentairesTaches         TacheCommentaire[]      @relation("TacheCommentaireAuteur")
   processusLances            Processus[]             @relation("ProcessusLancePar")
+  saisiesTemps               SaisieTemps[]           @relation("SaisieTempsCollaborateur")
+  saisiesTempsValidees       SaisieTemps[]           @relation("SaisieTempsValidePar")
   documentsDeposes           Document[]
   consentementsEnregistres   Consentement[]
   effacementsDemandes        EffacementClient[]
@@ -482,6 +485,7 @@ model Client {
   echeances            Echeance[]
   demandesPiece        DemandePiece[]
   elementsValidation   ElementValidation[]
+  saisiesTemps         SaisieTemps[]
   ordresExternes       OrdreExterne[]
   donneesEntreprise    DonneesEntreprise?
   affiliations         AffiliationSociale[]
@@ -746,6 +750,7 @@ model Tache {
   bloqueePar    TacheDependance[]   @relation("TacheBloquee")
   debloque      TacheDependance[]   @relation("TacheBloquante")
   commentaires  TacheCommentaire[]
+  saisiesTemps  SaisieTemps[]
 
   @@unique([processusId, etapeId])
   @@index([responsableId, statut, echeance])
@@ -1743,6 +1748,7 @@ model Prestation {
   correspondances   CorrespondanceService[]
   modelesProcessus  ModeleProcessus[]       @relation("ModeleProcessusPrestation")
   etapesProcessus   ModeleEtape[]           @relation("ModeleEtapePrestation")
+  saisiesTemps      SaisieTemps[]
 
   @@index([entiteId, actif, ordre])
   @@map("prestation")
@@ -1993,15 +1999,16 @@ model Mandat {
   createdAt            DateTime              @default(now()) @map("created_at")
   updatedAt            DateTime              @updatedAt @map("updated_at")
 
-  client      Client             @relation(fields: [clientId], references: [id], onDelete: Cascade)
-  entite      Entite             @relation(fields: [entiteId], references: [id], onDelete: Restrict)
-  creePar     Utilisateur?       @relation("MandatCreePar", fields: [creeParId], references: [id], onDelete: SetNull)
-  modifiePar  Utilisateur?       @relation("MandatModifiePar", fields: [modifieParId], references: [id], onDelete: SetNull)
-  prestations MandatPrestation[]
-  membres     MandatMembre[]
-  taches      Tache[]
-  echeances   Echeance[]
-  processus   Processus[]
+  client       Client             @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  entite       Entite             @relation(fields: [entiteId], references: [id], onDelete: Restrict)
+  creePar      Utilisateur?       @relation("MandatCreePar", fields: [creeParId], references: [id], onDelete: SetNull)
+  modifiePar   Utilisateur?       @relation("MandatModifiePar", fields: [modifieParId], references: [id], onDelete: SetNull)
+  prestations  MandatPrestation[]
+  membres      MandatMembre[]
+  taches       Tache[]
+  echeances    Echeance[]
+  processus    Processus[]
+  saisiesTemps SaisieTemps[]
 
   @@index([clientId])
   @@index([entiteId, statut])
@@ -2222,4 +2229,69 @@ model Processus {
   @@unique([modeleId, mandatId, periode])
   @@index([mandatId])
   @@map("processus")
+}
+
+enum StatutTemps {
+  brouillon
+  soumis
+  valide
+  refuse
+}
+
+/// Activités internes (FMS lot 2, étape 2.5) : temps passé sans client
+/// (formation, administration…). Les absences n'en sont pas. Référentiels.
+model ActiviteInterne {
+  id        String   @id @default(uuid(7))
+  code      String   @unique
+  libelle   String
+  ordre     Int      @default(0)
+  actif     Boolean  @default(true)
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  saisies SaisieTemps[]
+
+  @@map("activite_interne")
+}
+
+/// Temps saisi par un collaborateur pour un jour (FMS lot 2, étape 2.5) : au
+/// quart d'heure, sur un client (mandat, tâche, prestation facultatifs) ou sur
+/// une activité interne. Contrôles en base (migration 20261218190000_temps).
+model SaisieTemps {
+  id            String      @id @default(uuid(7))
+  utilisateurId String      @map("utilisateur_id")
+  date          DateTime    @db.Date
+  minutes       Int
+  entiteId      String      @map("entite_id")
+  clientId      String?     @map("client_id")
+  mandatId      String?     @map("mandat_id")
+  tacheId       String?     @map("tache_id")
+  prestationId  String?     @map("prestation_id")
+  activiteId    String?     @map("activite_id")
+  /// Client effacé (nLPD) : les heures restent, sans le client ni le commentaire.
+  clientEfface  Boolean     @default(false) @map("client_efface")
+  facturable    Boolean     @default(false)
+  commentaire   String?
+  statut        StatutTemps @default(brouillon)
+  soumisLe      DateTime?   @map("soumis_le")
+  motifRefus    String?     @map("motif_refus")
+  valideParId   String?     @map("valide_par_id")
+  valideLe      DateTime?   @map("valide_le")
+  createdAt     DateTime    @default(now()) @map("created_at")
+  updatedAt     DateTime    @updatedAt @map("updated_at")
+
+  utilisateur Utilisateur      @relation("SaisieTempsCollaborateur", fields: [utilisateurId], references: [id], onDelete: Restrict)
+  entite      Entite           @relation(fields: [entiteId], references: [id], onDelete: Restrict)
+  client      Client?          @relation(fields: [clientId], references: [id], onDelete: SetNull)
+  mandat      Mandat?          @relation(fields: [mandatId], references: [id], onDelete: SetNull)
+  tache       Tache?           @relation(fields: [tacheId], references: [id], onDelete: SetNull)
+  prestation  Prestation?      @relation(fields: [prestationId], references: [id], onDelete: Restrict)
+  activite    ActiviteInterne? @relation(fields: [activiteId], references: [id], onDelete: Restrict)
+  validePar   Utilisateur?     @relation("SaisieTempsValidePar", fields: [valideParId], references: [id], onDelete: SetNull)
+
+  @@index([utilisateurId, date])
+  @@index([mandatId])
+  @@index([clientId])
+  @@index([tacheId])
+  @@map("saisie_temps")
 }

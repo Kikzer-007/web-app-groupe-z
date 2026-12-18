@@ -600,3 +600,30 @@ Réponses du 15.12.2026 aux questions sur la saisie des prestations réelles (L1
 - **Sans auteur** : un processus lancé par le cron est marqué `automatique` (« Lancé automatiquement » sur la fiche du mandat) ; ses tâches n'ont pas de créateur, ce que la contrainte d'origine des tâches admet désormais pour une tâche de processus (« Processus » dans l'export des tâches). Les tâches vont au membre qui a le rôle de l'étape, sinon au responsable du mandat, sinon au premier membre ; un mandat sans équipe est ignoré.
 - **Avancement** (`/processus`, menu « Avancement » sous Mandats, permission `mandat.consulter`) : pour un modèle, une ligne par mandat et période, une colonne par étape, une pastille par état (fait, en cours, à faire, en retard, chez le client, en attente, annulée, non prévue), avec symbole et texte pour lecteur d'écran ; chaque pastille ouvre la tâche. Filtres : modèle, période, responsable du mandat, en retard seulement, terminés et annulés compris (en cours par défaut). Visible comme le mandat (RLS) : un collègue de l'entité lit la ligne, une autre entité non.
 - **Export** `/api/processus/export` (permission `tache.exporter`, journalisé) : mêmes filtres ; client, mandat, période, statut, responsable, étapes faites et prévues, puis l'état et l'échéance de chaque étape.
+
+## 18.12.2026 — FMS lot 2, étape 2.5 : saisie du temps
+
+- **Réponses de la direction (18.12.2026)** :
+  - **L2-2** : le temps est obligatoire d'abord pour la fiduciaire, les autres entités ensuite. `temps.saisir` est donnée aux rôles fiduciaire et direction ; les autres rôles la recevront par l'écran des rôles.
+  - **L2-3** : un mois reste ouvert jusqu'au 5 du mois suivant ; la direction le verrouille ensuite (étape 2.6).
+  - **L2-4** : quatre activités internes au départ (Formation, Administration interne, Séances internes, Développement commercial). Elles se tiennent dans Référentiels. Les vacances et la maladie sont des absences, pas des activités.
+  - **L2-8** : chacun voit ses heures ; le responsable du mandat voit celles du mandat, la direction (`temps.consulter`) celles de ses entités.
+- **Module « Temps »** (migration `20261218190000_temps`) :
+  - Tables `activite_interne` et `saisie_temps`, avec RLS, politique de module et journal (le commentaire, qui peut nommer le client, est masqué dans le journal).
+  - Une saisie porte sur une journée et un objet : un client (avec mandat, tâche ou prestation facultatifs) ou une activité interne, jamais les deux. Elle compte en minutes, au quart d'heure.
+  - La tâche donne le client, le mandat et l'entité ; le mandat donne le client et l'entité. Une activité interne n'est jamais facturable.
+- **Contrôles en base** :
+  - Jours ouverts : au plus tard le dimanche de la semaine en cours ; au plus tôt le 1er du mois, ou du mois précédent jusqu'au 5 (heure de Zurich).
+  - 24 heures au plus par personne et par jour, vérifié en fin de transaction pour qu'une grille entière s'enregistre.
+  - Une saisie soumise ou validée ne se modifie ni ne se supprime. L'auteur ne peut que soumettre, retirer sa soumission ou reprendre un refus, qui redevient alors un brouillon. Valider et refuser arrivent à l'étape 2.6.
+  - Une saisie reste à son auteur : personne ne saisit pour un autre.
+- **Ma semaine** (`/temps`, menu « Ma semaine ») :
+  - Une grille par semaine ISO : une ligne par client, mandat, tâche ou activité, une colonne par jour. Les heures se saisissent en décimal ou en h:mm (« 1,5 », « 1:30 »).
+  - Lignes ajoutées depuis ses mandats (et leurs prestations réalisées par nous), un numéro de client, ou une activité ; « Reprendre les lignes de la semaine précédente ».
+  - Totaux par ligne, par jour et par semaine.
+  - « Enregistrer et soumettre la semaine » soumet les brouillons ; « Retirer la soumission » permet de corriger avant validation. Les cellules soumises, validées ou fermées s'affichent en lecture seule.
+- **Depuis une tâche** : la fiche d'une tâche montre mes heures sur la tâche face au temps prévu. Le bouton « Saisir du temps » ajoute du temps au jour choisi, cumulé avec ce qui est déjà saisi.
+- **nLPD** : à l'effacement d'un client, ses heures sont détachées du client, du mandat, de la tâche, de la prestation et du commentaire, mais gardées comme temps de travail du collaborateur (`client_efface`). L'export nLPD les contient.
+- **Plus tard** :
+  - Étape 2.6 : validation et refus par le responsable du mandat ou la direction, verrouillage du mois (`periode_temps`), heures sur la fiche mandat, export CSV et Excel des temps (`temps.exporter`).
+  - Lot 3 : valorisation des heures en francs.
