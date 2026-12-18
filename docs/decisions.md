@@ -572,3 +572,11 @@ Réponses du 15.12.2026 aux questions sur la saisie des prestations réelles (L1
 - **Durée prévue** (`duree_prevue_minutes`, multiple de 15 contrôlé en base) : saisie en heures (« 1,5 », « 1:30 », « 45 min ») à la création et sur la fiche ; affichée dans les listes et exportée en heures.
 - **Fiche d'une tâche** (`/taches/[id]`) : statut et transitions, détail, commentaires, modification et réassignation (responsable possible : compte actif visible qui détient `tache.gerer`), dépendances (« Bloquée par », « Débloque »). Les titres de tâche deviennent des liens partout (Mes tâches, fiche client, fiche mandat, accueil).
 - Les colonnes `processus_id` et `etape_id` prévues au plan arrivent avec les processus (étape 2.3).
+
+## 18.12.2026 — FMS lot 2, étape 2.2 : vues de « Mes tâches »
+
+- **Quatre vues** : liste (inchangée sans filtre), **tableau** (colonnes à faire, en cours, chez le client, en attente, terminées des 14 derniers jours ; glisser-déposer et menu « Déplacer vers » comme le pipeline, la colonne « En attente » n'accepte rien), **par personne** (tâches non closes, en retard, chez le client, en attente, et temps prévu en heures : en retard, par semaine d'échéance sur 4 semaines, sans échéance ; chaque nom ouvre la liste de ses tâches), **calendrier** (mois, tâches à leur échéance).
+- **Vue mémorisée** dans un cookie (`taches_vue`, un an) posé par `/api/taches/vue`, qui renvoie ensuite vers `/taches` avec les mêmes filtres (un composant serveur ne peut pas écrire de cookie).
+- **Filtres communs** (URL, sans JavaScript) : tâches (les miennes, confiées à d'autres, mon équipe, toutes celles que je vois), responsable, entité, statut (non closes par défaut), n° client, n° mandat, en retard seulement. Le filtre « processus » viendra avec les processus (2.3).
+- **Mon équipe** : responsables et membres des équipes dont je suis membre ou responsable (référentiel des équipes du lot 0), moi compris. « Par personne » regarde l'équipe par défaut. Partout la RLS borne le résultat : la tâche personnelle (sans client) d'un collègue reste invisible.
+- **Export** : le menu « Exporter » transmet la vue et les filtres ; sans filtre, l'export reste celui de l'étape 2.0 (mes tâches et celles confiées, non closes). L'ancien paramètre `vue=toutes` de l'export disparaît (remplacé par le filtre de statut).
