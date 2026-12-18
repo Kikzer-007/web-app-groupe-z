@@ -25,6 +25,7 @@ export type ElementMenu = {
     | "validation"
     | "rubriques"
     | "referentiels"
+    | "processus"
     | "collaborateurs"
     | "mandats"
     | "acces";
@@ -108,6 +109,14 @@ export function construireMenu(acteur: Acteur): SectionMenu[] {
       href: "/administration/referentiels",
       libelle: "Référentiels",
       icone: "referentiels",
+    });
+  }
+  if (decider(acteur, "processus.gerer").ok) {
+    // FMS lot 2, étape 2.3 : modèles de processus (direction).
+    gestion.push({
+      href: "/administration/processus",
+      libelle: "Modèles de processus",
+      icone: "processus",
     });
   }
   if (decider(acteur, "acces.interne").ok) {

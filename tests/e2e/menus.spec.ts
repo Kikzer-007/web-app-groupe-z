@@ -105,6 +105,7 @@ test("la direction voit les trois entités, le journal, les règles et les pièc
     "Règles d'automatisation",
     "Pièces du dossier permanent",
     "Référentiels",
+    "Modèles de processus",
   ]);
 });
 

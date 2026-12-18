@@ -55,7 +55,15 @@ import {
 } from "@/lib/mandats/service";
 import { cn } from "@/lib/utils";
 import { LIBELLES_STATUT_ECHEANCE, LIBELLES_TYPE_ECHEANCE } from "@/lib/echeances/regles";
-import { LIBELLES_STATUT_TACHE } from "@/lib/taches/regles";
+import { aujourdhuiUtc, LIBELLES_STATUT_TACHE } from "@/lib/taches/regles";
+import { ProcessusMandat, type Apercu } from "@/components/processus/processus-mandat";
+import type { UtilisateurConnecte } from "@/lib/auth/session";
+import {
+  chargerModelesLancables,
+  chargerProcessusMandat,
+  lire,
+  previsualiserLancement,
+} from "@/lib/processus/service";
 import {
   ajouterMembre,
   ajouterPrestation,
@@ -81,6 +89,11 @@ const LIBELLES_ONGLET: Record<Onglet, string> = {
 
 const schemaParams = z.object({ id: z.uuid() });
 const schemaRecherche = z.object({ onglet: z.enum(ONGLETS).catch("apercu") });
+/** Lancement d'un processus (onglet suivi) : modèle choisi, puis période. */
+const schemaLancer = z.object({
+  lancer: z.uuid().optional().catch(undefined),
+  periode: z.string().max(10).optional().catch(undefined),
+});
 
 type Props = {
   params: Promise<{ id: string }>;
@@ -203,6 +216,13 @@ export default async function PageMandat({ params, searchParams }: Props) {
     onglet === "historique" ? chargerHistoriqueMandat(db, mandat.id) : [],
   ]);
   const suivi = onglet === "suivi" ? await chargerSuiviMandat(db, mandat.id) : null;
+  // FMS lot 2, étape 2.3 : miroir de app_processus_lancable.
+  const peutLancer =
+    a("processus.lancer") && !termine && mandat.statut !== "suspendu" && (estMembre || tout);
+  const processus =
+    onglet === "suivi"
+      ? await chargerProcessusOnglet(utilisateur, mandat, schemaLancer.parse(recherche), peutLancer)
+      : null;
 
   return (
     <section aria-labelledby="titre" className="mx-auto max-w-6xl space-y-6">
@@ -301,6 +321,26 @@ export default async function PageMandat({ params, searchParams }: Props) {
       ) : null}
       {onglet === "equipe" ? (
         <Equipe mandat={mandat} peutAttribuer={peutAttribuer} collaborateurs={collaborateurs} />
+      ) : null}
+      {processus ? (
+        <ProcessusMandat
+          mandatId={mandat.id}
+          peutLancer={peutLancer}
+          aujourdhui={processus.aujourdhui}
+          processus={processus.lances}
+          modeles={processus.modeles}
+          choix={processus.choix}
+          apercu={processus.apercu}
+          personnes={
+            new Map<string, { prenom: string; nom: string }>([
+              [utilisateur.id, { prenom: utilisateur.prenom, nom: utilisateur.nom }],
+              ...mandat.membres.map((m): [string, { prenom: string; nom: string }] => [
+                m.utilisateurId,
+                m.utilisateur,
+              ]),
+            ])
+          }
+        />
       ) : null}
       {suivi ? <Suivi suivi={suivi} clientId={mandat.client.id} /> : null}
       {onglet === "historique" ? <Historique lignes={historique} /> : null}
@@ -949,6 +989,40 @@ function Historique({ lignes }: { lignes: Awaited<ReturnType<typeof chargerHisto
       </CardContent>
     </Card>
   );
+}
+
+/** Processus du mandat, modèles lançables, et aperçu du lancement demandé. */
+async function chargerProcessusOnglet(
+  utilisateur: UtilisateurConnecte,
+  mandat: FicheMandat,
+  demande: z.infer<typeof schemaLancer>,
+  peutLancer: boolean,
+) {
+  const aujourdhui = aujourdhuiUtc();
+  return lire(utilisateur, async (tx) => {
+    const lances = await chargerProcessusMandat(tx, mandat.id);
+    const modeles = peutLancer ? await chargerModelesLancables(tx, mandat.entiteId) : [];
+    const choix = modeles.find((m) => m.id === demande.lancer) ?? null;
+    let apercu: Apercu | null = null;
+    if (choix && demande.periode) {
+      const resultat = await previsualiserLancement(
+        tx,
+        utilisateur,
+        { mandatId: mandat.id, modeleId: choix.id, periode: demande.periode },
+        aujourdhui,
+      );
+      apercu = resultat.ok
+        ? {
+            ok: true,
+            modeleId: choix.id,
+            periode: demande.periode,
+            taches: resultat.plan.taches,
+            ignorees: resultat.plan.ignorees,
+          }
+        : resultat;
+    }
+    return { aujourdhui, lances, modeles, choix, apercu };
+  });
 }
 
 function Suivi({

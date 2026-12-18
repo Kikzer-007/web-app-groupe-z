@@ -225,6 +225,11 @@ describe("écrans d'administration des accès", () => {
         tache: ["historique_taches"],
         tache_dependance: ["historique_taches"],
         tache_commentaire: ["historique_taches"],
+        // Processus (FMS lot 2, étape 2.3).
+        modele_processus: ["historique_taches"],
+        modele_etape: ["historique_taches"],
+        modele_etape_dependance: ["historique_taches"],
+        processus: ["historique_taches"],
         activite: ["historique_taches"],
         cout_horaire: ["collaborateurs"],
         declenchement_regle: ["regles", "evenements"],
@@ -232,7 +237,7 @@ describe("écrans d'administration des accès", () => {
         mandat_prestation: ["mandats"],
         mandat_membre: ["mandats"],
       });
-      expect(Object.keys(modules)).toHaveLength(28);
+      expect(Object.keys(modules)).toHaveLength(32);
       // Le socle reste lisible : clients, journal, administration.
       expect(modules).not.toHaveProperty("client");
       expect(modules).not.toHaveProperty("journal_audit");

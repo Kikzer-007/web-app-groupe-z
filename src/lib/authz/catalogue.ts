@@ -199,6 +199,16 @@ export const CATALOGUE_PERMISSIONS: Readonly<
   "activite.gerer": p("historique_taches", "modifier", "Gérer les activités"),
   "tache.gerer": p("historique_taches", "modifier", "Gérer les tâches"),
   "tache.exporter": p("historique_taches", "exporter", "Exporter les tâches (CSV, Excel)"),
+  "processus.gerer": p(
+    "historique_taches",
+    "administrer",
+    "Gérer les modèles de processus (étapes, rôles, délais)",
+  ),
+  "processus.lancer": p(
+    "historique_taches",
+    "creer",
+    "Lancer un processus sur un mandat (membres du mandat)",
+  ),
   "document.lire": p("documents", "consulter", "Consulter les documents"),
   "document.ecrire": p("documents", "creer", "Déposer des documents"),
   "document.supprimer": p("documents", "supprimer", "Supprimer des documents"),

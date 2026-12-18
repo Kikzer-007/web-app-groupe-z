@@ -1184,6 +1184,144 @@ export async function chargerMandatsFictifs(entites: Map<EntiteCode, string>) {
   }
 }
 
+/**
+ * Modèles de processus fictifs (FMS lot 2, étape 2.3) : exemples pour montrer
+ * le mécanisme, en attendant les vrais processus de la fiduciaire (L2-5),
+ * saisis dans Administration → Modèles de processus. Idempotent (par libellé).
+ */
+type EtapeFictive = {
+  titre: string;
+  role: "gestionnaire" | "collaborateur" | "controleur" | null;
+  delai: number;
+  heures: number;
+  apres?: readonly number[];
+  prestation?: string;
+};
+const MODELES_PROCESSUS_FICTIFS: readonly {
+  libelle: string;
+  description: string;
+  recurrence: "mensuelle" | "trimestrielle" | "annuelle";
+  prestation: string | null;
+  etapes: readonly EtapeFictive[];
+}[] = [
+  {
+    libelle: "Bouclement annuel (exemple)",
+    description: "Exemple fictif : des pièces du client à la remise des comptes annuels.",
+    recurrence: "annuelle",
+    prestation: "bouclement",
+    etapes: [
+      { titre: "Collecter les pièces de clôture", role: "collaborateur", delai: 10, heures: 2 },
+      {
+        titre: "Saisir les écritures de clôture",
+        role: "gestionnaire",
+        delai: 5,
+        heures: 6,
+        apres: [1],
+      },
+      {
+        titre: "Établir les comptes annuels",
+        role: "gestionnaire",
+        delai: 5,
+        heures: 4,
+        apres: [2],
+      },
+      { titre: "Contrôler le dossier", role: "controleur", delai: 3, heures: 1.5, apres: [3] },
+      { titre: "Remettre les comptes au client", role: null, delai: 2, heures: 1, apres: [4] },
+      {
+        titre: "Préparer la déclaration d'impôt de la société",
+        role: "gestionnaire",
+        delai: 10,
+        heures: 3,
+        apres: [5],
+        prestation: "conseil_fiscal",
+      },
+    ],
+  },
+  {
+    libelle: "Décompte TVA trimestriel (exemple)",
+    description: "Exemple fictif : contrôle, décompte et transmission à l'AFC.",
+    recurrence: "trimestrielle",
+    prestation: null,
+    etapes: [
+      {
+        titre: "Contrôler les écritures soumises à la TVA",
+        role: "collaborateur",
+        delai: 5,
+        heures: 1.5,
+      },
+      { titre: "Établir le décompte TVA", role: "gestionnaire", delai: 3, heures: 1, apres: [1] },
+      {
+        titre: "Valider et transmettre le décompte",
+        role: null,
+        delai: 2,
+        heures: 0.5,
+        apres: [2],
+      },
+    ],
+  },
+  {
+    libelle: "Salaires mensuels (exemple)",
+    description: "Exemple fictif : des variables du mois aux fiches de salaire.",
+    recurrence: "mensuelle",
+    prestation: "salaires",
+    etapes: [
+      { titre: "Recevoir les variables du mois", role: "collaborateur", delai: 3, heures: 0.5 },
+      { titre: "Calculer les salaires", role: "collaborateur", delai: 2, heures: 2, apres: [1] },
+      { titre: "Contrôler les salaires", role: "controleur", delai: 1, heures: 0.5, apres: [2] },
+      {
+        titre: "Envoyer les fiches et l'ordre de paiement",
+        role: "collaborateur",
+        delai: 1,
+        heures: 0.5,
+        apres: [3],
+      },
+    ],
+  },
+];
+
+export async function chargerModelesProcessusFictifs(entites: Map<EntiteCode, string>) {
+  const entiteId = entites.get("fiduciaire")!;
+  const prestations = new Map(
+    (
+      await prisma.prestation.findMany({ where: { entiteId }, select: { id: true, code: true } })
+    ).map((p) => [p.code, p.id]),
+  );
+  for (const m of MODELES_PROCESSUS_FICTIFS) {
+    if (await prisma.modeleProcessus.count({ where: { entiteId, libelle: m.libelle } })) {
+      continue;
+    }
+    const modele = await prisma.modeleProcessus.create({
+      data: {
+        entiteId,
+        libelle: m.libelle,
+        description: m.description,
+        recurrence: m.recurrence,
+        prestationId: m.prestation ? (prestations.get(m.prestation) ?? null) : null,
+      },
+    });
+    const ids: string[] = [];
+    for (const [i, e] of m.etapes.entries()) {
+      const etape = await prisma.modeleEtape.create({
+        data: {
+          modeleId: modele.id,
+          ordre: i + 1,
+          titre: e.titre,
+          role: e.role,
+          delaiJours: e.delai,
+          dureePrevueMinutes: Math.round(e.heures * 60),
+          prestationId: e.prestation ? (prestations.get(e.prestation) ?? null) : null,
+        },
+      });
+      ids.push(etape.id);
+      for (const n of e.apres ?? []) {
+        await prisma.modeleEtapeDependance.create({
+          data: { etapeId: etape.id, dependDeId: ids[n - 1]! },
+        });
+      }
+    }
+  }
+}
+
 /** Affectations des clients sous mandat recalculées depuis l'équipe (étape 1.4). */
 async function synchroniserAffectationsMandats() {
   await prisma.$executeRaw`SELECT app_synchroniser_affectations_mandat(id) FROM mandat WHERE statut <> 'termine'`;
@@ -1202,6 +1340,7 @@ export async function seed() {
   await chargerCollaborateursFictifs();
   await chargerMandatsFictifs(entites);
   await synchroniserAffectationsMandats();
+  await chargerModelesProcessusFictifs(entites);
   await chargerContactsFictifs();
   await chargerCorrespondanceFictive(entites);
   return jeu;

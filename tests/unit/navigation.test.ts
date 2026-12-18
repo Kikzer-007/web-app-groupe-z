@@ -61,6 +61,7 @@ describe("construireMenu", () => {
       "Règles d'automatisation",
       "Pièces du dossier permanent",
       "Référentiels",
+      "Modèles de processus",
     ]);
   });
   it("l'administrateur voit le journal et l'administration, aucune entité", () => {

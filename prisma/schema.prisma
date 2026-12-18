@@ -59,6 +59,7 @@ model Entite {
   declenchements          DeclenchementRegle[]
   opportunites            Opportunite[]
   echeances               Echeance[]
+  modelesProcessus        ModeleProcessus[]
   demandesPiece           DemandePiece[]
   elementsValidation      ElementValidation[]
   ordresExternes          OrdreExterne[]
@@ -263,6 +264,7 @@ model Utilisateur {
   tachesCreees               Tache[]                 @relation("TacheCreePar")
   dependancesCreees          TacheDependance[]       @relation("TacheDependanceCreePar")
   commentairesTaches         TacheCommentaire[]      @relation("TacheCommentaireAuteur")
+  processusLances            Processus[]             @relation("ProcessusLancePar")
   documentsDeposes           Document[]
   consentementsEnregistres   Consentement[]
   effacementsDemandes        EffacementClient[]
@@ -726,6 +728,9 @@ model Tache {
   debloqueeLe         DateTime?   @map("debloquee_le")
   /// Début de l'attente du client en cours (statut `attente_client`).
   attenteClientDepuis DateTime?   @map("attente_client_depuis")
+  /// Processus et étape à l'origine de la tâche (FMS lot 2, étape 2.3).
+  processusId         String?     @map("processus_id")
+  etapeId             String?     @map("etape_id")
   createdAt           DateTime    @default(now()) @map("created_at")
   updatedAt           DateTime    @updatedAt @map("updated_at")
 
@@ -736,15 +741,19 @@ model Tache {
   declenchement DeclenchementRegle? @relation(fields: [declenchementId], references: [id], onDelete: SetNull)
   relance       Relance?            @relation(fields: [relanceId], references: [id], onDelete: SetNull)
   mandat        Mandat?             @relation(fields: [mandatId], references: [id], onDelete: SetNull)
+  processus     Processus?          @relation(fields: [processusId], references: [id], onDelete: SetNull)
+  etape         ModeleEtape?        @relation(fields: [etapeId], references: [id], onDelete: SetNull)
   bloqueePar    TacheDependance[]   @relation("TacheBloquee")
   debloque      TacheDependance[]   @relation("TacheBloquante")
   commentaires  TacheCommentaire[]
 
+  @@unique([processusId, etapeId])
   @@index([responsableId, statut, echeance])
   @@index([mandatId])
   @@index([declenchementId])
   @@index([clientId])
   @@index([entiteId])
+  @@index([processusId])
   @@map("tache")
 }
 
@@ -1732,6 +1741,8 @@ model Prestation {
   competences       Competence[]
   mandatPrestations MandatPrestation[]
   correspondances   CorrespondanceService[]
+  modelesProcessus  ModeleProcessus[]       @relation("ModeleProcessusPrestation")
+  etapesProcessus   ModeleEtape[]           @relation("ModeleEtapePrestation")
 
   @@index([entiteId, actif, ordre])
   @@map("prestation")
@@ -1990,6 +2001,7 @@ model Mandat {
   membres     MandatMembre[]
   taches      Tache[]
   echeances   Echeance[]
+  processus   Processus[]
 
   @@index([clientId])
   @@index([entiteId, statut])
@@ -2098,4 +2110,105 @@ model CorrespondanceService {
 
   @@unique([entiteId, service, prestationId])
   @@map("correspondance_service")
+}
+
+enum RecurrenceProcessus {
+  aucune
+  mensuelle
+  trimestrielle
+  semestrielle
+  annuelle
+}
+
+enum StatutProcessus {
+  en_cours
+  termine
+  annule
+}
+
+/// Modèle de processus (FMS lot 2, étape 2.3) : suite d'étapes d'une entité,
+/// lié facultativement à une prestation. Tenu par `processus.gerer`.
+model ModeleProcessus {
+  id           String              @id @default(uuid(7))
+  entiteId     String              @map("entite_id")
+  libelle      String
+  description  String?
+  prestationId String?             @map("prestation_id")
+  recurrence   RecurrenceProcessus @default(aucune)
+  actif        Boolean             @default(true)
+  createdAt    DateTime            @default(now()) @map("created_at")
+  updatedAt    DateTime            @updatedAt @map("updated_at")
+
+  entite     Entite        @relation(fields: [entiteId], references: [id], onDelete: Restrict)
+  prestation Prestation?   @relation("ModeleProcessusPrestation", fields: [prestationId], references: [id], onDelete: Restrict)
+  etapes     ModeleEtape[]
+  processus  Processus[]
+
+  @@unique([entiteId, libelle])
+  @@map("modele_processus")
+}
+
+/// Étape d'un modèle : qui la fait (rôle dans l'équipe du mandat ; vide :
+/// le responsable), délai en jours ouvrables, durée prévue, prestation.
+model ModeleEtape {
+  id                 String            @id @default(uuid(7))
+  modeleId           String            @map("modele_id")
+  ordre              Int
+  titre              String
+  description        String?
+  role               RoleMembreMandat?
+  /// Jours ouvrables après le lancement (sans dépendance) ou après la fin des étapes dont elle dépend.
+  delaiJours         Int               @default(0) @map("delai_jours")
+  dureePrevueMinutes Int?              @map("duree_prevue_minutes")
+  /// Étape créée seulement si le mandat a cette prestation « réalisée par nous ».
+  prestationId       String?           @map("prestation_id")
+  createdAt          DateTime          @default(now()) @map("created_at")
+  updatedAt          DateTime          @updatedAt @map("updated_at")
+
+  modele      ModeleProcessus         @relation(fields: [modeleId], references: [id], onDelete: Cascade)
+  prestation  Prestation?             @relation("ModeleEtapePrestation", fields: [prestationId], references: [id], onDelete: Restrict)
+  dependances ModeleEtapeDependance[] @relation("EtapeDependante")
+  suivantes   ModeleEtapeDependance[] @relation("EtapePrealable")
+  taches      Tache[]
+
+  @@index([modeleId, ordre])
+  @@map("modele_etape")
+}
+
+/// L'étape `etapeId` commence quand `dependDeId` (même modèle) est terminée.
+model ModeleEtapeDependance {
+  id         String @id @default(uuid(7))
+  etapeId    String @map("etape_id")
+  dependDeId String @map("depend_de_id")
+
+  etape    ModeleEtape @relation("EtapeDependante", fields: [etapeId], references: [id], onDelete: Cascade)
+  dependDe ModeleEtape @relation("EtapePrealable", fields: [dependDeId], references: [id], onDelete: Cascade)
+
+  @@unique([etapeId, dependDeId])
+  @@index([dependDeId])
+  @@map("modele_etape_dependance")
+}
+
+/// Processus lancé sur un mandat pour une période (« 2026-T4 », « 2026-12 »,
+/// « 2026 »…) : au plus un par modèle, mandat et période.
+model Processus {
+  id         String          @id @default(uuid(7))
+  modeleId   String          @map("modele_id")
+  mandatId   String          @map("mandat_id")
+  periode    String
+  statut     StatutProcessus @default(en_cours)
+  lanceParId String?         @map("lance_par_id")
+  lanceLe    DateTime        @default(now()) @map("lance_le")
+  termineLe  DateTime?       @map("termine_le")
+  createdAt  DateTime        @default(now()) @map("created_at")
+  updatedAt  DateTime        @updatedAt @map("updated_at")
+
+  modele   ModeleProcessus @relation(fields: [modeleId], references: [id], onDelete: Restrict)
+  mandat   Mandat          @relation(fields: [mandatId], references: [id], onDelete: Cascade)
+  lancePar Utilisateur?    @relation("ProcessusLancePar", fields: [lanceParId], references: [id], onDelete: SetNull)
+  taches   Tache[]
+
+  @@unique([modeleId, mandatId, periode])
+  @@index([mandatId])
+  @@map("processus")
 }

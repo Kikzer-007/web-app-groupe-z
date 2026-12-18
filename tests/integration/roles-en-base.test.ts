@@ -37,7 +37,7 @@ const systeme: ContexteAcces = { type: "systeme", libelle: "test-roles" };
  * - permissions ajoutées depuis avec un nouvel écran (elles ne donnaient rien
  *   avant) : `referentiel.gerer` (étape 0.6), module Collaborateurs (étape 0.7),
  *   module Mandats (lot 1, étape 1.1), contacts (lot 1, étape 1.7), exports
- *   (lot 2, étape 2.0).
+ *   (lot 2, étape 2.0), processus (lot 2, étape 2.3).
  */
 const ANNUAIRE = ["collaborateur.consulter", "competence.consulter"];
 const EXPORTS_METIER = ["tache.exporter", "echeance.exporter", "opportunite.exporter"];
@@ -45,7 +45,7 @@ const METIER = [...ANNUAIRE, "contact.gerer", ...EXPORTS_METIER];
 const MANDATS_FIDUCIAIRE = ["mandat.consulter", "mandat.creer", "mandat.modifier"];
 const AJOUTEES_DEPUIS: Partial<Record<CodeRoleDepart, readonly string[]>> = {
   courtier: METIER,
-  fiduciaire: [...METIER, ...MANDATS_FIDUCIAIRE],
+  fiduciaire: [...METIER, ...MANDATS_FIDUCIAIRE, "processus.lancer"],
   informaticien: METIER,
   back_office: [...METIER, "mandat.consulter", "client.exporter"],
   direction: [
@@ -63,6 +63,8 @@ const AJOUTEES_DEPUIS: Partial<Record<CodeRoleDepart, readonly string[]>> = {
     "client.exporter",
     "collaborateur.exporter",
     "audit.exporter",
+    "processus.gerer",
+    "processus.lancer",
   ],
   administrateur: ["referentiel.gerer", ...ANNUAIRE, "audit.exporter"],
 };
