@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import type { z } from "zod";
+import { z as zod, type z } from "zod";
 import { avecAutorisation } from "@/lib/authz";
 import type { Permission } from "@/lib/authz/permissions";
 import { transactionPour, type DbTransaction } from "@/lib/db";
@@ -16,6 +16,8 @@ import {
   schemaStatutMandat,
   versDate,
 } from "@/lib/mandats/regles";
+import { schemaLancement } from "@/lib/processus/regles";
+import { annulerProcessus, lancerProcessus } from "@/lib/processus/service";
 import { lireFormulaire } from "@/lib/referentiels/schemas";
 
 /**
@@ -240,4 +242,46 @@ export async function designerResponsable(formData: FormData): Promise<void> {
     },
     "Responsable désigné.",
   );
+}
+
+// ---------------------------------------------------------------------------
+// FMS lot 2, étape 2.3 : processus lancés sur le mandat.
+
+function retourSuivi(mandatId: string, cle: "message" | "erreur", texte: string): never {
+  revalidatePath(`/mandats/${mandatId}`);
+  redirect(`/mandats/${mandatId}?onglet=suivi&${cle}=${encodeURIComponent(texte)}#processus`);
+}
+
+export async function lancerProcessusAction(formData: FormData): Promise<void> {
+  const lu = schemaLancement.safeParse(Object.fromEntries(formData));
+  const mandatId = zod.uuid().catch("").parse(formData.get("mandatId"));
+  if (!lu.success) {
+    retourSuivi(mandatId, "erreur", lu.error.issues[0]?.message ?? "Saisie invalide.");
+  }
+  const resultat = await avecAutorisation(
+    "processus.lancer",
+    ({ utilisateur }) => lancerProcessus(utilisateur, lu.data),
+    `/mandats/${mandatId}`,
+  );
+  if (!resultat.ok) {
+    retourSuivi(mandatId, "erreur", resultat.erreur);
+  }
+  retourSuivi(mandatId, "message", "Processus lancé : ses tâches sont créées.");
+}
+
+export async function annulerProcessusAction(formData: FormData): Promise<void> {
+  const mandatId = zod.uuid().catch("").parse(formData.get("mandatId"));
+  const processusId = zod.uuid().safeParse(formData.get("processusId"));
+  if (!processusId.success) {
+    retourSuivi(mandatId, "erreur", "Processus introuvable.");
+  }
+  const resultat = await avecAutorisation(
+    "processus.lancer",
+    ({ utilisateur }) => annulerProcessus(utilisateur, processusId.data),
+    `/mandats/${mandatId}`,
+  );
+  if (!resultat.ok) {
+    retourSuivi(mandatId, "erreur", resultat.erreur);
+  }
+  retourSuivi(mandatId, "message", "Processus annulé avec ses tâches ouvertes.");
 }

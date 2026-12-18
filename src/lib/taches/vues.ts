@@ -61,6 +61,8 @@ export const schemaFiltresTaches = z.object({
       .regex(/^(m-?)?\d{1,6}$/i)
       .transform((v) => `M-${v.replace(/^m-?/i, "").padStart(6, "0")}`),
   ).catch(undefined),
+  /** Tâches d'un processus (lien depuis la fiche du mandat, étape 2.3). */
+  processus: facultatif(z.uuid()).catch(undefined),
   statut: facultatif(z.enum(STATUTS_TACHE)).catch(undefined),
   retard: facultatif(z.literal("1")).catch(undefined),
   mois: facultatif(z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/)).catch(undefined),
@@ -92,6 +94,7 @@ export function filtresActifs(filtres: FiltresTaches): boolean {
     filtres.responsable ||
     filtres.client ||
     filtres.mandat ||
+    filtres.processus ||
     filtres.statut ||
     filtres.retard,
   );
@@ -106,6 +109,7 @@ export function parametresFiltres(filtres: FiltresTaches): Record<string, string
     "responsable",
     "client",
     "mandat",
+    "processus",
     "statut",
     "retard",
     "mois",

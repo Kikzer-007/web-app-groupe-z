@@ -1,0 +1,78 @@
+import { expect, test, type Page } from "@playwright/test";
+import AxeBuilder from "@axe-core/playwright";
+import { attendreAccueil, seConnecter } from "./aide";
+
+/** FMS lot 2, étape 2.3 : modèles de processus et lancement depuis la fiche du mandat. */
+
+const accessible = async (page: Page) =>
+  expect(
+    (await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze())
+      .violations,
+  ).toEqual([]);
+
+test("la direction complète un modèle fictif puis le lance sur un mandat", async ({ page }) => {
+  await seConnecter(page, "direction@groupe-z.test");
+  await attendreAccueil(page, "Dominique");
+
+  // Modèles : les exemples fictifs du seed.
+  await page
+    .getByRole("navigation", { name: "Navigation principale" })
+    .getByRole("link", { name: "Modèles de processus" })
+    .click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Modèles de processus");
+  await expect(
+    page.getByRole("link", { name: "Décompte TVA trimestriel (exemple)" }),
+  ).toBeVisible();
+  await accessible(page);
+
+  // Une étape de plus, après la transmission.
+  await page.getByRole("link", { name: "Décompte TVA trimestriel (exemple)" }).click();
+  await expect(
+    page.getByRole("list", { name: "Étapes du modèle" }).getByRole("listitem"),
+  ).toHaveCount(3);
+  const nouvelle = page
+    .locator("form")
+    .filter({ has: page.getByRole("button", { name: "Ajouter l'étape" }) });
+  await nouvelle.getByLabel("Titre").fill("Classer le décompte (e2e)");
+  await nouvelle.getByLabel("Délai (jours ouvrables)").fill("1");
+  await nouvelle.getByLabel("3. Valider et transmettre le décompte").check();
+  await nouvelle.getByRole("button", { name: "Ajouter l'étape" }).click();
+  await expect(page.getByRole("status")).toHaveText("Étape ajoutée.");
+  await expect(page.getByRole("list", { name: "Étapes du modèle" })).toContainText(
+    "Après : 3. Valider et transmettre le décompte",
+  );
+  await accessible(page);
+
+  // Lancement depuis un mandat actif : modèle, période, aperçu, confirmation.
+  await page.goto("/mandats?vue=tous&q=Geisendorf");
+  await page.getByRole("link", { name: "Geisendorf et Funk SA" }).first().click();
+  await page.waitForURL(/\/mandats\/[0-9a-f-]{36}/);
+  await page.getByRole("link", { name: "Tâches et échéances" }).click();
+  await expect(page.getByText("Aucun processus lancé sur ce mandat.")).toBeVisible();
+  await page
+    .getByLabel("Modèle")
+    .selectOption({ label: "Décompte TVA trimestriel (exemple) (trimestriel)" });
+  await page.getByRole("button", { name: "Choisir la période" }).click();
+  // Période proposée par défaut : le trimestre en cours.
+  await expect(page.getByLabel("Période")).toHaveValue(/^\d{4}-T[1-4]$/);
+  await page.getByRole("button", { name: "Voir les tâches prévues" }).click();
+  const prevues = page.getByRole("table", { name: "Tâches prévues" });
+  await expect(prevues.getByRole("row")).toHaveCount(5);
+  await expect(prevues).toContainText("Classer le décompte (e2e)");
+  await accessible(page);
+  await page.getByRole("button", { name: "Lancer le processus" }).click();
+
+  await expect(page.getByRole("status")).toHaveText("Processus lancé : ses tâches sont créées.");
+  const lances = page.getByRole("table", { name: "Processus du mandat" });
+  await expect(lances).toContainText(/\de? trimestre \d{4}/);
+  await expect(lances).toContainText("0 / 4");
+  await expect(page.getByRole("table", { name: "Tâches du mandat" })).toContainText(
+    "Établir le décompte TVA",
+  );
+
+  // Les tâches du processus, depuis le lien.
+  await lances.getByRole("link", { name: "Décompte TVA trimestriel (exemple)" }).click();
+  await expect(page).toHaveURL(/processus=/);
+  await expect(page.getByRole("main")).toContainText("Contrôler les écritures soumises à la TVA");
+  await expect(page.getByRole("main")).toContainText("Classer le décompte (e2e)");
+});

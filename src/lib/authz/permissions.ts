@@ -40,6 +40,8 @@ export type Permission =
   | "activite.gerer"
   | "tache.gerer"
   | "tache.exporter"
+  | "processus.gerer"
+  | "processus.lancer"
   | "document.lire"
   | "document.ecrire"
   | "document.supprimer"
@@ -195,6 +197,8 @@ export const ROLES_DE_DEPART: Readonly<Record<CodeRoleDepart, readonly Permissio
     "mandat.consulter",
     "mandat.creer",
     "mandat.modifier",
+    // FMS lot 2, étape 2.3 : lancer un processus sur un mandat dont on est membre.
+    "processus.lancer",
   ],
   informaticien: [...METIER],
   back_office: [
@@ -233,6 +237,9 @@ export const ROLES_DE_DEPART: Readonly<Record<CodeRoleDepart, readonly Permissio
     "client.exporter",
     "collaborateur.exporter",
     "audit.exporter",
+    // FMS lot 2, étape 2.3 : modèles de processus et lancement.
+    "processus.gerer",
+    "processus.lancer",
   ],
   administrateur: [
     "utilisateur.lire",

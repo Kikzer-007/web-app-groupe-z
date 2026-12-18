@@ -383,6 +383,7 @@ export async function chargerTache(db: DbContextuel, tacheId: string) {
     include: {
       ...INCLUSION_TACHE,
       mandat: { select: { id: true, numero: true } },
+      processus: { select: { id: true, periode: true, modele: { select: { libelle: true } } } },
       bloqueePar: {
         select: { id: true, bloqueePar: { select: RESUME_TACHE } },
         orderBy: { createdAt: "asc" },
@@ -528,8 +529,11 @@ export async function chargerTachesVue(
     }
   }
 
+  // Un processus se suit en entier : tâches closes comprises.
   if (filtres.statut) {
     et.push({ statut: filtres.statut });
+  } else if (filtres.processus) {
+    et.push({ processusId: { not: null } });
   } else if (vue === "tableau") {
     const depuis = new Date(aujourdhui.getTime() - JOURS_TERMINEES_TABLEAU * 86_400_000);
     et.push({
@@ -547,6 +551,7 @@ export async function chargerTachesVue(
   if (filtres.entite) et.push({ entite: { code: filtres.entite } });
   if (filtres.client) et.push({ client: { numeroGroupe: filtres.client } });
   if (filtres.mandat) et.push({ mandat: { numero: filtres.mandat } });
+  if (filtres.processus) et.push({ processusId: filtres.processus });
   if (bornes) et.push({ echeance: { gte: bornes.du, lt: bornes.au } });
 
   return db.tache.findMany({

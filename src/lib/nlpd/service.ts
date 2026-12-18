@@ -166,6 +166,7 @@ export async function chargerDossierClient(db: Lecteur, clientId: string) {
             include: { utilisateur: { select: { prenom: true, nom: true } } },
             orderBy: { createdAt: "asc" },
           },
+          processus: { select: { id: true } },
         },
         orderBy: { createdAt: "asc" },
       },
@@ -211,6 +212,7 @@ export function comptagesDossier(dossier: DossierClient): Comptages {
     mandat: dossier.mandats.length,
     mandat_prestation: dossier.mandats.reduce((n, m) => n + m.prestations.length, 0),
     mandat_membre: dossier.mandats.reduce((n, m) => n + m.membres.length, 0),
+    processus: dossier.mandats.reduce((n, m) => n + m.processus.length, 0),
     contact_client: dossier.contacts.length,
     contact: dossier.contacts.filter((l) => l.contact._count.clients === 1).length,
     journal: dossier.journal.length,
@@ -435,6 +437,9 @@ export async function executerEffacement(
       ).count;
       tables["mandat_membre"] = (
         await tx.mandatMembre.deleteMany({ where: { mandat: { clientId: dossier.id } } })
+      ).count;
+      tables["processus"] = (
+        await tx.processus.deleteMany({ where: { mandat: { clientId: dossier.id } } })
       ).count;
       tables["mandat"] = (await tx.mandat.deleteMany({ where: { clientId: dossier.id } })).count;
       // Contacts (étape 1.7) : la base efface le contact qui n'a plus de client

@@ -502,6 +502,9 @@ function BarreFiltres({
           className="w-32"
         />
       </div>
+      {filtres.processus ? (
+        <input type="hidden" name="processus" value={filtres.processus} />
+      ) : null}
       <label className="flex h-9 items-center gap-2 text-sm">
         <input type="checkbox" name="retard" value="1" defaultChecked={filtres.retard === "1"} />
         En retard seulement

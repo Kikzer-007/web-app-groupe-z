@@ -12,6 +12,7 @@ import {
   FolderCheck,
   ListTree,
   KeyRound,
+  Route,
   Home,
   KanbanSquare,
   ListTodo,
@@ -40,6 +41,7 @@ const ICONES = {
   validation: ClipboardCheck,
   rubriques: FolderCheck,
   referentiels: ListTree,
+  processus: Route,
   collaborateurs: Contact,
   mandats: Briefcase,
   acces: KeyRound,
@@ -66,6 +68,7 @@ const MODULE: Record<ElementMenu["icone"], string> = {
   regles: "gestion",
   rubriques: "gestion",
   referentiels: "gestion",
+  processus: "gestion",
   acces: "gestion",
 };
 

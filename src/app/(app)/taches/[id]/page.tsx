@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { libellePeriode } from "@/lib/processus/regles";
 import { notFound } from "next/navigation";
 import { z } from "zod";
 import { Hourglass, Link2, ListChecks, MessageSquare, Trash2, Unlink } from "lucide-react";
@@ -240,6 +241,16 @@ export default async function PageTache({ params, searchParams }: Props) {
                   <Ligne terme="Mandat">
                     <Link href={`/mandats/${tache.mandat.id}`} className="underline">
                       {tache.mandat.numero}
+                    </Link>
+                  </Ligne>
+                ) : null}
+                {tache.processus ? (
+                  <Ligne terme="Processus">
+                    <Link
+                      href={`/taches?vue=liste&portee=toutes&processus=${tache.processus.id}`}
+                      className="underline"
+                    >
+                      {tache.processus.modele.libelle}, {libellePeriode(tache.processus.periode)}
                     </Link>
                   </Ligne>
                 ) : null}
