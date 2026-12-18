@@ -1,6 +1,6 @@
 import "server-only";
 import type { UtilisateurConnecte } from "@/lib/auth/session";
-import { transactionPour, type DbTransaction } from "@/lib/db";
+import { transactionPour, type ContexteAcces, type DbTransaction } from "@/lib/db";
 
 /** Lectures partagées avec le lancement : faites dans une transaction (voir `lire`). */
 type Db = DbTransaction;
@@ -10,8 +10,12 @@ export function lire<T>(utilisateur: UtilisateurConnecte, fn: (tx: DbTransaction
   return transactionPour(utilisateur.contexte, fn);
 }
 import { aujourdhuiUtc } from "@/lib/taches/regles";
+import { etatEtape, type FiltresAvancement } from "./avancement";
 import {
+  bornesPeriode,
   libellePeriode,
+  periodeALancer,
+  type TachePrevue,
   periodeValide,
   planifierLancement,
   type EtapeModele,
@@ -306,55 +310,177 @@ export async function lancerProcessus(
       if (!apercu.ok) {
         return apercu;
       }
-      const { mandat, modele, plan } = apercu;
-      const processus = await tx.processus.create({
-        data: {
-          modeleId: modele.id,
-          mandatId: mandat.id,
-          periode: saisie.periode,
-          lanceParId: utilisateur.id,
-        },
-        select: { id: true },
+      const id = await ecrireProcessus(tx, {
+        modele: apercu.modele,
+        mandat: apercu.mandat,
+        taches: apercu.plan.taches,
+        periode: saisie.periode,
+        lanceParId: utilisateur.id,
       });
-      const periode = libellePeriode(saisie.periode);
-      const tacheDe = new Map<string, string>();
-      for (const t of plan.taches) {
-        const cree = await tx.tache.create({
-          data: {
-            titre: t.titre,
-            description: [t.description, `${modele.libelle} · ${periode}`]
-              .filter(Boolean)
-              .join("\n\n"),
-            clientId: mandat.clientId,
-            entiteId: mandat.entiteId,
-            mandatId: mandat.id,
-            processusId: processus.id,
-            etapeId: t.etapeId,
-            responsableId: t.responsableId,
-            creeParId: utilisateur.id,
-            priorite: "normale",
-            echeance: t.echeance,
-            delaiDeblocageJours: t.delaiJours,
-            dureePrevueMinutes: t.dureePrevueMinutes,
-          },
-          select: { id: true },
-        });
-        tacheDe.set(t.etapeId, cree.id);
-      }
-      for (const t of plan.taches) {
-        for (const prealable of t.dependDe) {
-          await tx.tacheDependance.create({
-            data: {
-              tacheId: tacheDe.get(t.etapeId)!,
-              bloqueeParId: tacheDe.get(prealable)!,
-              creeParId: utilisateur.id,
-            },
-          });
-        }
-      }
-      return { ok: true, id: processus.id };
+      return { ok: true, id };
     }),
   );
+}
+
+/**
+ * Écrit un processus et ses tâches (une par étape gardée), puis leurs
+ * dépendances : les triggers de l'étape 2.1 mettent les suivantes en attente.
+ * `lanceParId` null : lancement automatique (cron).
+ */
+async function ecrireProcessus(
+  tx: DbTransaction,
+  donnees: {
+    modele: { id: string; libelle: string };
+    mandat: { id: string; clientId: string; entiteId: string };
+    taches: readonly TachePrevue[];
+    periode: string;
+    lanceParId: string | null;
+  },
+): Promise<string> {
+  const { modele, mandat, taches, lanceParId } = donnees;
+  const processus = await tx.processus.create({
+    data: {
+      modeleId: modele.id,
+      mandatId: mandat.id,
+      periode: donnees.periode,
+      lanceParId,
+      automatique: lanceParId === null,
+    },
+    select: { id: true },
+  });
+  const periode = libellePeriode(donnees.periode);
+  const tacheDe = new Map<string, string>();
+  for (const t of taches) {
+    const cree = await tx.tache.create({
+      data: {
+        titre: t.titre,
+        description: [t.description, `${modele.libelle} · ${periode}`].filter(Boolean).join("\n\n"),
+        clientId: mandat.clientId,
+        entiteId: mandat.entiteId,
+        mandatId: mandat.id,
+        processusId: processus.id,
+        etapeId: t.etapeId,
+        responsableId: t.responsableId,
+        creeParId: lanceParId,
+        priorite: "normale",
+        echeance: t.echeance,
+        delaiDeblocageJours: t.delaiJours,
+        dureePrevueMinutes: t.dureePrevueMinutes,
+      },
+      select: { id: true },
+    });
+    tacheDe.set(t.etapeId, cree.id);
+  }
+  for (const t of taches) {
+    for (const prealable of t.dependDe) {
+      await tx.tacheDependance.create({
+        data: {
+          tacheId: tacheDe.get(t.etapeId)!,
+          bloqueeParId: tacheDe.get(prealable)!,
+          creeParId: lanceParId,
+        },
+      });
+    }
+  }
+  return processus.id;
+}
+
+// ---------------------------------------------------------------------------
+// Lancement automatique (étape 2.4)
+
+export const ACTEUR_PROCESSUS = "processus";
+
+export type BilanLancements = {
+  lances: number;
+  /** Mandats sans équipe ou dont aucune étape n'est à faire. */
+  ignores: number;
+  erreurs: { modele: string; mandat: string; message: string }[];
+};
+
+/**
+ * Cron quotidien : pour chaque modèle actif à lancement automatique, lance la
+ * période due (`periodeALancer`) sur chaque mandat actif de son entité qui a
+ * la prestation du modèle « réalisée par nous » et qui avait commencé avant la
+ * fin de la période. Un processus existant, même annulé, n'est jamais
+ * recréé. Chaque mandat a sa transaction : une erreur n'arrête pas les autres.
+ */
+export async function lancerProcessusAutomatiques(
+  options: { requete?: ContexteAcces["requete"]; aujourdhui?: Date } = {},
+): Promise<BilanLancements> {
+  const contexte: ContexteAcces = {
+    type: "systeme",
+    libelle: ACTEUR_PROCESSUS,
+    requete: options.requete,
+  };
+  const aujourdhui = options.aujourdhui ?? aujourdhuiUtc();
+  const bilan: BilanLancements = { lances: 0, ignores: 0, erreurs: [] };
+  const modeles = await transactionPour(contexte, (tx) =>
+    tx.modeleProcessus.findMany({
+      where: { actif: true, lancement: { not: "manuel" }, etapes: { some: {} } },
+      select: { id: true },
+      orderBy: { libelle: "asc" },
+    }),
+  );
+  for (const { id } of modeles) {
+    const modele = await transactionPour(contexte, (tx) => chargerModele(tx, id));
+    if (!modele || !modele.prestationId) continue;
+    const periode = periodeALancer(modele.lancement, modele.recurrence, aujourdhui);
+    if (!periode) continue;
+    const { au } = bornesPeriode(periode);
+    const mandats = await transactionPour(contexte, (tx) =>
+      tx.mandat.findMany({
+        where: {
+          entiteId: modele.entite.id,
+          statut: "actif",
+          OR: [{ debut: null }, { debut: { lt: au } }],
+          prestations: { some: { prestationId: modele.prestationId!, realisePar: "nous" } },
+          processus: { none: { modeleId: modele.id, periode } },
+        },
+        select: {
+          id: true,
+          numero: true,
+          clientId: true,
+          entiteId: true,
+          prestations: { select: { prestationId: true, realisePar: true } },
+          membres: { select: { utilisateurId: true, role: true }, orderBy: { createdAt: "asc" } },
+        },
+        orderBy: { numero: "asc" },
+      }),
+    );
+    const etapes = etapesDuModele(modele);
+    for (const mandat of mandats) {
+      const repli =
+        mandat.membres.find((m) => m.role === "responsable")?.utilisateurId ??
+        mandat.membres[0]?.utilisateurId;
+      if (!repli) {
+        bilan.ignores += 1;
+        continue;
+      }
+      const plan = planifierLancement(etapes, mandat, repli, aujourdhui);
+      if (plan.taches.length === 0) {
+        bilan.ignores += 1;
+        continue;
+      }
+      try {
+        await transactionPour(contexte, (tx) =>
+          ecrireProcessus(tx, { modele, mandat, taches: plan.taches, periode, lanceParId: null }),
+        );
+        bilan.lances += 1;
+      } catch (erreur) {
+        bilan.erreurs.push({
+          modele: modele.libelle,
+          mandat: mandat.numero,
+          // Dernière ligne : le message de la base, sans le contexte Prisma.
+          message: (erreur instanceof Error ? erreur.message : String(erreur))
+            .trim()
+            .split("\n")
+            .at(-1)!
+            .slice(0, 300),
+        });
+      }
+    }
+  }
+  return bilan;
 }
 
 /** Annule un processus et ses tâches encore ouvertes. */
@@ -405,3 +531,93 @@ export async function chargerProcessusMandat(db: Db, mandatId: string) {
     terminees: taches.filter((t) => t.statut === "terminee" || t.statut === "annulee").length,
   }));
 }
+
+// ---------------------------------------------------------------------------
+// Avancement (étape 2.4, écran 5)
+
+/** Modèles qui ont au moins un processus visible, pour le choix de l'écran. */
+export async function chargerModelesSuivis(db: Db) {
+  return db.modeleProcessus.findMany({
+    where: { processus: { some: {} } },
+    select: {
+      id: true,
+      libelle: true,
+      entite: { select: { code: true } },
+      etapes: { select: { id: true, ordre: true, titre: true }, orderBy: [{ ordre: "asc" }] },
+    },
+    orderBy: { libelle: "asc" },
+  });
+}
+
+/**
+ * Processus d'un modèle avec la tâche de chaque étape (RLS : processus avec
+ * leur mandat ; une tâche invisible compte comme non prévue). Au plus
+ * `plafond` lignes, les plus récentes périodes d'abord.
+ */
+export async function chargerAvancement(
+  db: Db,
+  modeleId: string,
+  filtres: FiltresAvancement,
+  options: { aujourdhui: Date; plafond?: number },
+) {
+  const { aujourdhui, plafond = 500 } = options;
+  const lignes = await db.processus.findMany({
+    where: {
+      modeleId,
+      ...(filtres.periode ? { periode: filtres.periode } : {}),
+      ...(filtres.statut === "tous" ? {} : { statut: "en_cours" as const }),
+      ...(filtres.responsable
+        ? {
+            mandat: {
+              membres: {
+                some: { utilisateurId: filtres.responsable, role: "responsable" as const },
+              },
+            },
+          }
+        : {}),
+    },
+    select: {
+      id: true,
+      periode: true,
+      statut: true,
+      automatique: true,
+      mandat: {
+        select: {
+          id: true,
+          numero: true,
+          client: { select: { id: true, nom: true, numeroGroupe: true } },
+          membres: {
+            where: { role: "responsable" },
+            select: { utilisateur: { select: { id: true, prenom: true, nom: true } } },
+          },
+        },
+      },
+      taches: {
+        select: {
+          id: true,
+          etapeId: true,
+          statut: true,
+          echeance: true,
+          responsable: { select: { prenom: true, nom: true } },
+        },
+      },
+    },
+    orderBy: [{ periode: "desc" }, { mandat: { client: { nom: "asc" } } }],
+    take: plafond,
+  });
+  const resultat = lignes.map((p) => {
+    const parEtape = new Map(p.taches.map((t) => [t.etapeId, t]));
+    const etats = new Map(
+      [...parEtape.entries()].map(([etapeId, t]) => [etapeId, etatEtape(t, aujourdhui)]),
+    );
+    return {
+      ...p,
+      responsable: p.mandat.membres[0]?.utilisateur ?? null,
+      parEtape,
+      etats,
+      enRetard: [...etats.values()].includes("en_retard"),
+    };
+  });
+  return filtres.retard ? resultat.filter((l) => l.enRetard) : resultat;
+}
+export type LigneAvancement = Awaited<ReturnType<typeof chargerAvancement>>[number];

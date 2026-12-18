@@ -4,10 +4,20 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { Textarea } from "@/components/ui/textarea";
-import type { EntiteCode, RecurrenceProcessus, RoleMembreMandat } from "@/generated/prisma/enums";
+import type {
+  EntiteCode,
+  LancementProcessus,
+  RecurrenceProcessus,
+  RoleMembreMandat,
+} from "@/generated/prisma/enums";
 import { ENTITES_UI, ORDRE_ENTITES } from "@/lib/auth/libelles";
 import { LIBELLES_ROLE_MEMBRE } from "@/lib/mandats/regles";
-import { LIBELLES_RECURRENCE, RECURRENCES } from "@/lib/processus/regles";
+import {
+  LANCEMENTS,
+  LIBELLES_LANCEMENT,
+  LIBELLES_RECURRENCE,
+  RECURRENCES,
+} from "@/lib/processus/regles";
 import { dureeEnHeures } from "@/lib/taches/regles";
 import { enregistrerEtapeAction, enregistrerModeleAction } from "./actions";
 
@@ -21,6 +31,7 @@ type Modele = {
   description: string | null;
   prestationId: string | null;
   recurrence: RecurrenceProcessus;
+  lancement: LancementProcessus;
   actif: boolean;
   entite: EntiteCode;
 };
@@ -110,6 +121,27 @@ export function FormModele({
               </NativeSelectOption>
             ))}
         </NativeSelect>
+      </div>
+      <div className="space-y-1.5 sm:col-span-2">
+        <Label htmlFor={`${p}-lancement`}>Lancement</Label>
+        <NativeSelect
+          id={`${p}-lancement`}
+          name="lancement"
+          defaultValue={modele?.lancement ?? "manuel"}
+          className="w-full"
+          aria-describedby={`${p}-lancement-aide`}
+        >
+          {LANCEMENTS.map((l) => (
+            <NativeSelectOption key={l} value={l}>
+              {LIBELLES_LANCEMENT[l]}
+            </NativeSelectOption>
+          ))}
+        </NativeSelect>
+        <p id={`${p}-lancement-aide`} className="text-muted-foreground text-xs">
+          Automatique : chaque matin pendant le premier mois de la période, sur les mandats actifs
+          qui ont la prestation liée réalisée par nous. « Après la fin » convient au bouclement ou à
+          la TVA (période écoulée).
+        </p>
       </div>
       <div className="flex items-center gap-2">
         <Checkbox id={`${p}-actif`} name="actif" defaultChecked={modele?.actif ?? true} />

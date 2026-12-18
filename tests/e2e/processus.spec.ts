@@ -75,4 +75,37 @@ test("la direction complète un modèle fictif puis le lance sur un mandat", asy
   await expect(page).toHaveURL(/processus=/);
   await expect(page.getByRole("main")).toContainText("Contrôler les écritures soumises à la TVA");
   await expect(page.getByRole("main")).toContainText("Classer le décompte (e2e)");
+
+  // Étape 2.4 : l'avancement, par le menu, sur ce modèle.
+  await page
+    .getByRole("navigation", { name: "Navigation principale" })
+    .getByRole("link", { name: "Avancement" })
+    .click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Avancement des processus");
+  await page.getByLabel("Modèle").selectOption({ label: "Décompte TVA trimestriel (exemple)" });
+  await page.getByRole("button", { name: "Afficher" }).click();
+  await expect(page).toHaveURL(/modele=/);
+  const grille = page.getByRole("table", {
+    name: "Avancement : Décompte TVA trimestriel (exemple)",
+  });
+  const ligne = grille.getByRole("row", { name: /Geisendorf et Funk SA/ });
+  await expect(ligne).toContainText("0 / 4");
+  await expect(
+    ligne.getByRole("link", { name: /^Contrôler les écritures soumises à la TVA : À faire/ }),
+  ).toBeVisible();
+  await expect(
+    ligne.getByRole("link", { name: /^Établir le décompte TVA : En attente/ }),
+  ).toBeVisible();
+  await accessible(page);
+  await page.getByText("Exporter", { exact: true }).click();
+  const excel = page
+    .getByRole("list", { name: "Formats d'export" })
+    .getByRole("link", { name: /Excel/ });
+  const href = await excel.getAttribute("href");
+  expect(href).toMatch(/^\/api\/processus\/export\?modele=[0-9a-f-]{36}&format=xlsx$/);
+  const csv = await page.request.get(href!.replace("format=xlsx", "format=csv"));
+  expect(csv.status()).toBe(200);
+  const texte = await csv.text();
+  expect(texte).toContain("Geisendorf et Funk SA");
+  expect(texte).toContain("1. Contrôler les écritures soumises à la TVA");
 });
