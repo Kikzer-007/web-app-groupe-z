@@ -14,6 +14,12 @@ import {
   type SaisieModificationTache,
   type SaisieTache,
 } from "./regles";
+import {
+  JOURS_TERMINEES_TABLEAU,
+  porteeEffective,
+  type FiltresTaches,
+  type VueTaches,
+} from "./vues";
 
 /**
  * Activités et tâches sous RLS. Les politiques appliquent le cloisonnement par
@@ -467,5 +473,86 @@ export async function chargerCollaborateurs(db: DbContextuel) {
     where: PEUT_GERER_TACHES,
     select: { id: true, prenom: true, nom: true },
     orderBy: [{ nom: "asc" }, { prenom: "asc" }],
+  });
+}
+
+/**
+ * Membres et responsables de mes équipes (celles dont je suis membre ou
+ * responsable), moi compris. RLS des équipes et des collaborateurs en plus.
+ */
+async function membresDeMesEquipes(db: DbContextuel, utilisateurId: string): Promise<string[]> {
+  const equipes = await db.equipe.findMany({
+    where: {
+      actif: true,
+      OR: [{ responsableId: utilisateurId }, { membres: { some: { utilisateurId } } }],
+    },
+    select: { responsableId: true, membres: { select: { utilisateurId: true } } },
+  });
+  const ids = equipes.flatMap((e) => [
+    ...(e.responsableId ? [e.responsableId] : []),
+    ...e.membres.map((m) => m.utilisateurId),
+  ]);
+  return [...new Set([utilisateurId, ...ids])];
+}
+
+/**
+ * Tâches d'une vue de « Mes tâches » selon les filtres (FMS lot 2, étape 2.2).
+ * Sans statut choisi : les tâches non closes ; le tableau ajoute les terminées
+ * récentes ; le calendrier se limite au mois affiché. La RLS borne toujours
+ * le résultat à ce que l'utilisateur voit.
+ */
+export async function chargerTachesVue(
+  db: DbContextuel,
+  utilisateurId: string,
+  filtres: FiltresTaches,
+  options: { vue: VueTaches; aujourdhui: Date; bornes?: { du: Date; au: Date }; plafond?: number },
+) {
+  const { vue, aujourdhui, bornes, plafond = 500 } = options;
+  const et: Prisma.TacheWhereInput[] = [];
+
+  if (filtres.responsable) {
+    et.push({ responsableId: filtres.responsable });
+  } else {
+    switch (porteeEffective(filtres, vue)) {
+      case "miennes":
+        et.push({ responsableId: utilisateurId });
+        break;
+      case "confiees":
+        et.push({ creeParId: utilisateurId, responsableId: { not: utilisateurId } });
+        break;
+      case "equipe":
+        et.push({ responsableId: { in: await membresDeMesEquipes(db, utilisateurId) } });
+        break;
+      case "toutes":
+        break;
+    }
+  }
+
+  if (filtres.statut) {
+    et.push({ statut: filtres.statut });
+  } else if (vue === "tableau") {
+    const depuis = new Date(aujourdhui.getTime() - JOURS_TERMINEES_TABLEAU * 86_400_000);
+    et.push({
+      OR: [
+        { statut: { in: [...STATUTS_NON_CLOS] } },
+        { statut: "terminee", termineeLe: { gte: depuis } },
+      ],
+    });
+  } else {
+    et.push({ statut: { in: [...STATUTS_NON_CLOS] } });
+  }
+  if (filtres.retard) {
+    et.push({ statut: { in: ["a_faire", "en_cours"] }, echeance: { lt: aujourdhui } });
+  }
+  if (filtres.entite) et.push({ entite: { code: filtres.entite } });
+  if (filtres.client) et.push({ client: { numeroGroupe: filtres.client } });
+  if (filtres.mandat) et.push({ mandat: { numero: filtres.mandat } });
+  if (bornes) et.push({ echeance: { gte: bornes.du, lt: bornes.au } });
+
+  return db.tache.findMany({
+    where: { AND: et },
+    include: { ...INCLUSION_TACHE, mandat: { select: { id: true, numero: true } } },
+    orderBy: [{ echeance: { sort: "asc", nulls: "last" } }, { createdAt: "asc" }],
+    take: plafond,
   });
 }

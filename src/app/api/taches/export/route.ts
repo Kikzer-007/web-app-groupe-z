@@ -2,7 +2,15 @@ import { ENTITES_UI } from "@/lib/auth/libelles";
 import { withAuthz } from "@/lib/authz";
 import { lireFormat, PLAFOND_EXPORT, type Colonne } from "@/lib/export";
 import { repondreExport } from "@/lib/export/serveur";
-import { LIBELLES_PRIORITE, LIBELLES_STATUT_TACHE, STATUTS_NON_CLOS } from "@/lib/taches/regles";
+import { bornesMois, cleMois } from "@/lib/echeances/regles";
+import {
+  aujourdhuiUtc,
+  LIBELLES_PRIORITE,
+  LIBELLES_STATUT_TACHE,
+  STATUTS_NON_CLOS,
+} from "@/lib/taches/regles";
+import { chargerTachesVue } from "@/lib/taches/service";
+import { filtresActifs, lireFiltresTaches, parametresFiltres } from "@/lib/taches/vues";
 
 const SELECTION = {
   titre: true,
@@ -56,22 +64,34 @@ const COLONNES: Colonne<Ligne>[] = [
 ];
 
 /**
- * Export des tâches (FMS lot 2, étape 2.0) : les miennes et celles que j'ai
- * confiées ; non closes par défaut (en attente comprises), toutes avec `?vue=toutes`. Permission
- * `tache.exporter`, journalisé ; RLS en plus.
+ * Export des tâches (FMS lot 2, étapes 2.0 et 2.2) : sans filtre, les miennes
+ * et celles que j'ai confiées, non closes (en attente comprises) ; sinon les
+ * tâches de la vue et des filtres de l'écran (`vue`, `portee`, `responsable`…,
+ * `mois` pour le calendrier). Permission `tache.exporter`, journalisé ; RLS en plus.
  */
 export const GET = withAuthz("tache.exporter", async (request, { db, contexte, utilisateur }) => {
   const url = new URL(request.url);
-  const toutes = url.searchParams.get("vue") === "toutes";
-  const lignes = await db.tache.findMany({
-    where: {
-      OR: [{ responsableId: utilisateur.id }, { creeParId: utilisateur.id }],
-      ...(toutes ? {} : { statut: { in: [...STATUTS_NON_CLOS] } }),
-    },
-    select: SELECTION,
-    orderBy: [{ echeance: { sort: "asc", nulls: "last" } }, { createdAt: "asc" }],
-    take: PLAFOND_EXPORT,
-  });
+  const filtres = lireFiltresTaches(url.searchParams);
+  const vue = filtres.vue ?? "liste";
+  const aujourdhui = aujourdhuiUtc();
+  const lignes =
+    vue === "liste" && !filtresActifs(filtres)
+      ? await db.tache.findMany({
+          where: {
+            OR: [{ responsableId: utilisateur.id }, { creeParId: utilisateur.id }],
+            statut: { in: [...STATUTS_NON_CLOS] },
+          },
+          select: SELECTION,
+          orderBy: [{ echeance: { sort: "asc", nulls: "last" } }, { createdAt: "asc" }],
+          take: PLAFOND_EXPORT,
+        })
+      : await chargerTachesVue(db, utilisateur.id, filtres, {
+          vue,
+          aujourdhui,
+          bornes:
+            vue === "calendrier" ? bornesMois(filtres.mois ?? cleMois(aujourdhui)) : undefined,
+          plafond: PLAFOND_EXPORT,
+        });
   return repondreExport({
     contexte,
     ressource: "tache",
@@ -80,6 +100,6 @@ export const GET = withAuthz("tache.exporter", async (request, { db, contexte, u
     feuille: "Tâches",
     colonnes: COLONNES,
     lignes: lignes as Ligne[],
-    filtres: { vue: toutes ? "toutes" : "ouvertes" },
+    filtres: { vue, ...parametresFiltres(filtres) },
   });
 });
