@@ -26,6 +26,7 @@ export type ElementMenu = {
     | "rubriques"
     | "referentiels"
     | "processus"
+    | "avancement"
     | "collaborateurs"
     | "mandats"
     | "acces";
@@ -45,6 +46,8 @@ export function construireMenu(acteur: Acteur): SectionMenu[] {
   }
   if (decider(acteur, "mandat.consulter").ok) {
     general.push({ href: "/mandats", libelle: "Mandats", icone: "mandats" });
+    // FMS lot 2, étape 2.4 : avancement des processus.
+    general.push({ href: "/processus", libelle: "Avancement", icone: "avancement" });
   }
   if (decider(acteur, "tache.gerer").ok) {
     general.push({ href: "/taches", libelle: "Mes tâches", icone: "taches" });

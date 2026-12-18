@@ -25,6 +25,7 @@ const SELECTION = {
   entite: { select: { code: true } },
   responsable: { select: { prenom: true, nom: true } },
   creePar: { select: { prenom: true, nom: true } },
+  processusId: true,
 } as const;
 
 type Ligne = {
@@ -40,6 +41,7 @@ type Ligne = {
   entite: { code: keyof typeof ENTITES_UI } | null;
   responsable: { prenom: string; nom: string } | null;
   creePar: { prenom: string; nom: string } | null;
+  processusId: string | null;
 };
 const nom = (p: { prenom: string; nom: string } | null) => (p ? `${p.prenom} ${p.nom}` : "");
 
@@ -58,7 +60,11 @@ const COLONNES: Colonne<Ligne>[] = [
   { libelle: "Client", valeur: (t) => t.client?.nom, largeur: 30 },
   { libelle: "Entité", valeur: (t) => (t.entite ? ENTITES_UI[t.entite.code].libelle : "Groupe") },
   { libelle: "Responsable", valeur: (t) => nom(t.responsable), largeur: 22 },
-  { libelle: "Créée par", valeur: (t) => (t.creePar ? nom(t.creePar) : "Règle"), largeur: 22 },
+  {
+    libelle: "Créée par",
+    valeur: (t) => (t.creePar ? nom(t.creePar) : t.processusId ? "Processus" : "Règle"),
+    largeur: 22,
+  },
   { libelle: "Créée le", type: "date", valeur: (t) => t.createdAt },
   { libelle: "Terminée le", type: "date", valeur: (t) => t.termineeLe },
 ];

@@ -7,7 +7,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { ENTITES_UI } from "@/lib/auth/libelles";
 import { exiger } from "@/lib/authz";
 import { LIBELLES_ROLE_MEMBRE } from "@/lib/mandats/regles";
-import { deroule, LIBELLES_RECURRENCE } from "@/lib/processus/regles";
+import { deroule, LIBELLES_LANCEMENT, LIBELLES_RECURRENCE } from "@/lib/processus/regles";
 import { chargerModele, etapesDuModele, lire } from "@/lib/processus/service";
 import { formaterDuree } from "@/lib/taches/regles";
 import { supprimerEtapeAction } from "../actions";
@@ -61,6 +61,8 @@ export default async function PageModeleProcessus({ params, searchParams }: Prop
           <span>{ENTITES_UI[modele.entite.code].libelle}</span>
           <span aria-hidden="true">·</span>
           <span>{LIBELLES_RECURRENCE[modele.recurrence]}</span>
+          <span aria-hidden="true">·</span>
+          <span>{LIBELLES_LANCEMENT[modele.lancement]}</span>
           <span aria-hidden="true">·</span>
           <span>
             {modele._count.processus} lancement{modele._count.processus > 1 ? "s" : ""}
@@ -162,6 +164,7 @@ export default async function PageModeleProcessus({ params, searchParams }: Prop
               description: modele.description,
               prestationId: modele.prestationId,
               recurrence: modele.recurrence,
+              lancement: modele.lancement,
               actif: modele.actif,
               entite: modele.entite.code,
             }}

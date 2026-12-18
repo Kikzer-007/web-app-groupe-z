@@ -4,9 +4,11 @@ import { droitsDeFiche, SELECTION_DROITS } from "@/lib/authz/chargement";
 import { transactionPour, type ContexteAcces } from "@/lib/db";
 import {
   annulerProcessus,
+  chargerAvancement,
   enregistrerEtape,
   enregistrerModele,
   lancerProcessus,
+  lancerProcessusAutomatiques,
   lire,
   previsualiserLancement,
 } from "@/lib/processus/service";
@@ -68,6 +70,7 @@ describe("processus", () => {
       ["resp", "fiduciaire"],
       ["gest", "fiduciaire"],
       ["externe", "fiduciaire"],
+      ["courtier", "courtier"],
     ] as const) {
       const cree = await migrator.utilisateur.create({
         data: {
@@ -120,6 +123,7 @@ describe("processus", () => {
         entite: "fiduciaire",
         libelle: "Bouclement (test)",
         recurrence: "annuelle",
+        lancement: "manuel",
         prestationId: bouclement.id,
         actif: true,
       }),
@@ -152,6 +156,7 @@ describe("processus", () => {
         entite: "fiduciaire",
         libelle: "Modèle interdit",
         recurrence: "aucune",
+        lancement: "manuel",
         actif: true,
       }),
     ).rejects.toThrow();
@@ -233,5 +238,84 @@ describe("processus", () => {
     expect(new Set(statuts.map((t) => t.statut))).toEqual(new Set(["annulee"]));
     const annule = await migrator.processus.findUniqueOrThrow({ where: { id: processusId } });
     expect(annule.statut).toBe("annule");
+  });
+
+  it("le cron lance la période écoulée une seule fois, sur les mandats qui ont la prestation", async () => {
+    // Un lancement automatique sans prestation liée est refusé en base.
+    await expect(
+      migrator.modeleProcessus.create({
+        data: {
+          entiteId: ref.entites.fiduciaire.id,
+          libelle: "Automatique sans prestation",
+          recurrence: "mensuelle",
+          lancement: "debut_periode",
+        },
+      }),
+    ).rejects.toThrow(/modele_processus_lancement_auto/);
+
+    // Un second mandat où le client fait lui-même son bouclement : pas concerné.
+    const modele = await migrator.modeleProcessus.findUniqueOrThrow({ where: { id: modeleId } });
+    const autreClient = await migrator.client.create({
+      data: { numeroGroupe: "Z-000702", type: "societe", nom: "Laiterie Fictive Sàrl" },
+    });
+    const autreMandat = await migrator.mandat.create({
+      data: {
+        clientId: autreClient.id,
+        entiteId: ref.entites.fiduciaire.id,
+        membres: { create: { utilisateurId: u.resp!.id, role: "responsable" } },
+        prestations: { create: { prestationId: modele.prestationId!, realisePar: "client" } },
+      },
+    });
+    await migrator.mandat.update({
+      where: { id: autreMandat.id },
+      data: { statut: "actif", debut: new Date("2026-01-01") },
+    });
+    await migrator.modeleProcessus.update({
+      where: { id: modeleId },
+      data: { lancement: "fin_periode" },
+    });
+
+    const aujourdhui = new Date("2028-01-05T00:00:00Z");
+    const premier = await lancerProcessusAutomatiques({ aujourdhui });
+    expect(premier).toEqual({ lances: 1, ignores: 0, erreurs: [] });
+    const lance = await migrator.processus.findFirstOrThrow({
+      where: { modeleId, periode: "2027" },
+      include: { taches: true },
+    });
+    expect(lance.mandatId).toBe(mandatId);
+    expect(lance.automatique).toBe(true);
+    expect(lance.lanceParId).toBeNull();
+    expect(lance.taches).toHaveLength(3);
+    expect(lance.taches.every((t) => t.creeParId === null)).toBe(true);
+
+    // Rejoué : rien de plus. Hors de la fenêtre d'un mois : rien non plus.
+    expect(await lancerProcessusAutomatiques({ aujourdhui })).toEqual({
+      lances: 0,
+      ignores: 0,
+      erreurs: [],
+    });
+    expect(
+      await lancerProcessusAutomatiques({ aujourdhui: new Date("2028-03-01T00:00:00Z") }),
+    ).toMatchObject({ lances: 0 });
+
+    // L'avancement : une ligne par processus en cours, l'étape non prévue marquée.
+    const lignes = await lire(u.resp!, (tx) =>
+      chargerAvancement(tx, modeleId, { periode: "2027" }, { aujourdhui }),
+    );
+    expect(lignes).toHaveLength(1);
+    expect(lignes[0]!.etats.get(etapes[0]!)).toBe("a_faire");
+    expect(lignes[0]!.etats.get(etapes[1]!)).toBe("en_attente");
+    expect(lignes[0]!.etats.has(etapes[2]!)).toBe(false);
+    // Visible avec le mandat (un collègue fiduciaire le lit), jamais depuis une autre entité.
+    expect(
+      await lire(u.externe!, (tx) =>
+        chargerAvancement(tx, modeleId, { periode: "2027" }, { aujourdhui }),
+      ),
+    ).toHaveLength(1);
+    expect(
+      await lire(u.courtier!, (tx) =>
+        chargerAvancement(tx, modeleId, { periode: "2027" }, { aujourdhui }),
+      ),
+    ).toHaveLength(0);
   });
 });

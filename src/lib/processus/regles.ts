@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type {
+  LancementProcessus,
   RealisePar,
   RecurrenceProcessus,
   RoleMembreMandat,
@@ -27,6 +28,17 @@ export const LIBELLES_RECURRENCE: Readonly<Record<RecurrenceProcessus, string>> 
   semestrielle: "Semestriel",
   annuelle: "Annuel",
 };
+export const LANCEMENTS = [
+  "manuel",
+  "debut_periode",
+  "fin_periode",
+] as const satisfies readonly LancementProcessus[];
+export const LIBELLES_LANCEMENT: Readonly<Record<LancementProcessus, string>> = {
+  manuel: "À la main",
+  debut_periode: "Automatique, au début de chaque période",
+  fin_periode: "Automatique, après la fin de chaque période",
+};
+
 export const LIBELLES_STATUT_PROCESSUS: Readonly<Record<StatutProcessus, string>> = {
   en_cours: "En cours",
   termine: "Terminé",
@@ -106,6 +118,51 @@ export function periodeDecalee(
       return periodeDe("aucune", d);
     }
   }
+}
+
+/** Premier jour de la période et premier jour de la suivante (minuit UTC). */
+export function bornesPeriode(periode: string): { du: Date; au: Date } {
+  const a = Number(periode.slice(0, 4));
+  let m: RegExpExecArray | null;
+  if ((m = /^\d{4}-(\d{2})-(\d{2})$/.exec(periode))) {
+    const du = new Date(Date.UTC(a, Number(m[1]) - 1, Number(m[2])));
+    return { du, au: new Date(du.getTime() + 86_400_000) };
+  }
+  if ((m = /^\d{4}-(\d{2})$/.exec(periode))) {
+    const mois = Number(m[1]) - 1;
+    return { du: new Date(Date.UTC(a, mois, 1)), au: new Date(Date.UTC(a, mois + 1, 1)) };
+  }
+  if ((m = /^\d{4}-T([1-4])$/.exec(periode))) {
+    const mois = (Number(m[1]) - 1) * 3;
+    return { du: new Date(Date.UTC(a, mois, 1)), au: new Date(Date.UTC(a, mois + 3, 1)) };
+  }
+  if ((m = /^\d{4}-S([12])$/.exec(periode))) {
+    const mois = (Number(m[1]) - 1) * 6;
+    return { du: new Date(Date.UTC(a, mois, 1)), au: new Date(Date.UTC(a, mois + 6, 1)) };
+  }
+  return { du: new Date(Date.UTC(a, 0, 1)), au: new Date(Date.UTC(a + 1, 0, 1)) };
+}
+
+/** Jours pendant lesquels le cron rattrape un lancement manqué (cron arrêté, modèle activé). */
+export const FENETRE_LANCEMENT_JOURS = 31;
+
+/**
+ * Période que le cron lance aujourd'hui pour un modèle automatique : la
+ * période en cours (« début de période ») ou celle qui vient de se terminer
+ * (« après la fin »), seulement pendant les 31 premiers jours de la période en
+ * cours : un modèle passé en automatique ne crée pas d'arriéré. Null pour un
+ * modèle manuel ou ponctuel, ou hors de cette fenêtre.
+ */
+export function periodeALancer(
+  lancement: LancementProcessus,
+  recurrence: RecurrenceProcessus,
+  aujourdhui: Date,
+): string | null {
+  if (lancement === "manuel" || recurrence === "aucune") return null;
+  const courante = periodeDe(recurrence, aujourdhui);
+  const ecoules = (aujourdhui.getTime() - bornesPeriode(courante).du.getTime()) / 86_400_000;
+  if (ecoules >= FENETRE_LANCEMENT_JOURS) return null;
+  return lancement === "debut_periode" ? courante : periodeDecalee(recurrence, courante, -1);
 }
 
 /** Périodes proposées au lancement : la précédente, la courante, la suivante. */
@@ -268,15 +325,25 @@ const vide = (v: unknown) => (typeof v === "string" && v.trim() === "" ? undefin
 const ENTITES = ["courtage", "fiduciaire", "informatique"] as const;
 const ROLES = ["responsable", "gestionnaire", "collaborateur", "controleur"] as const;
 
-export const schemaModele = z.object({
-  modeleId: z.preprocess(vide, z.uuid().optional()),
-  entite: z.enum(ENTITES),
-  libelle: z.string().trim().min(1, "Libellé obligatoire").max(120, "Libellé : 120 caractères"),
-  description: z.preprocess(vide, z.string().trim().max(2000).optional()),
-  prestationId: z.preprocess(vide, z.uuid().optional()),
-  recurrence: z.enum(RECURRENCES),
-  actif: z.preprocess((v) => v === "on" || v === "1" || v === true, z.boolean()),
-});
+export const schemaModele = z
+  .object({
+    modeleId: z.preprocess(vide, z.uuid().optional()),
+    entite: z.enum(ENTITES),
+    libelle: z.string().trim().min(1, "Libellé obligatoire").max(120, "Libellé : 120 caractères"),
+    description: z.preprocess(vide, z.string().trim().max(2000).optional()),
+    prestationId: z.preprocess(vide, z.uuid().optional()),
+    recurrence: z.enum(RECURRENCES),
+    lancement: z.enum(LANCEMENTS).default("manuel"),
+    actif: z.preprocess((v) => v === "on" || v === "1" || v === true, z.boolean()),
+  })
+  .refine(
+    (m) => m.lancement === "manuel" || (m.recurrence !== "aucune" && Boolean(m.prestationId)),
+    {
+      message:
+        "Un lancement automatique demande un rythme périodique et une prestation liée : il vise les mandats qui ont cette prestation réalisée par nous.",
+      path: ["lancement"],
+    },
+  );
 export type SaisieModele = z.infer<typeof schemaModele>;
 
 export const schemaEtape = z.object({

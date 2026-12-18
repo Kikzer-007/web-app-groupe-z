@@ -1201,6 +1201,8 @@ const MODELES_PROCESSUS_FICTIFS: readonly {
   libelle: string;
   description: string;
   recurrence: "mensuelle" | "trimestrielle" | "annuelle";
+  /** Étape 2.4 : lancé par le cron (modèles liés à une prestation). */
+  lancement: "manuel" | "debut_periode" | "fin_periode";
   prestation: string | null;
   etapes: readonly EtapeFictive[];
 }[] = [
@@ -1208,6 +1210,7 @@ const MODELES_PROCESSUS_FICTIFS: readonly {
     libelle: "Bouclement annuel (exemple)",
     description: "Exemple fictif : des pièces du client à la remise des comptes annuels.",
     recurrence: "annuelle",
+    lancement: "fin_periode",
     prestation: "bouclement",
     etapes: [
       { titre: "Collecter les pièces de clôture", role: "collaborateur", delai: 10, heures: 2 },
@@ -1241,6 +1244,7 @@ const MODELES_PROCESSUS_FICTIFS: readonly {
     libelle: "Décompte TVA trimestriel (exemple)",
     description: "Exemple fictif : contrôle, décompte et transmission à l'AFC.",
     recurrence: "trimestrielle",
+    lancement: "manuel",
     prestation: null,
     etapes: [
       {
@@ -1263,6 +1267,7 @@ const MODELES_PROCESSUS_FICTIFS: readonly {
     libelle: "Salaires mensuels (exemple)",
     description: "Exemple fictif : des variables du mois aux fiches de salaire.",
     recurrence: "mensuelle",
+    lancement: "debut_periode",
     prestation: "salaires",
     etapes: [
       { titre: "Recevoir les variables du mois", role: "collaborateur", delai: 3, heures: 0.5 },
@@ -1296,6 +1301,7 @@ export async function chargerModelesProcessusFictifs(entites: Map<EntiteCode, st
         libelle: m.libelle,
         description: m.description,
         recurrence: m.recurrence,
+        lancement: m.lancement,
         prestationId: m.prestation ? (prestations.get(m.prestation) ?? null) : null,
       },
     });

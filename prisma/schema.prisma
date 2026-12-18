@@ -2120,6 +2120,14 @@ enum RecurrenceProcessus {
   annuelle
 }
 
+/// Lancement d'un modèle (étape 2.4) : à la main, ou par le cron quotidien au
+/// début de chaque période, ou juste après la fin de chaque période (pour la période écoulée).
+enum LancementProcessus {
+  manuel
+  debut_periode
+  fin_periode
+}
+
 enum StatutProcessus {
   en_cours
   termine
@@ -2135,6 +2143,7 @@ model ModeleProcessus {
   description  String?
   prestationId String?             @map("prestation_id")
   recurrence   RecurrenceProcessus @default(aucune)
+  lancement    LancementProcessus  @default(manuel)
   actif        Boolean             @default(true)
   createdAt    DateTime            @default(now()) @map("created_at")
   updatedAt    DateTime            @updatedAt @map("updated_at")
@@ -2192,16 +2201,18 @@ model ModeleEtapeDependance {
 /// Processus lancé sur un mandat pour une période (« 2026-T4 », « 2026-12 »,
 /// « 2026 »…) : au plus un par modèle, mandat et période.
 model Processus {
-  id         String          @id @default(uuid(7))
-  modeleId   String          @map("modele_id")
-  mandatId   String          @map("mandat_id")
-  periode    String
-  statut     StatutProcessus @default(en_cours)
-  lanceParId String?         @map("lance_par_id")
-  lanceLe    DateTime        @default(now()) @map("lance_le")
-  termineLe  DateTime?       @map("termine_le")
-  createdAt  DateTime        @default(now()) @map("created_at")
-  updatedAt  DateTime        @updatedAt @map("updated_at")
+  id          String          @id @default(uuid(7))
+  modeleId    String          @map("modele_id")
+  mandatId    String          @map("mandat_id")
+  periode     String
+  statut      StatutProcessus @default(en_cours)
+  lanceParId  String?         @map("lance_par_id")
+  /// Lancé par le cron (étape 2.4), pas par un collaborateur.
+  automatique Boolean         @default(false)
+  lanceLe     DateTime        @default(now()) @map("lance_le")
+  termineLe   DateTime?       @map("termine_le")
+  createdAt   DateTime        @default(now()) @map("created_at")
+  updatedAt   DateTime        @updatedAt @map("updated_at")
 
   modele   ModeleProcessus @relation(fields: [modeleId], references: [id], onDelete: Restrict)
   mandat   Mandat          @relation(fields: [mandatId], references: [id], onDelete: Cascade)

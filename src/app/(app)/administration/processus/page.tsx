@@ -91,7 +91,14 @@ export default async function PageModelesProcessus({ searchParams }: Props) {
                       ) : null}
                     </TableCell>
                     <TableCell>{ENTITES_UI[m.entite.code].libelle}</TableCell>
-                    <TableCell>{LIBELLES_RECURRENCE[m.recurrence]}</TableCell>
+                    <TableCell>
+                      {LIBELLES_RECURRENCE[m.recurrence]}
+                      {m.lancement !== "manuel" ? (
+                        <span className="text-muted-foreground block text-xs">
+                          lancement automatique
+                        </span>
+                      ) : null}
+                    </TableCell>
                     <TableCell className="text-right tabular-nums">{m._count.etapes}</TableCell>
                     <TableCell className="text-right tabular-nums">{m._count.processus}</TableCell>
                     <TableCell>

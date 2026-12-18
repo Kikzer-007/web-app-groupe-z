@@ -110,7 +110,11 @@ export function ProcessusMandat({
                     </Link>
                     <span className="text-muted-foreground block text-xs">
                       Lancé le {formaterDate(p.lanceLe)}
-                      {p.lancePar ? ` par ${nomCollaborateur(p.lancePar)}` : ""}
+                      {p.automatique
+                        ? " automatiquement"
+                        : p.lancePar
+                          ? ` par ${nomCollaborateur(p.lancePar)}`
+                          : ""}
                     </span>
                   </TableCell>
                   <TableCell>{libellePeriode(p.periode)}</TableCell>
