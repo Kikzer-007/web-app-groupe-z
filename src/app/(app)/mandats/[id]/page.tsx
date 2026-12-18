@@ -57,6 +57,8 @@ import { cn } from "@/lib/utils";
 import { LIBELLES_STATUT_ECHEANCE, LIBELLES_TYPE_ECHEANCE } from "@/lib/echeances/regles";
 import { aujourdhuiUtc, LIBELLES_STATUT_TACHE } from "@/lib/taches/regles";
 import { ProcessusMandat, type Apercu } from "@/components/processus/processus-mandat";
+import { HeuresMandat } from "@/components/temps/heures-mandat";
+import { chargerHeuresMandat } from "@/lib/temps/validation";
 import type { UtilisateurConnecte } from "@/lib/auth/session";
 import {
   chargerModelesLancables,
@@ -224,6 +226,17 @@ export default async function PageMandat({ params, searchParams }: Props) {
       ? await chargerProcessusOnglet(utilisateur, mandat, schemaLancer.parse(recherche), peutLancer)
       : null;
 
+  // FMS lot 2, étape 2.6 : heures du mandat (RLS : les siennes, ou l'équipe
+  // pour le responsable et la direction).
+  const voitHeures =
+    utilisateur.permissions.includes("temps.saisir") ||
+    utilisateur.permissions.includes("temps.consulter");
+  const heures =
+    onglet === "suivi" && voitHeures
+      ? await lire(utilisateur, (tx) => chargerHeuresMandat(tx, mandat.id))
+      : null;
+  const equipeComplete = estResponsable || utilisateur.permissions.includes("temps.consulter");
+
   return (
     <section aria-labelledby="titre" className="mx-auto max-w-6xl space-y-6">
       <nav aria-label="Fil d'Ariane" className="text-muted-foreground text-sm">
@@ -342,6 +355,7 @@ export default async function PageMandat({ params, searchParams }: Props) {
           }
         />
       ) : null}
+      {heures ? <HeuresMandat heures={heures} equipeComplete={equipeComplete} /> : null}
       {suivi ? <Suivi suivi={suivi} clientId={mandat.client.id} /> : null}
       {onglet === "historique" ? <Historique lignes={historique} /> : null}
     </section>

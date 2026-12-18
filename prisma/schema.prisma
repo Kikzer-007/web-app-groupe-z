@@ -268,6 +268,7 @@ model Utilisateur {
   processusLances            Processus[]             @relation("ProcessusLancePar")
   saisiesTemps               SaisieTemps[]           @relation("SaisieTempsCollaborateur")
   saisiesTempsValidees       SaisieTemps[]           @relation("SaisieTempsValidePar")
+  periodesTempsVerrouillees  PeriodeTemps[]
   documentsDeposes           Document[]
   consentementsEnregistres   Consentement[]
   effacementsDemandes        EffacementClient[]
@@ -2294,4 +2295,16 @@ model SaisieTemps {
   @@index([clientId])
   @@index([tacheId])
   @@map("saisie_temps")
+}
+
+/// Mois de temps verrouillé par la direction (FMS lot 2, étape 2.6) : plus
+/// aucune saisie, modification ni validation sur ses jours (contrôlé en base).
+model PeriodeTemps {
+  /// « 2026-11 »
+  mois            String       @id
+  verrouilleLe    DateTime     @default(now()) @map("verrouille_le")
+  verrouilleParId String?      @map("verrouille_par_id")
+  verrouillePar   Utilisateur? @relation(fields: [verrouilleParId], references: [id], onDelete: SetNull)
+
+  @@map("periode_temps")
 }

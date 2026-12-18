@@ -11,6 +11,15 @@ import {
   retirerSoumission,
   saisirTempsTache,
 } from "@/lib/temps/service";
+import {
+  chargerAValider,
+  chargerEtatMois,
+  chargerHeuresMandat,
+  chargerTempsExport,
+  deciderSaisies,
+  deverrouillerMois,
+  verrouillerMois,
+} from "@/lib/temps/validation";
 import { fermer, insererReferentiels, migrator, viderTables } from "./aide";
 
 /**
@@ -307,6 +316,135 @@ describe("saisie du temps", () => {
         }),
       ),
     ).rejects.toThrow(/row-level security/);
+  });
+
+  // ---------------------------------------------------------------------------
+  // Étape 2.6 : validation et verrouillage du mois.
+
+  const statutDe = (id: string) =>
+    transactionPour(systeme, (tx) =>
+      tx.saisieTemps.findUniqueOrThrow({
+        where: { id },
+        select: { statut: true, valideParId: true, motifRefus: true },
+      }),
+    );
+  const idsDe = (where: object) =>
+    transactionPour(systeme, async (tx) =>
+      (await tx.saisieTemps.findMany({ where, select: { id: true } })).map((s) => s.id),
+    );
+
+  it("le responsable valide les heures de son mandat, pas les activités ni les siennes", async () => {
+    expect((await enregistrerSemaine(u.gest!, { semaine, soumettre: true, cellules: [] })).ok).toBe(
+      true,
+    );
+    const aValider = await lire(u.resp!, (tx) => chargerAValider(tx, u.resp!));
+    expect(aValider).toHaveLength(1);
+    expect(aValider[0]!.saisies.every((x) => x.mandat !== null)).toBe(true);
+
+    const mandatIds = await idsDe({ utilisateurId: u.gest!.id, mandatId });
+    expect(await deciderSaisies(u.resp!, { ids: mandatIds, decision: "valider" })).toEqual({
+      ok: true,
+      nombre: 2,
+    });
+    const v = await statutDe(mandatIds[0]!);
+    expect(v).toMatchObject({ statut: "valide", valideParId: u.resp!.id });
+
+    // L'activité interne n'est pas à lui ; l'auteur ne se valide pas.
+    const activite = await idsDe({ utilisateurId: u.gest!.id, activiteId });
+    expect((await deciderSaisies(u.resp!, { ids: activite, decision: "valider" })).ok).toBe(false);
+    expect((await deciderSaisies(u.gest!, { ids: activite, decision: "valider" })).ok).toBe(false);
+    await expect(
+      transactionPour(u.gest!.contexte, (tx) =>
+        tx.saisieTemps.update({ where: { id: activite[0]! }, data: { statut: "valide" } }),
+      ),
+    ).rejects.toThrow(/Changement de statut impossible/);
+    // Un validateur ne touche pas au contenu.
+    await expect(
+      transactionPour(u.resp!.contexte, (tx) =>
+        tx.saisieTemps.update({ where: { id: mandatIds[0]! }, data: { minutes: 15 } }),
+      ),
+    ).rejects.toThrow();
+
+    // La direction refuse l'activité, avec un motif.
+    expect(
+      await deciderSaisies(u.direction!, {
+        ids: activite,
+        decision: "refuser",
+        motif: "Préciser la formation",
+      }),
+    ).toEqual({ ok: true, nombre: 1 });
+    expect(await statutDe(activite[0]!)).toMatchObject({
+      statut: "refuse",
+      motifRefus: "Préciser la formation",
+    });
+    // L'auteur corrige : la saisie redevient un brouillon.
+    await enregistrerSemaine(u.gest!, {
+      semaine,
+      soumettre: false,
+      cellules: [{ cle: ligneActivite, jour, valeur: "1,25" }],
+    });
+    expect(await statutDe(activite[0]!)).toMatchObject({ statut: "brouillon" });
+  });
+
+  it("les heures du mandat : l'équipe pour le responsable, les siennes pour un membre", async () => {
+    const resp = await lire(u.resp!, (tx) => chargerHeuresMandat(tx, mandatId));
+    expect(resp).toMatchObject({ totalMinutes: 255, valideesMinutes: 255 });
+    expect(resp.parPersonne).toEqual([{ nom: "gest Test", minutes: 255, valideesMinutes: 255 }]);
+    const autre = await lire(u.autre!, (tx) => chargerHeuresMandat(tx, mandatId));
+    expect(autre.totalMinutes).toBe(0);
+  });
+
+  it("verrouille un mois fermé, sans heure en attente ; plus rien n'y bouge", async () => {
+    const courant = cleJour(aujourdhui).slice(0, 7);
+    expect(await verrouillerMois(u.direction!, courant)).toEqual({
+      ok: false,
+      erreur: "Ce mois est encore ouvert à la saisie (jusqu'au 5 du mois suivant).",
+    });
+    const ancien = new Date(
+      Date.UTC(aujourdhui.getUTCFullYear(), aujourdhui.getUTCMonth() - 2, 10),
+    );
+    const mois = cleJour(ancien).slice(0, 7);
+    const vieille = await transactionPour(systeme, (tx) =>
+      tx.saisieTemps.create({
+        data: {
+          utilisateurId: u.gest!.id,
+          date: ancien,
+          minutes: 120,
+          entiteId: mandatEntite(),
+          clientId,
+          mandatId,
+          statut: "soumis",
+        },
+      }),
+    );
+    expect(await verrouillerMois(u.resp!, mois)).toMatchObject({ ok: false });
+    expect(await verrouillerMois(u.direction!, mois)).toEqual({
+      ok: false,
+      erreur: "Des heures de ce mois attendent encore leur validation.",
+    });
+    expect(
+      (await deciderSaisies(u.direction!, { ids: [vieille.id], decision: "valider" })).ok,
+    ).toBe(true);
+    expect(await verrouillerMois(u.direction!, mois)).toEqual({ ok: true, nombre: 1 });
+    await expect(
+      transactionPour(u.direction!.contexte, (tx) =>
+        tx.saisieTemps.update({ where: { id: vieille.id }, data: { statut: "soumis" } }),
+      ),
+    ).rejects.toThrow(/Ce mois est verrouillé/);
+    const etat = await lire(u.direction!, (tx) => chargerEtatMois(tx, [mois]));
+    expect(etat[0]).toMatchObject({ verrouille: { par: "direction Test" } });
+    expect(etat[0]!.parStatut.valide).toBe(120);
+    expect(await deverrouillerMois(u.direction!, mois)).toEqual({ ok: true, nombre: 1 });
+  });
+
+  it("l'export suit les filtres et la RLS", async () => {
+    const tout = await lire(u.direction!, (tx) => chargerTempsExport(tx, {}, 5000));
+    expect(tout.length).toBeGreaterThanOrEqual(4);
+    const valides = await lire(u.direction!, (tx) =>
+      chargerTempsExport(tx, { statut: "valide", du: jour }, 5000),
+    );
+    expect(valides.every((l) => l.statut === "valide")).toBe(true);
+    expect(await lire(u.courtier!, (tx) => chargerTempsExport(tx, {}, 5000))).toHaveLength(0);
   });
 
   // Entité fiduciaire, lue une fois (les saisies d'activité en ont besoin).

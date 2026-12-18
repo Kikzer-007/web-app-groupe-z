@@ -67,6 +67,9 @@ const AJOUTEES_DEPUIS: Partial<Record<CodeRoleDepart, readonly string[]>> = {
     "processus.lancer",
     "temps.saisir",
     "temps.consulter",
+    "temps.valider",
+    "temps.verrouiller",
+    "temps.exporter",
   ],
   administrateur: ["referentiel.gerer", ...ANNUAIRE, "audit.exporter"],
 };

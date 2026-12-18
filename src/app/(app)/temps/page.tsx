@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ChevronLeft, ChevronRight, Timer } from "lucide-react";
 import { lireRetours, Retours } from "@/components/administration/retours";
+import { OngletsTemps } from "@/components/temps/onglets-temps";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -102,6 +103,10 @@ export default async function PageMaSemaine({ searchParams }: Props) {
         icone={<Timer />}
         titre="Ma semaine"
         description="Vos heures au quart d'heure (1,5 = 1 h 30). Enregistrez au fil de la semaine, puis soumettez-la pour validation."
+      />
+      <OngletsTemps
+        actif="semaine"
+        verrouillage={utilisateur.permissions.includes("temps.verrouiller")}
       />
       <Retours message={message} erreur={erreur} />
       {donnees.clientIntrouvable ? (

@@ -88,6 +88,15 @@ export function jourOuvert(date: Date, aujourdhui: Date): boolean {
   return date.getTime() <= dimanche.getTime() && date.getTime() >= debut;
 }
 
+/**
+ * Mois (« 2026-11 ») dont la saisie est fermée : à partir du 6 du mois
+ * suivant (L2-3). Miroir du contrôle de `periode_temps`.
+ */
+export function moisFerme(mois: string, aujourdhui: Date): boolean {
+  const [a, m] = mois.split("-").map(Number) as [number, number];
+  return aujourdhui.getTime() >= Date.UTC(a, m, JOUR_LIMITE_MOIS_PRECEDENT + 1);
+}
+
 // ---------------------------------------------------------------------------
 // Lignes de la grille
 
@@ -192,3 +201,86 @@ export const schemaActivite = z.object({
   ordre: z.coerce.number().int().min(0).max(999),
   actif: z.preprocess((v) => v === "on" || v === "1" || v === true, z.boolean()),
 });
+
+// ---------------------------------------------------------------------------
+// Validation, mois, export (étape 2.6)
+
+export function objetSaisie(s: {
+  client: { nom: string; numeroGroupe: string } | null;
+  mandat: { numero: string } | null;
+  tache: { titre: string } | null;
+  prestation: { libelle: string } | null;
+  activite: { libelle: string } | null;
+}): string {
+  if (s.activite) return s.activite.libelle;
+  return [
+    s.client ? `${s.client.nom} (${s.client.numeroGroupe})` : "Client effacé",
+    s.mandat?.numero,
+    s.prestation?.libelle,
+    s.tache ? `Tâche : ${s.tache.titre}` : undefined,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+}
+
+export const schemaDecision = z
+  .object({
+    ids: z.array(z.uuid()).min(1, "Cochez au moins une saisie."),
+    decision: z.enum(["valider", "refuser"]),
+    motif: z.preprocess(
+      (v) => (typeof v === "string" && v.trim() === "" ? undefined : v),
+      z.string().trim().max(500, "Motif : 500 caractères au plus").optional(),
+    ),
+  })
+  .refine((d) => d.decision === "valider" || Boolean(d.motif), {
+    message: "Indiquez le motif du refus.",
+    path: ["motif"],
+  });
+export type Decision = z.infer<typeof schemaDecision>;
+
+export const schemaMois = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, "Mois invalide");
+
+export function bornesMois(mois: string) {
+  const [a, m] = mois.split("-").map(Number) as [number, number];
+  return { du: new Date(Date.UTC(a, m - 1, 1)), au: new Date(Date.UTC(a, m, 0)) };
+}
+
+export function moisDe(date: Date): string {
+  return cleJour(date).slice(0, 7);
+}
+
+/** « novembre 2026 » */
+export function libelleMois(mois: string): string {
+  return new Intl.DateTimeFormat("fr-CH", {
+    month: "long",
+    year: "numeric",
+    timeZone: "UTC",
+  }).format(bornesMois(mois).du);
+}
+
+/** Les `nombre` derniers mois terminés et le mois en cours, du plus récent au plus ancien. */
+export function moisRecents(aujourdhui: Date, nombre = 6): string[] {
+  return Array.from({ length: nombre + 1 }, (_, i) =>
+    moisDe(new Date(Date.UTC(aujourdhui.getUTCFullYear(), aujourdhui.getUTCMonth() - i, 1))),
+  );
+}
+
+export const schemaFiltresTemps = z.object({
+  du: z.iso.date().optional().catch(undefined),
+  au: z.iso.date().optional().catch(undefined),
+  personne: z.uuid().optional().catch(undefined),
+  statut: z.enum(["brouillon", "soumis", "valide", "refuse"]).optional().catch(undefined),
+});
+export type FiltresTemps = z.infer<typeof schemaFiltresTemps>;
+
+export function lireFiltresTemps(source: URLSearchParams | Record<string, unknown>): FiltresTemps {
+  const brut =
+    source instanceof URLSearchParams
+      ? Object.fromEntries(source)
+      : Object.fromEntries(
+          Object.entries(source).map(([k, v]) => [k, Array.isArray(v) ? v[0] : v]),
+        );
+  return schemaFiltresTemps.parse(
+    Object.fromEntries(Object.entries(brut).filter(([, v]) => v !== "" && v !== undefined)),
+  );
+}
