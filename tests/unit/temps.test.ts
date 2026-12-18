@@ -1,14 +1,20 @@
 import { describe, expect, it } from "vitest";
 import {
+  bornesMois,
   celluleEnHeures,
   cleLigne,
   heuresMinutes,
   jourOuvert,
   joursDeSemaine,
+  libelleMois,
   libelleSemaine,
   lireCellule,
   lireCleLigne,
   lundiDeSemaine,
+  moisFerme,
+  moisRecents,
+  objetSaisie,
+  schemaDecision,
   schemaTempsTache,
   semaineDecalee,
   semaineIso,
@@ -108,5 +114,45 @@ describe("saisie depuis une tâche", () => {
     });
     expect(schemaTempsTache.safeParse({ ...base, duree: "0" }).success).toBe(false);
     expect(schemaTempsTache.safeParse({ ...base, duree: "1,1" }).success).toBe(false);
+  });
+});
+
+describe("mois (étape 2.6)", () => {
+  it("un mois se ferme le 6 du mois suivant (L2-3)", () => {
+    expect(moisFerme("2026-11", d("2026-12-05"))).toBe(false);
+    expect(moisFerme("2026-11", d("2026-12-06"))).toBe(true);
+    expect(moisFerme("2026-12", d("2026-12-31"))).toBe(false);
+    expect(moisFerme("2026-12", d("2027-01-06"))).toBe(true);
+  });
+  it("bornes, libellés et mois récents", () => {
+    const { du, au } = bornesMois("2026-02");
+    expect([du, au].map((x) => x.toISOString().slice(0, 10))).toEqual(["2026-02-01", "2026-02-28"]);
+    expect(libelleMois("2026-11")).toBe("novembre 2026");
+    expect(moisRecents(d("2027-01-15"), 2)).toEqual(["2027-01", "2026-12", "2026-11"]);
+  });
+});
+
+describe("décision de validation", () => {
+  it("un refus exige un motif", () => {
+    expect(schemaDecision.safeParse({ ids: [ID], decision: "valider" }).success).toBe(true);
+    expect(schemaDecision.safeParse({ ids: [ID], decision: "refuser", motif: " " }).success).toBe(
+      false,
+    );
+    expect(
+      schemaDecision.safeParse({ ids: [ID], decision: "refuser", motif: "Mauvais mandat" }).success,
+    ).toBe(true);
+    expect(schemaDecision.safeParse({ ids: [], decision: "valider" }).success).toBe(false);
+  });
+  it("décrit l'objet d'une saisie", () => {
+    const vide = { client: null, mandat: null, tache: null, prestation: null, activite: null };
+    expect(objetSaisie({ ...vide, activite: { libelle: "Formation" } })).toBe("Formation");
+    expect(
+      objetSaisie({
+        ...vide,
+        client: { nom: "Fictive SA", numeroGroupe: "Z-000001" },
+        mandat: { numero: "M-000001" },
+      }),
+    ).toBe("Fictive SA (Z-000001) · M-000001");
+    expect(objetSaisie(vide)).toBe("Client effacé");
   });
 });

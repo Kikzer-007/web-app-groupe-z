@@ -216,6 +216,13 @@ export const CATALOGUE_PERMISSIONS: Readonly<
     "consulter",
     "Consulter les heures de toute l'équipe (entités du périmètre)",
   ),
+  "temps.valider": p(
+    "temps",
+    "valider",
+    "Valider ou refuser les heures de toute l'équipe (entités du périmètre)",
+  ),
+  "temps.verrouiller": p("temps", "administrer", "Verrouiller et déverrouiller un mois de temps"),
+  "temps.exporter": p("temps", "exporter", "Exporter les temps saisis (CSV, Excel)"),
   "processus.lancer": p(
     "historique_taches",
     "creer",

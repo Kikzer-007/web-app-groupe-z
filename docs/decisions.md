@@ -627,3 +627,31 @@ Réponses du 15.12.2026 aux questions sur la saisie des prestations réelles (L1
 - **Plus tard** :
   - Étape 2.6 : validation et refus par le responsable du mandat ou la direction, verrouillage du mois (`periode_temps`), heures sur la fiche mandat, export CSV et Excel des temps (`temps.exporter`).
   - Lot 3 : valorisation des heures en francs.
+
+## 18.12.2026 — FMS lot 2, étape 2.6 : validation des temps et verrouillage du mois
+
+- **Droits** (migration `20261218210000_temps_validation`) : `temps.valider`, `temps.verrouiller` et `temps.exporter` sont donnés à la direction.
+- **Qui valide quoi** (fonction `app_temps_validable`, contrôlée en base) :
+  - Jamais ses propres heures (quatre yeux). La direction voit donc ses heures validées par un autre membre de la direction.
+  - Le responsable du mandat valide les heures du mandat (L2-2), sans permission supplémentaire.
+  - La direction (`temps.valider`) valide toutes les heures de ses entités, y compris les activités internes et les clients sans mandat, que personne d'autre ne valide.
+- **Règles de statut** :
+  - Un validateur ne change que le statut : de soumis à validé ou refusé, ou de validé à soumis pour annuler une validation. Il ne touche jamais au contenu.
+  - Validé par et validé le sont posés par la base.
+  - Un refus exige un motif. L'auteur corrige l'heure refusée, qui redevient un brouillon, puis la soumet à nouveau ; Ma semaine affiche les refus avec leur motif.
+  - La validation reste possible après la fermeture de la saisie (le 5), tant que le mois n'est pas verrouillé.
+- **Écrans** :
+  - **À valider** (`/temps/validation`, onglet du module Temps) : les heures soumises, par personne et par semaine. On coche, puis on valide ou on refuse en lot.
+  - **Mois et export** (`/temps/mois`, direction) : pour le mois en cours et les six précédents, les heures en brouillon, refusées, soumises et validées, la liste de qui n'a pas soumis, puis « Verrouiller » ou « Déverrouiller ».
+- **Verrouillage** (table `periode_temps`, un mois par ligne, journalisée) :
+  - Possible dès le 6 du mois suivant (L2-3), et seulement si plus aucune heure n'attend de validation.
+  - Un mois verrouillé n'accepte plus aucune saisie, modification ou validation sur ses jours. Seul l'effacement nLPD y touche encore.
+  - Le déverrouillage reste possible pour corriger une erreur. Il est journalisé.
+- **Fiche mandat**, onglet « Tâches et échéances » :
+  - Une carte « Heures » montre les heures saisies, la part validée, le temps prévu des tâches et l'écart, puis le détail par prestation (celle de la saisie, sinon celle de l'étape du processus) et par personne.
+  - Les montants restent en heures ; les francs arrivent au lot 3.
+  - Le responsable et la direction voient toute l'équipe ; un membre ne voit que ses heures, et la carte le dit.
+- **Export des temps** (`/api/temps/export`) :
+  - CSV ou Excel, un par mois depuis Mois et export, filtres du, au, personne, statut.
+  - Permission `temps.exporter`, journalisé, borné par la RLS.
+  - Colonnes : date, collaborateur, entité, client, mandat, prestation, tâche, activité, heures (décimales), facturable, statut, validé ou refusé par et le, motif, commentaire.

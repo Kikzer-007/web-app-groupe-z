@@ -44,6 +44,9 @@ export type Permission =
   | "processus.lancer"
   | "temps.saisir"
   | "temps.consulter"
+  | "temps.valider"
+  | "temps.verrouiller"
+  | "temps.exporter"
   | "document.lire"
   | "document.ecrire"
   | "document.supprimer"
@@ -247,6 +250,10 @@ export const ROLES_DE_DEPART: Readonly<Record<CodeRoleDepart, readonly Permissio
     // Étape 2.5 : saisie du temps, heures de toute l'équipe (L2-8).
     "temps.saisir",
     "temps.consulter",
+    // Étape 2.6 : validation, verrouillage du mois, export des temps.
+    "temps.valider",
+    "temps.verrouiller",
+    "temps.exporter",
   ],
   administrateur: [
     "utilisateur.lire",

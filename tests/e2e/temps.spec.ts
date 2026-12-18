@@ -60,3 +60,44 @@ test("un fiduciaire saisit sa semaine puis la soumet", async ({ page }) => {
   await expect(page.getByRole("status")).toContainText("Soumission retirée");
   await expect(formation).toHaveValue("1,5");
 });
+
+test("la direction valide la semaine soumise d'un fiduciaire puis voit les mois", async ({
+  page,
+  browser,
+}) => {
+  // Fabien soumet sa semaine (la ligne Formation du test précédent).
+  const contexte = await browser.newContext();
+  const fabien = await contexte.newPage();
+  await seConnecter(fabien, "fiduciaire@groupe-z.test");
+  await attendreAccueil(fabien, "Fabien");
+  await fabien.goto("/temps");
+  await fabien.getByRole("button", { name: "Enregistrer et soumettre la semaine" }).click();
+  await expect(fabien.getByRole("status")).toHaveText(/^Semaine soumise/);
+
+  await seConnecter(page, "direction@groupe-z.test");
+  await attendreAccueil(page, "Dominique");
+  await page.goto("/temps/validation");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Heures à valider");
+  await expect(page.getByText("Fabien Fiduciaire").first()).toBeVisible();
+  await accessible(page);
+
+  // Refus sans motif : message clair.
+  await page.getByRole("button", { name: "Refuser les heures cochées" }).click();
+  await expect(page.getByRole("main").getByRole("alert")).toHaveText("Indiquez le motif du refus.");
+  await page.getByRole("button", { name: "Valider les heures cochées" }).click();
+  await expect(page.getByRole("status")).toHaveText(/saisies? validées?\.$/);
+  await expect(page.getByText("Aucune heure à valider.")).toBeVisible();
+
+  // Fabien voit ses heures validées, en lecture seule.
+  await fabien.goto("/temps");
+  await expect(fabien.getByText("Heures validées")).toBeVisible();
+  await contexte.close();
+
+  await page
+    .getByRole("navigation", { name: "Temps" })
+    .getByRole("link", { name: "Mois et export" })
+    .click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Mois et export des temps");
+  await expect(page.getByRole("table", { name: "État des mois récents" })).toBeVisible();
+  await accessible(page);
+});
