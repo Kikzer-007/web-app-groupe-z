@@ -17,6 +17,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { ENTITES_UI } from "@/lib/auth/libelles";
+import { Exporter } from "@/components/ui/exporter";
 import { exiger } from "@/lib/authz";
 import {
   absenceDuJour,
@@ -84,15 +85,24 @@ export default async function PageCollaborateurs({ searchParams }: Props) {
         titre="Collaborateurs"
         description="L'annuaire du groupe : fonction, équipe et présence du jour. Ouvrez une fiche pour les compétences et les absences."
         actions={
-          peutVoirCompetences ? (
-            <Link
-              href="/collaborateurs/competences"
-              className={buttonVariants({ variant: "outline", className: "bg-white" })}
-            >
-              <Grid3x3 aria-hidden="true" />
-              Matrice des compétences
-            </Link>
-          ) : null
+          <>
+            {utilisateur.permissions.includes("collaborateur.exporter") ? (
+              <Exporter
+                route="/api/collaborateurs/export"
+                parametres={{ equipe: filtres.equipe, sortis: filtres.sortis }}
+                description="Fonction, équipe, supérieur et rôles ; aucune donnée RH. L'export est journalisé."
+              />
+            ) : null}
+            {peutVoirCompetences ? (
+              <Link
+                href="/collaborateurs/competences"
+                className={buttonVariants({ variant: "outline", className: "bg-white" })}
+              >
+                <Grid3x3 aria-hidden="true" />
+                Matrice des compétences
+              </Link>
+            ) : null}
+          </>
         }
       />
       <div className="grid gap-3 sm:grid-cols-3">

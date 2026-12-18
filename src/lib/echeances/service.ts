@@ -97,12 +97,14 @@ export async function chargerEcheancesMois(
   });
 }
 
-/** Vue liste : à partir d'aujourd'hui (ou tout si un statut est filtré), 200 au plus. */
+/** Vue liste : à partir d'aujourd'hui (ou tout si un statut est filtré), 200 au plus par défaut. */
 export async function chargerEcheancesListe(
   db: DbContextuel,
   utilisateur: Pick<UtilisateurConnecte, "entites">,
   filtres: Pick<FiltresEcheances, "entite" | "type" | "responsable" | "statut">,
   aujourdhui = aujourdhuiUtc(),
+  /** 200 à l'écran ; plus pour un export. */
+  plafond = 200,
 ): Promise<EcheanceChargee[]> {
   if (utilisateur.entites.length === 0) return [];
   return db.echeance.findMany({
@@ -114,7 +116,7 @@ export async function chargerEcheancesListe(
     },
     include: INCLUSION_ECHEANCE,
     orderBy: [{ date: "asc" }, { libelle: "asc" }],
-    take: 200,
+    take: plafond,
   });
 }
 

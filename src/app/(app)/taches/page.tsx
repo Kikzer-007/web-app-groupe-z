@@ -7,6 +7,7 @@ import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { ChiffreCle, EnTeteModule, couleursModule } from "@/components/ui/module";
 import { aujourdhuiUtc, estEchue } from "@/lib/taches/regles";
+import { Exporter } from "@/components/ui/exporter";
 import { exiger } from "@/lib/authz";
 import { chargerCollaborateurs, chargerMesTaches } from "@/lib/taches/service";
 import { changerStatutTacheAction, creerTacheAction } from "./actions";
@@ -53,10 +54,18 @@ export default async function PageTaches({ searchParams }: Props) {
         titre="Mes tâches"
         description="Les tâches en retard apparaissent en premier. Une tâche liée à un client se retrouve aussi dans sa fiche."
         actions={
-          <a href="#nouvelle-tache" className={buttonVariants()}>
-            <Plus aria-hidden="true" />
-            Nouvelle tâche
-          </a>
+          <>
+            {utilisateur.permissions.includes("tache.exporter") ? (
+              <Exporter
+                route="/api/taches/export"
+                description="Vos tâches ouvertes et celles que vous avez confiées. L'export est journalisé."
+              />
+            ) : null}
+            <a href="#nouvelle-tache" className={buttonVariants()}>
+              <Plus aria-hidden="true" />
+              Nouvelle tâche
+            </a>
+          </>
         }
       />
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">

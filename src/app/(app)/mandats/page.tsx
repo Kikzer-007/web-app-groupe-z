@@ -1,13 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import {
-  Briefcase,
-  ChevronLeft,
-  ChevronRight,
-  Download,
-  Search,
-  SlidersHorizontal,
-} from "lucide-react";
+import { Briefcase, ChevronLeft, ChevronRight, Search, SlidersHorizontal } from "lucide-react";
 import { PastilleModule } from "@/components/ui/module";
 import { initiales } from "@/lib/format";
 import { Badge } from "@/components/ui/badge";
@@ -24,6 +17,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import type { StatutMandat } from "@/generated/prisma/enums";
+import { Exporter } from "@/components/ui/exporter";
 import { exiger } from "@/lib/authz";
 import { OngletsMandats } from "@/components/mandats/onglets-mandats";
 import { formaterDate, nomCollaborateur } from "@/lib/format";
@@ -195,13 +189,7 @@ export default async function PagePortefeuille({ searchParams }: Props) {
             </p>
           </div>
         </div>
-        <a
-          href={`/api/mandats/export${exporter ? `?${exporter}` : ""}`}
-          className={buttonVariants({ variant: "outline", className: "bg-white" })}
-        >
-          <Download aria-hidden="true" />
-          Exporter (CSV)
-        </a>
+        <Exporter route="/api/mandats/export" parametres={new URLSearchParams(exporter)} />
       </div>
       <OngletsMandats courant="portefeuille" />
 

@@ -14,6 +14,7 @@ export type Permission =
   | "client.lire"
   | "client.ecrire"
   | "client.supprimer"
+  | "client.exporter"
   | "contact.gerer"
   | "utilisateur.lire"
   | "utilisateur.gerer"
@@ -23,6 +24,7 @@ export type Permission =
   | "collaborateur.modifier"
   | "collaborateur.rh.consulter"
   | "collaborateur.rh.modifier"
+  | "collaborateur.exporter"
   | "cout_horaire.consulter"
   | "cout_horaire.modifier"
   | "competence.consulter"
@@ -34,8 +36,10 @@ export type Permission =
   | "mandat.cloturer"
   | "audit.lire"
   | "audit.lire_tout"
+  | "audit.exporter"
   | "activite.gerer"
   | "tache.gerer"
+  | "tache.exporter"
   | "document.lire"
   | "document.ecrire"
   | "document.supprimer"
@@ -49,7 +53,9 @@ export type Permission =
   | "regle.lire"
   | "regle.gerer"
   | "opportunite.gerer"
+  | "opportunite.exporter"
   | "echeance.gerer"
+  | "echeance.exporter"
   | "piece.demander"
   | "validation.traiter"
   | "sync.lire"
@@ -171,6 +177,10 @@ const METIER: readonly Permission[] = [
   "competence.consulter",
   // FMS lot 1, étape 1.7 : contacts des clients (toutes entités).
   "contact.gerer",
+  // FMS lot 2, étape 2.0 : exports de ses propres listes de travail.
+  "tache.exporter",
+  "echeance.exporter",
+  "opportunite.exporter",
 ];
 
 export const ROLES_DE_DEPART: Readonly<Record<CodeRoleDepart, readonly Permission[]>> = {
@@ -187,7 +197,15 @@ export const ROLES_DE_DEPART: Readonly<Record<CodeRoleDepart, readonly Permissio
     "mandat.modifier",
   ],
   informaticien: [...METIER],
-  back_office: [...METIER, "document.supprimer", "regle.lire", "dossier.gerer", "mandat.consulter"],
+  back_office: [
+    ...METIER,
+    "document.supprimer",
+    "regle.lire",
+    "dossier.gerer",
+    "mandat.consulter",
+    // Étape 2.0 : export de la liste des clients.
+    "client.exporter",
+  ],
   direction: [
     ...METIER,
     "document.supprimer",
@@ -211,6 +229,10 @@ export const ROLES_DE_DEPART: Readonly<Record<CodeRoleDepart, readonly Permissio
     "mandat.modifier",
     "mandat.attribuer",
     "mandat.cloturer",
+    // FMS lot 2, étape 2.0 : exports des clients, de l'annuaire et du journal.
+    "client.exporter",
+    "collaborateur.exporter",
+    "audit.exporter",
   ],
   administrateur: [
     "utilisateur.lire",
@@ -228,6 +250,7 @@ export const ROLES_DE_DEPART: Readonly<Record<CodeRoleDepart, readonly Permissio
     "referentiel.gerer",
     "collaborateur.consulter",
     "competence.consulter",
+    "audit.exporter",
   ],
 };
 

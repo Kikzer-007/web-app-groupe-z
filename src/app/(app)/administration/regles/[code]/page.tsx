@@ -6,6 +6,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { FormulaireParametres } from "@/components/regles/formulaire-parametres";
 import { ENTITES_UI } from "@/lib/auth/libelles";
+import { Exporter } from "@/components/ui/exporter";
 import { exiger } from "@/lib/authz";
 import { formaterDate, formaterDateHeure } from "@/lib/format";
 import {
@@ -136,13 +137,10 @@ export default async function PageRegle({ params, searchParams }: Props) {
           <h2 id="titre-declenchements" className="text-lg font-semibold">
             Derniers déclenchements
           </h2>
-          <a
-            href={`/api/regles/${regle.code}/declenchements`}
-            className="text-sm underline"
-            download={`declenchements-${regle.code}.csv`}
-          >
-            Exporter en CSV
-          </a>
+          <Exporter
+            route={`/api/regles/${regle.code}/declenchements`}
+            description="Les 5000 derniers déclenchements visibles. L'export est journalisé."
+          />
         </div>
         {declenchements.length === 0 ? (
           <p className="text-muted-foreground text-sm">Aucun déclenchement visible.</p>

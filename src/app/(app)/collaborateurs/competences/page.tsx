@@ -14,6 +14,7 @@ import {
 } from "@/components/ui/table";
 import type { EntiteCode } from "@/generated/prisma/enums";
 import { ENTITES_UI, ORDRE_ENTITES } from "@/lib/auth/libelles";
+import { Exporter } from "@/components/ui/exporter";
 import { exiger } from "@/lib/authz";
 
 export const metadata: Metadata = { title: "Matrice des compétences" };
@@ -29,7 +30,7 @@ const schemaFiltres = z.object({
  * visibles en lignes, prestations actives en colonnes, niveau dans la case.
  */
 export default async function PageCompetences({ searchParams }: Props) {
-  const { db } = await exiger("competence.consulter", "/collaborateurs/competences");
+  const { db, utilisateur } = await exiger("competence.consulter", "/collaborateurs/competences");
   const filtres = schemaFiltres.parse(await searchParams);
   const entite: EntiteCode = filtres.entite ?? "fiduciaire";
   const [prestations, niveaux, fiches] = await Promise.all([
@@ -64,16 +65,25 @@ export default async function PageCompetences({ searchParams }: Props) {
         <span aria-hidden="true"> / </span>
         <span aria-current="page">Compétences</span>
       </nav>
-      <div>
-        <h1 id="titre" className="text-3xl">
-          Matrice des compétences
-        </h1>
-        <p className="text-muted-foreground mt-1 text-sm">
-          Niveau de chaque collaborateur sur les prestations de l&apos;entité, de{" "}
-          {niveaux[0]?.libelle.toLowerCase() ?? "—"} ({niveaux[0]?.rang ?? 0}) à{" "}
-          {niveaux.at(-1)?.libelle.toLowerCase() ?? "—"} ({niveaux.at(-1)?.rang ?? 0}). Les
-          collaborateurs sans aucune évaluation dans l&apos;entité sont masqués.
-        </p>
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <div>
+          <h1 id="titre" className="text-3xl">
+            Matrice des compétences
+          </h1>
+          <p className="text-muted-foreground mt-1 text-sm">
+            Niveau de chaque collaborateur sur les prestations de l&apos;entité, de{" "}
+            {niveaux[0]?.libelle.toLowerCase() ?? "—"} ({niveaux[0]?.rang ?? 0}) à{" "}
+            {niveaux.at(-1)?.libelle.toLowerCase() ?? "—"} ({niveaux.at(-1)?.rang ?? 0}). Les
+            collaborateurs sans aucune évaluation dans l&apos;entité sont masqués.
+          </p>
+        </div>
+        {utilisateur.permissions.includes("collaborateur.exporter") ? (
+          <Exporter
+            route="/api/collaborateurs/competences/export"
+            parametres={{ entite }}
+            description="La matrice de l'entité affichée. L'export est journalisé."
+          />
+        ) : null}
       </div>
       <form method="get" className="flex flex-wrap items-end gap-4" aria-label="Filtres">
         <div className="space-y-1.5">

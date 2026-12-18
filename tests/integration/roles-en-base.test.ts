@@ -36,16 +36,18 @@ const systeme: ContexteAcces = { type: "systeme", libelle: "test-roles" };
  *   ne vient plus d'un rôle ;
  * - permissions ajoutées depuis avec un nouvel écran (elles ne donnaient rien
  *   avant) : `referentiel.gerer` (étape 0.6), module Collaborateurs (étape 0.7),
- *   module Mandats (lot 1, étape 1.1), contacts (lot 1, étape 1.7).
+ *   module Mandats (lot 1, étape 1.1), contacts (lot 1, étape 1.7), exports
+ *   (lot 2, étape 2.0).
  */
 const ANNUAIRE = ["collaborateur.consulter", "competence.consulter"];
-const METIER = [...ANNUAIRE, "contact.gerer"];
+const EXPORTS_METIER = ["tache.exporter", "echeance.exporter", "opportunite.exporter"];
+const METIER = [...ANNUAIRE, "contact.gerer", ...EXPORTS_METIER];
 const MANDATS_FIDUCIAIRE = ["mandat.consulter", "mandat.creer", "mandat.modifier"];
 const AJOUTEES_DEPUIS: Partial<Record<CodeRoleDepart, readonly string[]>> = {
   courtier: METIER,
   fiduciaire: [...METIER, ...MANDATS_FIDUCIAIRE],
   informaticien: METIER,
-  back_office: [...METIER, "mandat.consulter"],
+  back_office: [...METIER, "mandat.consulter", "client.exporter"],
   direction: [
     "referentiel.gerer",
     ...METIER,
@@ -58,8 +60,11 @@ const AJOUTEES_DEPUIS: Partial<Record<CodeRoleDepart, readonly string[]>> = {
     ...MANDATS_FIDUCIAIRE,
     "mandat.attribuer",
     "mandat.cloturer",
+    "client.exporter",
+    "collaborateur.exporter",
+    "audit.exporter",
   ],
-  administrateur: ["referentiel.gerer", ...ANNUAIRE],
+  administrateur: ["referentiel.gerer", ...ANNUAIRE, "audit.exporter"],
 };
 const attendues = (code: CodeRoleDepart) =>
   [
