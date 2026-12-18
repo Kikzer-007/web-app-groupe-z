@@ -655,3 +655,12 @@ Réponses du 15.12.2026 aux questions sur la saisie des prestations réelles (L1
   - CSV ou Excel, un par mois depuis Mois et export, filtres du, au, personne, statut.
   - Permission `temps.exporter`, journalisé, borné par la RLS.
   - Colonnes : date, collaborateur, entité, client, mandat, prestation, tâche, activité, heures (décimales), facturable, statut, validé ou refusé par et le, motif, commentaire.
+
+## 18.12.2026 — FMS lot 2, étape 2.7 : recette des lots 2 et 1
+
+- **Recettes rédigées** : `docs/recette/fms-lot-1.md` (les douze critères du plan du lot 1, rédigés après coup sur le code actuel) et `docs/recette/fms-lot-2.md` (quatorze critères tirés des objectifs, droits, écrans et exports du plan du lot 2, qui n'avait pas de liste). Chaque critère a sa preuve automatisée et sa vérification à la main, sur les comptes fictifs.
+- **Trous comblés par la recette** :
+  - l'export nLPD n'avait pas de preuve pour le mandat (lot 1, critère 10) ni pour les heures (lot 2). `tests/integration/nlpd.test.ts` crée désormais un mandat avec prestation et responsable, et une heure saisie : l'export les contient ; l'effacement efface le mandat et détache l'heure ; le rapport compte chaque table ;
+  - un test de bout en bout passe sur les onze routes d'export, en CSV et en Excel : un courtier exporte ses tâches, ses échéances, son pipeline et l'avancement, et reçoit 403 partout ailleurs.
+- **Reste à vérifier sur le serveur du pilote** : le lancement automatique des processus par le cron (désactivé en développement sans `CRON_SECRET`).
+- **Plans** : lot 1 réalisé et recetté ; lot 2 validé, réalisé et recetté, réponses L2-2, L2-3, L2-4 et L2-8 reportées dans son § 10.
