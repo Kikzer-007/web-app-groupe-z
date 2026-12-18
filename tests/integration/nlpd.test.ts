@@ -19,7 +19,7 @@ import {
   modifierDuree,
 } from "@/lib/nlpd/service";
 import { lireZip } from "@/lib/nlpd/zip";
-import { creerActivite, creerTache } from "@/lib/taches/service";
+import { commenterTache, creerActivite, creerTache } from "@/lib/taches/service";
 import { fermer, insererReferentiels, migrator, viderTables } from "./aide";
 
 /**
@@ -217,6 +217,10 @@ describe("nLPD", () => {
     ).toBe(true);
     expect(
       (await creerTache(courtier, { clientId, titre: "Rappeler Marie", priorite: "haute" })).ok,
+    ).toBe(true);
+    const rappel = await migrator.tache.findFirstOrThrow({ where: { titre: "Rappeler Marie" } });
+    expect(
+      (await commenterTache(courtier, { tacheId: rappel.id, texte: "Marie rappelle lundi." })).ok,
     ).toBe(true);
     const recent = await deposerDocument(
       fiduciaire,
@@ -569,6 +573,7 @@ describe("nLPD", () => {
     expect(taches).toHaveLength(1);
     expect(taches[0]?.titre).toBe("Purger les documents conservés du client Z-000001");
     expect(taches[0]?.responsableId).toBe(admin.id);
+    expect(await migrator.tacheCommentaire.count()).toBe(0);
 
     // Rapport.
     const effacement = await migrator.effacementClient.findFirstOrThrow({ where: { clientId } });
@@ -578,6 +583,7 @@ describe("nLPD", () => {
       statut: "partiel",
       tables: {
         activite: 1,
+        tache_commentaire: 1,
         tache: 1,
         consentement: 1,
         client_lien: 1,

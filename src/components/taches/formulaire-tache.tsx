@@ -84,6 +84,15 @@ export function FormulaireTache({
           ))}
         </NativeSelect>
       </div>
+      <div className="space-y-1">
+        <Label htmlFor={id("duree")}>Durée prévue (heures)</Label>
+        <Input
+          id={id("duree")}
+          name="dureePrevue"
+          inputMode="decimal"
+          placeholder="facultatif, ex. 1,5"
+        />
+      </div>
       {clientId ? null : (
         <div className="space-y-1">
           <Label htmlFor={id("client")}>N° groupe du client</Label>
@@ -95,7 +104,7 @@ export function FormulaireTache({
           />
         </div>
       )}
-      <div className={`space-y-1 ${clientId ? "md:col-span-2 lg:col-span-3" : "lg:col-span-2"}`}>
+      <div className={`space-y-1 ${clientId ? "md:col-span-2" : "md:col-span-2 lg:col-span-3"}`}>
         <Label htmlFor={id("description")}>Description</Label>
         <Textarea id={id("description")} name="description" rows={2} maxLength={5000} />
       </div>

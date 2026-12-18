@@ -33,14 +33,19 @@ export default async function PageTaches({ searchParams }: Props) {
       Object.entries(await searchParams).map(([k, v]) => [k, Array.isArray(v) ? v[0] : v]),
     ),
   );
-  const [{ miennes, confiees, closes }, collaborateurs] = await Promise.all([
+  const [{ miennes, bloquees, confiees, closes }, collaborateurs] = await Promise.all([
     chargerMesTaches(db, utilisateur.id),
     chargerCollaborateurs(db),
   ]);
 
   const aujourdhui = aujourdhuiUtc();
   const enRetard = miennes.filter((t) => estEchue(t, aujourdhui)).length;
-  const duJour = miennes.filter((t) => t.echeance?.getTime() === aujourdhui.getTime()).length;
+  const duJour = miennes.filter(
+    (t) =>
+      (t.statut === "a_faire" || t.statut === "en_cours") &&
+      t.echeance?.getTime() === aujourdhui.getTime(),
+  ).length;
+  const chezLeClient = miennes.filter((t) => t.statut === "attente_client").length;
 
   return (
     <section
@@ -52,7 +57,7 @@ export default async function PageTaches({ searchParams }: Props) {
         module="taches"
         icone={<ListChecks />}
         titre="Mes tâches"
-        description="Les tâches en retard apparaissent en premier. Une tâche liée à un client se retrouve aussi dans sa fiche."
+        description="Les tâches en retard apparaissent en premier. Cliquez sur une tâche pour la commenter, la réassigner ou la lier à d'autres."
         actions={
           <>
             {utilisateur.permissions.includes("tache.exporter") ? (
@@ -72,7 +77,7 @@ export default async function PageTaches({ searchParams }: Props) {
         <ChiffreCle valeur={miennes.length} libelle="à faire" ton="module" />
         <ChiffreCle valeur={enRetard} libelle="en retard" ton="alerte" />
         <ChiffreCle valeur={duJour} libelle="pour aujourd'hui" ton="attention" />
-        <ChiffreCle valeur={confiees.length} libelle="confiées à d'autres" />
+        <ChiffreCle valeur={chezLeClient} libelle="chez le client" />
       </div>
       {recherche.message ? (
         <p
@@ -108,6 +113,27 @@ export default async function PageTaches({ searchParams }: Props) {
         </CardContent>
       </Card>
 
+      {bloquees.length > 0 ? (
+        <Card>
+          <CardHeader>
+            <CardTitle>En attente d&apos;autres tâches</CardTitle>
+            <CardDescription>
+              Elles reviendront dans « À faire » dès que les tâches qui les bloquent seront
+              terminées.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <ListeTaches
+              taches={bloquees}
+              libelle="Mes tâches en attente d'autres tâches"
+              retour="/taches"
+              action={changerStatutTacheAction}
+              peutGerer
+            />
+          </CardContent>
+        </Card>
+      ) : null}
+
       <Card id="nouvelle-tache" className="scroll-mt-24">
         <CardHeader>
           <CardTitle>Nouvelle tâche</CardTitle>
@@ -129,7 +155,7 @@ export default async function PageTaches({ searchParams }: Props) {
 
       <Card>
         <CardHeader>
-          <CardTitle>Confiées à d&apos;autres</CardTitle>
+          <CardTitle>Confiées à d&apos;autres ({confiees.length})</CardTitle>
           <CardDescription>
             Tâches que vous avez créées pour un autre collaborateur.
           </CardDescription>

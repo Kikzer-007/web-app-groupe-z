@@ -35,22 +35,43 @@ export const LIBELLES_PRIORITE: Readonly<Record<Priorite, string>> = {
 export const STATUTS_TACHE = [
   "a_faire",
   "en_cours",
+  "en_attente",
+  "attente_client",
   "terminee",
   "annulee",
 ] as const satisfies readonly TacheStatut[];
 export const LIBELLES_STATUT_TACHE: Readonly<Record<TacheStatut, string>> = {
   a_faire: "À faire",
   en_cours: "En cours",
+  en_attente: "En attente",
+  attente_client: "Chez le client",
   terminee: "Terminée",
   annulee: "Annulée",
 };
 
-/** Statuts « ouverts » : la tâche reste à traiter. */
-export const STATUTS_OUVERTS: readonly TacheStatut[] = ["a_faire", "en_cours"];
+/**
+ * Statuts « ouverts » de _Mes tâches_ : la tâche est à traiter (par moi ou en
+ * attente du client). Une tâche « en attente » d'autres tâches n'y figure pas.
+ */
+export const STATUTS_OUVERTS: readonly TacheStatut[] = ["a_faire", "en_cours", "attente_client"];
+/** Toute tâche non close, bloquées comprises. */
+export const STATUTS_NON_CLOS: readonly TacheStatut[] = [...STATUTS_OUVERTS, "en_attente"];
+/** Seules ces tâches comptent dans le retard du collaborateur. */
+const STATUTS_EN_RETARD_POSSIBLE: readonly TacheStatut[] = ["a_faire", "en_cours"];
 
+export function estClose(statut: TacheStatut): boolean {
+  return statut === "terminee" || statut === "annulee";
+}
+
+/**
+ * Transitions manuelles. « En attente » est posé et levé par la base (tâches
+ * bloquantes) : on ne peut qu'annuler une tâche bloquée.
+ */
 const TRANSITIONS: Readonly<Record<TacheStatut, readonly TacheStatut[]>> = {
-  a_faire: ["en_cours", "terminee", "annulee"],
-  en_cours: ["terminee", "annulee", "a_faire"],
+  a_faire: ["en_cours", "attente_client", "terminee", "annulee"],
+  en_cours: ["attente_client", "terminee", "annulee", "a_faire"],
+  attente_client: ["en_cours", "terminee", "annulee"],
+  en_attente: ["annulee"],
   terminee: ["a_faire"],
   annulee: ["a_faire"],
 };
@@ -59,16 +80,80 @@ export function transitionTacheAutorisee(de: TacheStatut, vers: TacheStatut): bo
   return TRANSITIONS[de].includes(vers);
 }
 
-/** Libellé du bouton qui mène vers un statut. */
-export const LIBELLES_TRANSITION: Readonly<Record<TacheStatut, string>> = {
-  a_faire: "Réouvrir",
-  en_cours: "Commencer",
-  terminee: "Terminer",
-  annulee: "Annuler",
-};
+/** Libellé du bouton qui mène de `de` vers `vers`. */
+export function libelleTransition(de: TacheStatut, vers: TacheStatut): string {
+  switch (vers) {
+    case "a_faire":
+      return estClose(de) ? "Réouvrir" : "Remettre à faire";
+    case "en_cours":
+      return de === "attente_client" ? "Reprendre" : "Commencer";
+    case "attente_client":
+      return "Attendre le client";
+    case "en_attente":
+      return "Mettre en attente";
+    case "terminee":
+      return "Terminer";
+    case "annulee":
+      return "Annuler";
+  }
+}
 
 export function transitionsDepuis(statut: TacheStatut): readonly TacheStatut[] {
   return TRANSITIONS[statut];
+}
+
+/** Jours entiers depuis `depuis` (attente du client), jamais négatif. */
+export function joursDepuis(depuis: Date, maintenant: Date): number {
+  return Math.max(0, Math.floor((maintenant.getTime() - depuis.getTime()) / 86_400_000));
+}
+
+/** Ajoute des jours ouvrables (lundi à vendredi) à une date à minuit UTC ; miroir de la fonction SQL. */
+export function ajouterJoursOuvrables(depart: Date, jours: number): Date {
+  const jour = new Date(depart.getTime());
+  let reste = Math.max(0, jours);
+  while (reste > 0) {
+    jour.setUTCDate(jour.getUTCDate() + 1);
+    const j = jour.getUTCDay();
+    if (j !== 0 && j !== 6) {
+      reste -= 1;
+    }
+  }
+  return jour;
+}
+
+/**
+ * Durée saisie en heures : « 1,5 », « 1.25 », « 1:30 », « 1 h 30 », « 45 min ».
+ * Renvoie des minutes, multiple de 15, ou null si la saisie est invalide.
+ */
+export function lireDuree(saisie: string): number | null {
+  const v = saisie.trim().toLowerCase().replace(/\s+/g, " ");
+  let minutes: number | null = null;
+  let m: RegExpExecArray | null;
+  if ((m = /^(\d{1,3})(?:[.,](\d{1,2}))?(?: ?h(?:eures?)?)?$/.exec(v))) {
+    minutes = Math.round(Number(`${m[1]}.${m[2] ?? "0"}`) * 60);
+  } else if ((m = /^(\d{1,3}) ?(?::|h) ?(\d{1,2})(?: ?min)?$/.exec(v))) {
+    const mm = Number(m[2]);
+    minutes = mm < 60 ? Number(m[1]) * 60 + mm : null;
+  } else if ((m = /^(\d{1,4}) ?min(?:utes?)?$/.exec(v))) {
+    minutes = Number(m[1]);
+  }
+  if (minutes === null || minutes <= 0 || minutes % 15 !== 0 || minutes > 999 * 60) {
+    return null;
+  }
+  return minutes;
+}
+
+/** 90 → « 1 h 30 », 45 → « 45 min », 120 → « 2 h ». */
+export function formaterDuree(minutes: number): string {
+  const h = Math.floor(minutes / 60);
+  const m = minutes % 60;
+  if (h === 0) return `${m} min`;
+  return m === 0 ? `${h} h` : `${h} h ${String(m).padStart(2, "0")}`;
+}
+
+/** 90 → « 1,5 » : valeur d'un champ de durée. */
+export function dureeEnHeures(minutes: number): string {
+  return String(minutes / 60).replace(".", ",");
 }
 
 const vide = (v: unknown) => (typeof v === "string" && v.trim() === "" ? undefined : v);
@@ -146,6 +231,18 @@ const dateHeure = z.preprocess(
     .optional(),
 );
 
+const duree = z.string().transform((v, ctx) => {
+  const minutes = lireDuree(v);
+  if (minutes === null) {
+    ctx.addIssue({
+      code: "custom",
+      message: "Durée en heures, au quart d'heure (ex. 1,5 ou 1:30)",
+    });
+    return z.NEVER;
+  }
+  return minutes;
+});
+
 export const schemaActivite = z.object({
   clientId: z.uuid(),
   type: z.enum(TYPES_ACTIVITE),
@@ -177,8 +274,64 @@ export const schemaTache = z.object({
   priorite: z.enum(PRIORITES).default("normale"),
   /** Absent : l'auteur est responsable. */
   responsableId: z.preprocess(vide, z.uuid().optional()),
+  dureePrevue: z.preprocess(vide, duree.optional()),
 });
 export type SaisieTache = z.infer<typeof schemaTache>;
+
+/** Modification depuis la fiche d'une tâche ; une valeur vide efface le champ. */
+export const schemaModificationTache = z.object({
+  tacheId: z.uuid(),
+  titre: z.string().trim().min(1, "Titre obligatoire").max(200, "Titre : 200 caractères au plus"),
+  description: z.preprocess(vide, z.string().trim().max(5000).optional()),
+  echeance: z.preprocess(vide, dateJour.optional()),
+  priorite: z.enum(PRIORITES),
+  responsableId: z.uuid("Responsable obligatoire"),
+  dureePrevue: z.preprocess(vide, duree.optional()),
+  delaiDeblocage: z.preprocess(
+    vide,
+    z.coerce
+      .number("Délai en jours ouvrables")
+      .int("Délai en jours entiers")
+      .min(0, "Délai : 0 jour au moins")
+      .max(365, "Délai : 365 jours au plus")
+      .optional(),
+  ),
+});
+export type SaisieModificationTache = z.infer<typeof schemaModificationTache>;
+
+export const schemaDependance = z.object({
+  tacheId: z.uuid(),
+  bloqueeParId: z.uuid("Choisissez la tâche qui bloque celle-ci"),
+});
+export type SaisieDependance = z.infer<typeof schemaDependance>;
+
+export const schemaRetraitDependance = z.object({ dependanceId: z.uuid() });
+
+const texteCommentaire = z
+  .string()
+  .trim()
+  .min(1, "Commentaire vide")
+  .max(5000, "Commentaire : 5000 caractères au plus");
+export const schemaCommentaire = z.object({ tacheId: z.uuid(), texte: texteCommentaire });
+export type SaisieCommentaire = z.infer<typeof schemaCommentaire>;
+export const schemaModificationCommentaire = z.object({
+  commentaireId: z.uuid(),
+  texte: texteCommentaire,
+});
+export const schemaSuppressionCommentaire = z.object({ commentaireId: z.uuid() });
+
+/** Un commentaire se modifie ou s'efface pendant 15 minutes (contrôlé aussi en base). */
+export const DELAI_COMMENTAIRE_MS = 15 * 60 * 1000;
+export function commentaireModifiable(
+  commentaire: { auteurId: string; createdAt: Date },
+  utilisateurId: string,
+  maintenant: Date,
+): boolean {
+  return (
+    commentaire.auteurId === utilisateurId &&
+    maintenant.getTime() - commentaire.createdAt.getTime() < DELAI_COMMENTAIRE_MS
+  );
+}
 
 export const schemaChangementStatut = z.object({
   tacheId: z.uuid(),
@@ -213,7 +366,7 @@ export function aujourdhuiUtc(maintenant: Date = new Date()): Date {
 
 export function estEchue(tache: TacheTriable, aujourdhui: Date): boolean {
   return (
-    STATUTS_OUVERTS.includes(tache.statut) &&
+    STATUTS_EN_RETARD_POSSIBLE.includes(tache.statut) &&
     tache.echeance !== null &&
     tache.echeance !== undefined &&
     tache.echeance.getTime() < aujourdhui.getTime()
