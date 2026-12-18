@@ -11,7 +11,7 @@ import type { EntiteCode } from "@/generated/prisma/enums";
 import { ENTITES_UI, ORDRE_ENTITES } from "@/lib/auth/libelles";
 import { exiger } from "@/lib/authz";
 import Link from "next/link";
-import { enregistrerEquipe, enregistrerNiveau } from "./actions";
+import { enregistrerActivite, enregistrerEquipe, enregistrerNiveau } from "./actions";
 
 export const metadata: Metadata = { title: "Référentiels" };
 
@@ -151,6 +151,57 @@ function FormNiveau({ niveau }: { niveau?: Niveau }) {
   );
 }
 
+type Activite = { id: string; code: string; libelle: string; ordre: number; actif: boolean };
+
+function FormActivite({ activite }: { activite?: Activite }) {
+  const p = activite ? `activite-${activite.id}` : "activite-nouvelle";
+  return (
+    <form action={enregistrerActivite} className="grid items-start gap-3 sm:grid-cols-4">
+      {activite ? <input type="hidden" name="id" value={activite.id} /> : null}
+      <div className="space-y-1.5">
+        <Label htmlFor={`${p}-code`}>Code</Label>
+        <Input
+          id={`${p}-code`}
+          name="code"
+          defaultValue={activite?.code}
+          readOnly={Boolean(activite)}
+          required
+          pattern="[a-z][a-z0-9_]{1,39}"
+        />
+      </div>
+      <div className="space-y-1.5">
+        <Label htmlFor={`${p}-libelle`}>Libellé</Label>
+        <Input
+          id={`${p}-libelle`}
+          name="libelle"
+          defaultValue={activite?.libelle}
+          required
+          minLength={2}
+          maxLength={120}
+        />
+      </div>
+      <div className="space-y-1.5">
+        <Label htmlFor={`${p}-ordre`}>Ordre</Label>
+        <Input
+          id={`${p}-ordre`}
+          name="ordre"
+          type="number"
+          min={0}
+          max={999}
+          defaultValue={activite?.ordre ?? 50}
+          required
+        />
+      </div>
+      <CaseActif id={`${p}-actif`} valeur={activite?.actif ?? true} />
+      <div className="sm:col-span-4">
+        <Button type="submit" size="sm">
+          {activite ? "Enregistrer l'activité" : "Ajouter l'activité"}
+        </Button>
+      </div>
+    </form>
+  );
+}
+
 /** Une ligne de liste avec sa modification repliée. */
 function Ligne({
   titre,
@@ -187,7 +238,7 @@ function Ligne({
 export default async function PageReferentiels({ searchParams }: Props) {
   const { db } = await exiger("referentiel.gerer", "/administration/referentiels");
   const { message, erreur } = lireRetours(await searchParams);
-  const [equipes, niveaux, personnes] = await Promise.all([
+  const [equipes, niveaux, personnes, activites] = await Promise.all([
     db.equipe.findMany({
       orderBy: [{ entite: { code: "asc" } }, { libelle: "asc" }],
       select: {
@@ -205,6 +256,7 @@ export default async function PageReferentiels({ searchParams }: Props) {
       orderBy: [{ nom: "asc" }, { prenom: "asc" }],
       select: { id: true, prenom: true, nom: true },
     }),
+    db.activiteInterne.findMany({ orderBy: [{ ordre: "asc" }, { libelle: "asc" }] }),
   ]);
 
   return (
@@ -216,8 +268,8 @@ export default async function PageReferentiels({ searchParams }: Props) {
         </h1>
         <p className="text-muted-foreground mt-1 text-sm">
           Listes communes aux modules : équipes de chaque entité, prestations vendues et niveaux de
-          compétence. Rien ne se supprime : une ligne qui ne sert plus se désactive. Chaque
-          changement est journalisé.
+          compétence, activités internes. Rien ne se supprime : une ligne qui ne sert plus se
+          désactive. Chaque changement est journalisé.
         </p>
       </div>
       <Retours message={message} erreur={erreur} />
@@ -291,6 +343,32 @@ export default async function PageReferentiels({ searchParams }: Props) {
           </ul>
           <h3 className="text-sm font-semibold">Nouveau niveau</h3>
           <FormNiveau />
+        </CardContent>
+      </Card>
+
+      <Card id="activites">
+        <CardHeader>
+          <CardTitle>Activités internes</CardTitle>
+          <CardDescription>
+            Le temps passé sans client (Ma semaine), jamais facturable. Les vacances et la maladie
+            n&apos;en sont pas : ce sont des absences.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <ul aria-label="Activités internes">
+            {activites.map((a) => (
+              <Ligne
+                key={a.id}
+                titre={a.libelle}
+                actif={a.actif}
+                details={`ordre ${a.ordre} · ${a.code}`}
+              >
+                <FormActivite activite={a} />
+              </Ligne>
+            ))}
+          </ul>
+          <h3 className="text-sm font-semibold">Nouvelle activité</h3>
+          <FormActivite />
         </CardContent>
       </Card>
     </section>

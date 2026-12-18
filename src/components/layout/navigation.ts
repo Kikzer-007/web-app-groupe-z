@@ -14,6 +14,7 @@ export type ElementMenu = {
     | "accueil"
     | "clients"
     | "taches"
+    | "temps"
     | "courtage"
     | "fiduciaire"
     | "informatique"
@@ -51,6 +52,10 @@ export function construireMenu(acteur: Acteur): SectionMenu[] {
   }
   if (decider(acteur, "tache.gerer").ok) {
     general.push({ href: "/taches", libelle: "Mes tâches", icone: "taches" });
+  }
+  if (decider(acteur, "temps.saisir").ok) {
+    // FMS lot 2, étape 2.5 : saisie du temps.
+    general.push({ href: "/temps", libelle: "Ma semaine", icone: "temps" });
   }
   if (decider(acteur, "opportunite.gerer").ok) {
     general.push({ href: "/pipeline", libelle: "Pipeline", icone: "pipeline" });

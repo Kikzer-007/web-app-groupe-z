@@ -236,8 +236,10 @@ describe("écrans d'administration des accès", () => {
         mandat: ["mandats"],
         mandat_prestation: ["mandats"],
         mandat_membre: ["mandats"],
+        // Temps (FMS lot 2, étape 2.5).
+        saisie_temps: ["temps"],
       });
-      expect(Object.keys(modules)).toHaveLength(32);
+      expect(Object.keys(modules)).toHaveLength(33);
       // Le socle reste lisible : clients, journal, administration.
       expect(modules).not.toHaveProperty("client");
       expect(modules).not.toHaveProperty("journal_audit");

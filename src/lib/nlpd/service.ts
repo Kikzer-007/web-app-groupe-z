@@ -170,6 +170,19 @@ export async function chargerDossierClient(db: Lecteur, clientId: string) {
         },
         orderBy: { createdAt: "asc" },
       },
+      // Heures saisies sur le client (FMS lot 2, étape 2.5).
+      saisiesTemps: {
+        select: {
+          date: true,
+          minutes: true,
+          facturable: true,
+          statut: true,
+          commentaire: true,
+          mandat: { select: { numero: true } },
+          utilisateur: { select: { prenom: true, nom: true } },
+        },
+        orderBy: { date: "asc" },
+      },
       // Contacts (FMS lot 1, étape 1.7), avec le nombre de leurs clients.
       contacts: {
         include: { contact: { include: { _count: { select: { clients: true } } } } },
@@ -213,6 +226,7 @@ export function comptagesDossier(dossier: DossierClient): Comptages {
     mandat_prestation: dossier.mandats.reduce((n, m) => n + m.prestations.length, 0),
     mandat_membre: dossier.mandats.reduce((n, m) => n + m.membres.length, 0),
     processus: dossier.mandats.reduce((n, m) => n + m.processus.length, 0),
+    saisie_temps: dossier.saisiesTemps.length,
     contact_client: dossier.contacts.length,
     contact: dossier.contacts.filter((l) => l.contact._count.clients === 1).length,
     journal: dossier.journal.length,
@@ -372,6 +386,22 @@ export async function executerEffacement(
 
       // Lignes liées.
       const tables: Record<string, number> = {};
+      // Heures saisies : détachées du client avant les tâches et les mandats,
+      // gardées pour le temps de travail des collaborateurs, sans commentaire.
+      tables["saisie_temps"] = (
+        await tx.saisieTemps.updateMany({
+          where: { clientId: dossier.id },
+          data: {
+            clientId: null,
+            mandatId: null,
+            tacheId: null,
+            prestationId: null,
+            commentaire: null,
+            motifRefus: null,
+            clientEfface: true,
+          },
+        })
+      ).count;
       tables["activite"] = (
         await tx.activite.deleteMany({ where: { clientId: dossier.id } })
       ).count;

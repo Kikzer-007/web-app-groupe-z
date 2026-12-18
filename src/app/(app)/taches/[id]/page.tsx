@@ -5,6 +5,7 @@ import { notFound } from "next/navigation";
 import { z } from "zod";
 import { Hourglass, Link2, ListChecks, MessageSquare, Trash2, Unlink } from "lucide-react";
 import { lireRetours, Retours } from "@/components/administration/retours";
+import { TempsTache } from "@/components/temps/temps-tache";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -36,6 +37,7 @@ import {
   chargerTache,
   chargerTachesBloquantesPossibles,
 } from "@/lib/taches/service";
+import { chargerTempsTache, lire as lireTemps } from "@/lib/temps/service";
 import {
   ajouterDependanceAction,
   changerStatutTacheAction,
@@ -129,6 +131,10 @@ export default async function PageTache({ params, searchParams }: Props) {
           tache.bloqueePar.map((d) => d.bloqueePar.id),
         ),
   ]);
+  const peutSaisirTemps = utilisateur.permissions.includes("temps.saisir");
+  const temps = peutSaisirTemps
+    ? await lireTemps(utilisateur, (tx) => chargerTempsTache(tx, tache.id, utilisateur.id))
+    : [];
   const responsables =
     tache.responsable && !collaborateurs.some((c) => c.id === tache.responsableId)
       ? [tache.responsable, ...collaborateurs]
@@ -466,102 +472,117 @@ export default async function PageTache({ params, searchParams }: Props) {
           </Card>
         </div>
 
-        <Card className="self-start">
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <Link2 aria-hidden="true" className="size-4" />
-              Dépendances
-            </CardTitle>
-            <CardDescription>
-              Une tâche bloquée reste « en attente », hors de « Mes tâches », jusqu&apos;à la fin
-              des tâches qui la bloquent.
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-5 text-sm">
-            <div className="space-y-2">
-              <h2 className="font-medium">Bloquée par</h2>
-              {tache.bloqueePar.length === 0 ? (
-                <p className="text-muted-foreground">Aucune tâche.</p>
-              ) : (
-                <ul className="space-y-2" aria-label="Tâches qui bloquent celle-ci">
-                  {tache.bloqueePar.map((d) => (
-                    <li key={d.id} className="flex items-start justify-between gap-2">
-                      <div className="min-w-0">
-                        <Link href={`/taches/${d.bloqueePar.id}`} className="underline">
-                          {d.bloqueePar.titre}
+        <div className="space-y-6 self-start">
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <Link2 aria-hidden="true" className="size-4" />
+                Dépendances
+              </CardTitle>
+              <CardDescription>
+                Une tâche bloquée reste « en attente », hors de « Mes tâches », jusqu&apos;à la fin
+                des tâches qui la bloquent.
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-5 text-sm">
+              <div className="space-y-2">
+                <h2 className="font-medium">Bloquée par</h2>
+                {tache.bloqueePar.length === 0 ? (
+                  <p className="text-muted-foreground">Aucune tâche.</p>
+                ) : (
+                  <ul className="space-y-2" aria-label="Tâches qui bloquent celle-ci">
+                    {tache.bloqueePar.map((d) => (
+                      <li key={d.id} className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <Link href={`/taches/${d.bloqueePar.id}`} className="underline">
+                            {d.bloqueePar.titre}
+                          </Link>
+                          <p className="text-muted-foreground text-xs">
+                            {LIBELLES_STATUT_TACHE[d.bloqueePar.statut]} ·{" "}
+                            {nomCollaborateur(d.bloqueePar.responsable)}
+                            {d.bloqueePar.echeance
+                              ? ` · ${formaterDate(d.bloqueePar.echeance)}`
+                              : ""}
+                          </p>
+                        </div>
+                        {close ? null : (
+                          <form action={retirerDependanceAction}>
+                            <input type="hidden" name="retour" value={chemin} />
+                            <input type="hidden" name="dependanceId" value={d.id} />
+                            <Button type="submit" size="icon-sm" variant="ghost">
+                              <Unlink aria-hidden="true" />
+                              <span className="sr-only">
+                                Retirer le blocage par « {d.bloqueePar.titre} »
+                              </span>
+                            </Button>
+                          </form>
+                        )}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                {!close && possibles.length > 0 ? (
+                  <form action={ajouterDependanceAction} className="space-y-2 pt-1">
+                    <input type="hidden" name="retour" value={chemin} />
+                    <input type="hidden" name="tacheId" value={tache.id} />
+                    <Label htmlFor="bloquee-par">Ajouter une tâche bloquante</Label>
+                    <NativeSelect
+                      id="bloquee-par"
+                      name="bloqueeParId"
+                      defaultValue=""
+                      className="w-full"
+                      required
+                    >
+                      <NativeSelectOption value="" disabled>
+                        Choisir une tâche…
+                      </NativeSelectOption>
+                      {possibles.map((p) => (
+                        <NativeSelectOption key={p.id} value={p.id}>
+                          {p.titre}
+                          {p.echeance ? ` (${formaterDate(p.echeance)})` : ""}
+                        </NativeSelectOption>
+                      ))}
+                    </NativeSelect>
+                    <Button type="submit" size="sm" variant="outline">
+                      Ajouter
+                    </Button>
+                  </form>
+                ) : null}
+              </div>
+              <div className="space-y-2">
+                <h2 className="font-medium">Débloque</h2>
+                {tache.debloque.length === 0 ? (
+                  <p className="text-muted-foreground">Aucune tâche.</p>
+                ) : (
+                  <ul className="space-y-2" aria-label="Tâches débloquées par celle-ci">
+                    {tache.debloque.map((d) => (
+                      <li key={d.id}>
+                        <Link href={`/taches/${d.tache.id}`} className="underline">
+                          {d.tache.titre}
                         </Link>
                         <p className="text-muted-foreground text-xs">
-                          {LIBELLES_STATUT_TACHE[d.bloqueePar.statut]} ·{" "}
-                          {nomCollaborateur(d.bloqueePar.responsable)}
-                          {d.bloqueePar.echeance ? ` · ${formaterDate(d.bloqueePar.echeance)}` : ""}
+                          {LIBELLES_STATUT_TACHE[d.tache.statut]} ·{" "}
+                          {nomCollaborateur(d.tache.responsable)}
                         </p>
-                      </div>
-                      {close ? null : (
-                        <form action={retirerDependanceAction}>
-                          <input type="hidden" name="retour" value={chemin} />
-                          <input type="hidden" name="dependanceId" value={d.id} />
-                          <Button type="submit" size="icon-sm" variant="ghost">
-                            <Unlink aria-hidden="true" />
-                            <span className="sr-only">
-                              Retirer le blocage par « {d.bloqueePar.titre} »
-                            </span>
-                          </Button>
-                        </form>
-                      )}
-                    </li>
-                  ))}
-                </ul>
-              )}
-              {!close && possibles.length > 0 ? (
-                <form action={ajouterDependanceAction} className="space-y-2 pt-1">
-                  <input type="hidden" name="retour" value={chemin} />
-                  <input type="hidden" name="tacheId" value={tache.id} />
-                  <Label htmlFor="bloquee-par">Ajouter une tâche bloquante</Label>
-                  <NativeSelect
-                    id="bloquee-par"
-                    name="bloqueeParId"
-                    defaultValue=""
-                    className="w-full"
-                    required
-                  >
-                    <NativeSelectOption value="" disabled>
-                      Choisir une tâche…
-                    </NativeSelectOption>
-                    {possibles.map((p) => (
-                      <NativeSelectOption key={p.id} value={p.id}>
-                        {p.titre}
-                        {p.echeance ? ` (${formaterDate(p.echeance)})` : ""}
-                      </NativeSelectOption>
+                      </li>
                     ))}
-                  </NativeSelect>
-                  <Button type="submit" size="sm" variant="outline">
-                    Ajouter
-                  </Button>
-                </form>
-              ) : null}
-            </div>
-            <div className="space-y-2">
-              <h2 className="font-medium">Débloque</h2>
-              {tache.debloque.length === 0 ? (
-                <p className="text-muted-foreground">Aucune tâche.</p>
-              ) : (
-                <ul className="space-y-2" aria-label="Tâches débloquées par celle-ci">
-                  {tache.debloque.map((d) => (
-                    <li key={d.id}>
-                      <Link href={`/taches/${d.tache.id}`} className="underline">
-                        {d.tache.titre}
-                      </Link>
-                      <p className="text-muted-foreground text-xs">
-                        {LIBELLES_STATUT_TACHE[d.tache.statut]} ·{" "}
-                        {nomCollaborateur(d.tache.responsable)}
-                      </p>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </div>
-          </CardContent>
-        </Card>
+                  </ul>
+                )}
+              </div>
+            </CardContent>
+          </Card>
+          {peutSaisirTemps ? (
+            <TempsTache
+              tacheId={tache.id}
+              chemin={chemin}
+              saisies={temps}
+              dureePrevueMinutes={tache.dureePrevueMinutes}
+              aujourdhui={aujourdhui}
+              peutSaisir={tache.statut !== "annulee"}
+              surClient={Boolean(tache.client)}
+            />
+          ) : null}
+        </div>
       </div>
     </section>
   );

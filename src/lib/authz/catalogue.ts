@@ -59,6 +59,12 @@ export const MODULES = {
     ordre: 15,
     systeme: false,
   },
+  temps: {
+    libelle: "Temps",
+    description: "Saisie des heures, validation et verrouillage du mois",
+    ordre: 25,
+    systeme: false,
+  },
   historique_taches: {
     libelle: "Historique et tâches",
     description: "Historique des activités de la fiche, tâches, « Mes tâches »",
@@ -203,6 +209,12 @@ export const CATALOGUE_PERMISSIONS: Readonly<
     "historique_taches",
     "administrer",
     "Gérer les modèles de processus (étapes, rôles, délais)",
+  ),
+  "temps.saisir": p("temps", "creer", "Saisir ses heures (Ma semaine, depuis une tâche)"),
+  "temps.consulter": p(
+    "temps",
+    "consulter",
+    "Consulter les heures de toute l'équipe (entités du périmètre)",
   ),
   "processus.lancer": p(
     "historique_taches",
