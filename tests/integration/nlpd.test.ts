@@ -6,7 +6,7 @@ import type { EntiteCode } from "@/generated/prisma/enums";
 import type { CodeRoleDepart } from "@/lib/authz/permissions";
 import type { UtilisateurConnecte } from "@/lib/auth/session";
 import { permissionsEffectives } from "@/lib/authz/decider";
-import { dbPour } from "@/lib/db";
+import { dbPour, transactionPour } from "@/lib/db";
 import { prismaBase } from "@/lib/db/client";
 import { creerStockageLocal } from "@/lib/documents/stockage/local";
 import { deposerDocument } from "@/lib/documents/service";
@@ -68,6 +68,7 @@ describe("nLPD", () => {
   let autreId: string;
   let docRecentId: string;
   let docAncienId: string;
+  let mandatNumero: string;
 
   beforeAll(async () => {
     racine = await mkdtemp(path.join(tmpdir(), "groupez-nlpd-"));
@@ -200,6 +201,40 @@ describe("nLPD", () => {
         },
       },
     });
+
+    // Mandat fiduciaire (FMS lot 1) et heures saisies sur le client (lot 2,
+    // étape 2.5), avec un commentaire qui le nomme.
+    const prestation = await migrator.prestation.create({
+      data: {
+        code: "bouclement_nlpd",
+        libelle: "Bouclement nLPD",
+        entiteId: entites.fiduciaire.id,
+      },
+    });
+    const mandat = await migrator.mandat.create({
+      data: {
+        clientId,
+        entiteId: entites.fiduciaire.id,
+        membres: { create: [{ utilisateurId: fiduciaire.id, role: "responsable" }] },
+        prestations: { create: [{ prestationId: prestation.id, realisePar: "nous" }] },
+      },
+    });
+    mandatNumero = mandat.numero;
+    await transactionPour({ type: "systeme", libelle: "test-nlpd" }, (tx) =>
+      tx.saisieTemps.create({
+        data: {
+          utilisateurId: fiduciaire.id,
+          date: new Date("2026-12-08T00:00:00Z"),
+          minutes: 90,
+          entiteId: entites.fiduciaire.id,
+          clientId,
+          mandatId: mandat.id,
+          prestationId: prestation.id,
+          facturable: true,
+          commentaire: "Bouclement de Marie",
+        },
+      }),
+    );
 
     // Données d'entité par les métiers : activité courtage, tâche, document salaire (fiduciaire).
     expect(
@@ -377,7 +412,8 @@ describe("nLPD", () => {
     expect(dossier?.consentements).toHaveLength(1);
     expect(dossier?.identifiantsExternes).toHaveLength(1);
     expect(dossier?.liensSource).toHaveLength(1);
-    expect(dossier?.affectations).toHaveLength(1);
+    // L'affectation saisie, et celle que l'équipe du mandat dérive (lot 1.4).
+    expect(dossier?.affectations).toHaveLength(2);
     expect(dossier?.journal.length).toBeGreaterThan(0);
     // La direction n'a pas nlpd.* : l'export est refusé par l'application (avecAutorisation) ; ici,
     // la base ne lui montre pas le document salaire.
@@ -409,6 +445,8 @@ describe("nLPD", () => {
         numeroGroupe: string;
         journal: unknown[];
         liensSource: { cible: { numeroGroupe: string } }[];
+        mandats: { membres: { role: string }[] }[];
+        saisiesTemps: unknown[];
       };
       fichiers: { present: boolean }[];
     };
@@ -424,6 +462,9 @@ describe("nLPD", () => {
     // Phase 3 : événements, déclenchements, opportunités, échéances, relances, pièces, validation, ordres.
     for (const attendu of [
       "evt-marie-1",
+      // FMS lots 1 et 2 : mandat, prestation, équipe, heures.
+      "Bouclement nLPD",
+      "Bouclement de Marie",
       "test_salarie_lpp",
       "Opportunité LPP Marie",
       "Police ménage Marie",
@@ -440,6 +481,11 @@ describe("nLPD", () => {
     expect(texte).not.toContain("Lettre garage");
     expect(texte).not.toContain('Garage Fictif Sàrl","raisonSociale');
     expect(json.client.liensSource[0]?.cible.numeroGroupe).toBe("Z-000002");
+    expect(texte).toContain(mandatNumero);
+    expect(json.client.mandats[0]?.membres[0]?.role).toBe("responsable");
+    expect(json.client.saisiesTemps).toEqual([
+      expect.objectContaining({ minutes: 90, commentaire: "Bouclement de Marie" }),
+    ]);
     expect(new TextDecoder("latin1").decode(entrees[1]!.contenu.subarray(0, 5))).toBe("%PDF-");
     // L'export est journalisé avec le motif.
     const trace = await migrator.journalAudit.findFirst({
@@ -557,6 +603,19 @@ describe("nLPD", () => {
       contact: 1,
     });
     expect(await migrator.regle.count({ where: { code: "test_salarie_lpp" } })).toBe(1);
+    // Mandat effacé ; heures gardées pour le collaborateur, sans le client ni le commentaire.
+    expect(await migrator.mandat.count({ where: { clientId } })).toBe(0);
+    const heures = await migrator.saisieTemps.findMany({ where: { utilisateurId: fiduciaire.id } });
+    expect(heures).toEqual([
+      expect.objectContaining({
+        minutes: 90,
+        clientId: null,
+        mandatId: null,
+        prestationId: null,
+        commentaire: null,
+        clientEfface: true,
+      }),
+    ]);
 
     // Documents : le salaire est conservé sous un nom neutre, la lettre est supprimée (ligne et fichier).
     const documents = await migrator.document.findMany({ where: { clientId } });
@@ -588,7 +647,11 @@ describe("nLPD", () => {
         consentement: 1,
         client_lien: 1,
         identifiant_externe: 1,
-        affectation: 1,
+        affectation: 2,
+        mandat: 1,
+        mandat_prestation: 1,
+        mandat_membre: 1,
+        saisie_temps: 1,
         evenement_metier: 1,
         declenchement_regle: 1,
         opportunite: 1,

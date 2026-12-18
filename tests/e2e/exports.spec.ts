@@ -57,3 +57,30 @@ test("un courtier exporte ses tâches mais pas la liste des clients", async ({ p
   expect(taches.status()).toBe(200);
   expect(taches.headers()["content-disposition"]).toMatch(/taches-\d{4}-\d{2}-\d{2}\.xlsx/);
 });
+
+/**
+ * Recette du lot 2 (étape 2.7) : chaque export vérifie sa permission. Un
+ * courtier exporte ses tâches, ses échéances et son pipeline ; tout le reste
+ * lui est refusé (403), même en tapant l'adresse.
+ */
+test("chaque export refuse un rôle sans la permission", async ({ page }) => {
+  await seConnecter(page, "courtier@groupe-z.test");
+  await attendreAccueil(page, "Claire");
+  const attendus: [string, number][] = [
+    ["/api/taches/export", 200],
+    ["/api/echeances/export", 200],
+    ["/api/pipeline/export", 200],
+    ["/api/processus/export", 200],
+    ["/api/clients/export", 403],
+    ["/api/mandats/export", 403],
+    ["/api/collaborateurs/export", 403],
+    ["/api/collaborateurs/competences/export", 403],
+    ["/api/journal/export", 403],
+    ["/api/temps/export", 403],
+    ["/api/administration/revue-acces", 403],
+  ];
+  for (const [route, statut] of attendus) {
+    expect((await page.request.get(route)).status(), route).toBe(statut);
+    expect((await page.request.get(`${route}?format=xlsx`)).status(), route).toBe(statut);
+  }
+});

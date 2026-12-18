@@ -1,6 +1,6 @@
 # FMS, lot 2 — Opérations et temps : tâches enrichies, processus, saisie du temps, exports — plan
 
-Statut : **proposition du 18.12.2026**, à valider. Conception d'ensemble : `evolutions/fms-conception.md` (lot 2 dans la partie E ; D7, D11, D14 encore ouvertes). Pistes de départ : `evolutions/gestion-taches-asana.md` (option D retenue le 09.12.2026 : la web-app remplace Asana).
+Statut : **validé le 18.12.2026 ; réalisé et recetté le 18.12.2026** (`docs/recette/fms-lot-2.md`) ; L2-2, L2-3, L2-4 et L2-8 tranchées le 18.12.2026, autres questions ouvertes (§ 10). Conception d'ensemble : `evolutions/fms-conception.md` (lot 2 dans la partie E ; D7, D11, D14 encore ouvertes). Pistes de départ : `evolutions/gestion-taches-asana.md` (option D retenue le 09.12.2026 : la web-app remplace Asana).
 
 ## 1. Point de départ (18.12.2026)
 
@@ -118,16 +118,16 @@ Les lots 3 à 5 suivront la même règle : chaque nouvelle liste naît avec son 
 
 ## 8. Étapes et branches
 
-| Étape | Branche             | Contenu                                                                                          |
-| ----- | ------------------- | ------------------------------------------------------------------------------------------------ |
-| 2.0   | `fms/l2-exports`    | Brique d'export CSV et Excel, composant « Exporter », permissions, exports des listes existantes |
-| 2.1   | `fms/l2-taches`     | Nouveaux statuts, dépendances, déblocage, commentaires, fiche d'une tâche, réassignation         |
-| 2.2   | `fms/l2-vues`       | Vues tableau, par personne et calendrier de _Mes tâches_ ; export des tâches                     |
-| 2.3   | `fms/l2-processus`  | Modèles de processus, lancement depuis le mandat                                                 |
-| 2.4   | `fms/l2-avancement` | Récurrence par le cron, vue d'avancement, export                                                 |
-| 2.5   | `fms/l2-temps`      | Saisie du temps (semaine, depuis la tâche), activités internes                                   |
-| 2.6   | `fms/l2-validation` | Validation, refus, verrouillage du mois, heures sur la fiche mandat, export des temps            |
-| 2.7   | `fms/l2-recette`    | Recette du lot 2, et recette du lot 1 qui n'a pas encore été rédigée                             |
+| Étape | Branche             | Contenu                                                                                                                   |
+| ----- | ------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| 2.0   | `fms/l2-exports`    | Brique d'export CSV et Excel, composant « Exporter », permissions, exports des listes existantes (**fait le 18.12.2026**) |
+| 2.1   | `fms/l2-taches`     | Nouveaux statuts, dépendances, déblocage, commentaires, fiche d'une tâche, réassignation (**fait le 18.12.2026**)         |
+| 2.2   | `fms/l2-vues`       | Vues tableau, par personne et calendrier de _Mes tâches_ ; export des tâches (**fait le 18.12.2026**)                     |
+| 2.3   | `fms/l2-processus`  | Modèles de processus, lancement depuis le mandat (**fait le 18.12.2026**)                                                 |
+| 2.4   | `fms/l2-avancement` | Récurrence par le cron, vue d'avancement, export (**fait le 18.12.2026**)                                                 |
+| 2.5   | `fms/l2-temps`      | Saisie du temps (semaine, depuis la tâche), activités internes (**fait le 18.12.2026**)                                   |
+| 2.6   | `fms/l2-validation` | Validation, refus, verrouillage du mois, heures sur la fiche mandat, export des temps (**fait le 18.12.2026**)            |
+| 2.7   | `fms/l2-recette`    | Recette du lot 2, et recette du lot 1 qui n'a pas encore été rédigée (**fait le 18.12.2026**)                             |
 
 Chaque étape est fusionnée seule, avec ses tests (unitaires, intégration, bout en bout) et sa mise à jour de `docs/decisions.md`.
 
@@ -142,11 +142,11 @@ Chaque étape est fusionnée seule, avec ses tests (unitaires, intégration, bou
 ## 10. Questions ouvertes pour ce lot
 
 - **L2-1** (D14) : les statuts de tâche proposés (à faire, en cours, en attente, en attente du client, terminée, annulée) conviennent-ils ?
-- **L2-2** (D11) : saisie au quart d'heure, hebdomadaire, validation par le responsable du mandat, verrouillage mensuel par la direction : d'accord ? Saisie obligatoire pour tous, ou seulement pour la fiduciaire au début ?
-- **L2-3** : jusqu'à quel jour du mois suivant peut-on encore saisir avant le verrouillage (proposition : le 5) ?
-- **L2-4** : liste des activités internes (sans client) à prévoir.
+- **L2-2** (D11) : saisie au quart d'heure, hebdomadaire, validation par le responsable du mandat, verrouillage mensuel par la direction : d'accord ? Saisie obligatoire pour tous, ou seulement pour la fiduciaire au début ? Réponse (18.12.2026) : d'accord, la fiduciaire d'abord.
+- **L2-3** : jusqu'à quel jour du mois suivant peut-on encore saisir avant le verrouillage (proposition : le 5) ? Réponse (18.12.2026) : le 5.
+- **L2-4** : liste des activités internes (sans client) à prévoir. Réponse (18.12.2026) : formation, administration interne, séances internes, développement commercial ; les vacances et la maladie restent des absences.
 - **L2-5** (TA-7) : **deux ou trois processus réels** (par exemple bouclement annuel, TVA trimestrielle, salaires mensuels) avec leurs étapes, qui fait quoi et les délais, pour créer les premiers modèles. Un exemple Asana anonymisé suffit.
 - **L2-6** (TA-8) : délais entre étapes fixes (N jours après l'étape précédente) ou calés sur une date finale (délai TVA, délai fiscal) ? Le plan propose « fixes » au lot 2, la date finale au lot 5.
 - **L2-7** (D7) : pas d'import de l'historique Asana, d'accord ? Quelle équipe pilote ?
-- **L2-8** : les collaborateurs voient-ils les heures saisies par leurs collègues sur un mandat dont ils sont membres, ou seulement le responsable ?
+- **L2-8** : les collaborateurs voient-ils les heures saisies par leurs collègues sur un mandat dont ils sont membres, ou seulement le responsable ? Réponse (18.12.2026) : le responsable seul (et la direction) ; chacun voit les siennes.
 - **L2-9** : exports Excel au format `.xlsx` (Excel 2007 et suivants) : suffisant ?
