@@ -195,8 +195,10 @@ export const CATALOGUE_PERMISSIONS: Readonly<
   "client.ecrire": p("clients", "modifier", "Créer et modifier les fiches clients"),
   "contact.gerer": p("clients", "modifier", "Ajouter, lier et modifier les contacts des clients"),
   "client.supprimer": p("clients", "supprimer", "Supprimer des fiches clients"),
+  "client.exporter": p("clients", "exporter", "Exporter la liste des clients (CSV, Excel)"),
   "activite.gerer": p("historique_taches", "modifier", "Gérer les activités"),
   "tache.gerer": p("historique_taches", "modifier", "Gérer les tâches"),
+  "tache.exporter": p("historique_taches", "exporter", "Exporter les tâches (CSV, Excel)"),
   "document.lire": p("documents", "consulter", "Consulter les documents"),
   "document.ecrire": p("documents", "creer", "Déposer des documents"),
   "document.supprimer": p("documents", "supprimer", "Supprimer des documents"),
@@ -216,7 +218,9 @@ export const CATALOGUE_PERMISSIONS: Readonly<
     "modifier",
     "Gérer les opportunités (pipeline) et recommander",
   ),
+  "opportunite.exporter": p("pipeline", "exporter", "Exporter le pipeline (CSV, Excel)"),
   "echeance.gerer": p("echeances_pieces", "modifier", "Gérer les échéances et leurs relances"),
+  "echeance.exporter": p("echeances_pieces", "exporter", "Exporter les échéances (CSV, Excel)"),
   "piece.demander": p("echeances_pieces", "creer", "Demander des pièces au client et les valider"),
   "validation.traiter": p(
     "validation",
@@ -261,6 +265,7 @@ export const CATALOGUE_PERMISSIONS: Readonly<
   ),
   "audit.lire": p("journal", "consulter", "Consulter son propre journal d'audit"),
   "audit.lire_tout": p("journal", "administrer", "Consulter tout le journal d'audit"),
+  "audit.exporter": p("journal", "exporter", "Exporter le journal d'audit (CSV, Excel)"),
   "utilisateur.lire": p("administration", "consulter", "Consulter les collaborateurs"),
   "utilisateur.gerer": p(
     "administration",
@@ -291,6 +296,11 @@ export const CATALOGUE_PERMISSIONS: Readonly<
     "modifier",
     "Modifier les données RH (contrat, absences)",
     { sensible: true },
+  ),
+  "collaborateur.exporter": p(
+    "collaborateurs",
+    "exporter",
+    "Exporter l'annuaire et la matrice des compétences (CSV, Excel)",
   ),
   "cout_horaire.consulter": p("collaborateurs", "consulter", "Consulter les coûts horaires", {
     sensible: true,

@@ -1,32 +1,33 @@
-import { celluleCsv, lignesRevueAcces } from "@/lib/administration/acces";
+import { lignesRevueAcces } from "@/lib/administration/acces";
 import { chargerRevue } from "@/lib/administration/revue";
-import { journaliserLecture } from "@/lib/audit";
 import { withAuthz } from "@/lib/authz";
+import { lireFormat, type Colonne } from "@/lib/export";
+import { repondreExport } from "@/lib/export/serveur";
 import { formaterDate } from "@/lib/format";
 
 /**
- * Export CSV de la revue des accès « qui a accès à quoi » (FMS lot 0, étape
- * 0.5, écran 6). Permission `utilisateur.gerer` ; l'export est journalisé.
- * Séparateur point-virgule (Excel fr-CH), UTF-8 avec BOM.
+ * Export de la revue des accès « qui a accès à quoi » (FMS lot 0, étape 0.5,
+ * écran 6 ; Excel depuis le lot 2, étape 2.0). Permission `utilisateur.gerer` ;
+ * l'export est journalisé.
  */
 export const GET = withAuthz(
   "utilisateur.gerer",
-  async (_request, { db, contexte, utilisateur }) => {
+  async (request, { db, contexte, utilisateur }) => {
     const revue = await chargerRevue(db, utilisateur);
-    await journaliserLecture(contexte, {
+    const [entete = [], ...lignes] = lignesRevueAcces(revue, formaterDate);
+    const colonnes: Colonne<string[]>[] = entete.map((libelle, i) => ({
+      libelle,
+      valeur: (l) => l[i] ?? "",
+      largeur: 24,
+    }));
+    return repondreExport({
+      contexte,
       ressource: "revue_acces",
-      ressourceId: "export-csv",
-      details: { format: "csv", collaborateurs: revue.length },
-    });
-    const lignes = lignesRevueAcces(revue, formaterDate);
-    const csv = `﻿${lignes.map((l) => l.map(celluleCsv).join(";")).join("\r\n")}\r\n`;
-    const jour = new Date().toISOString().slice(0, 10);
-    return new Response(csv, {
-      headers: {
-        "Content-Type": "text/csv; charset=utf-8",
-        "Content-Disposition": `attachment; filename="revue-acces-${jour}.csv"`,
-        "Cache-Control": "no-store",
-      },
+      format: lireFormat(new URL(request.url).searchParams),
+      base: "revue-acces",
+      feuille: "Revue des accès",
+      colonnes,
+      lignes,
     });
   },
 );

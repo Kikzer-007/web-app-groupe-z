@@ -12,6 +12,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Label } from "@/components/ui/label";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { ENTITES_UI } from "@/lib/auth/libelles";
+import { Exporter } from "@/components/ui/exporter";
 import { exiger } from "@/lib/authz";
 import {
   cleMois,
@@ -100,10 +101,23 @@ export default async function PageEcheances({ searchParams }: Props) {
         titre="Échéances"
         description="Les échéances de vos entités. Le client et le collaborateur responsable sont relancés automatiquement."
         actions={
-          <a href="#nouvelle-echeance" className={buttonVariants()}>
-            <Plus aria-hidden="true" />
-            Nouvelle échéance
-          </a>
+          <>
+            {utilisateur.permissions.includes("echeance.exporter") ? (
+              <Exporter
+                route="/api/echeances/export"
+                parametres={requete}
+                description={
+                  recherche.vue === "mois"
+                    ? "Le mois affiché, avec les filtres. L'export est journalisé."
+                    : undefined
+                }
+              />
+            ) : null}
+            <a href="#nouvelle-echeance" className={buttonVariants()}>
+              <Plus aria-hidden="true" />
+              Nouvelle échéance
+            </a>
+          </>
         }
       />
       {recherche.message ? (

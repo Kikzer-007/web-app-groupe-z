@@ -10,6 +10,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Label } from "@/components/ui/label";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { ENTITES_UI } from "@/lib/auth/libelles";
+import { Exporter } from "@/components/ui/exporter";
 import { exiger } from "@/lib/authz";
 import { formaterMontant } from "@/lib/format";
 import {
@@ -75,10 +76,19 @@ export default async function PagePipeline({ searchParams }: Props) {
         titre="Pipeline"
         description="Les opportunités de vos entités : détectées par les règles, saisies à la main ou recommandées par un collègue. Glissez une carte d'une colonne à l'autre, ou utilisez « Déplacer vers »."
         actions={
-          <a href="#nouvelle-opportunite" className={buttonVariants()}>
-            <Plus aria-hidden="true" />
-            Nouvelle opportunité
-          </a>
+          <>
+            {utilisateur.permissions.includes("opportunite.exporter") ? (
+              <Exporter
+                route="/api/pipeline/export"
+                parametres={filtres}
+                description="Toutes les colonnes et les opportunités perdues, avec les filtres. L'export est journalisé."
+              />
+            ) : null}
+            <a href="#nouvelle-opportunite" className={buttonVariants()}>
+              <Plus aria-hidden="true" />
+              Nouvelle opportunité
+            </a>
+          </>
         }
       />
       {recherche.message ? (

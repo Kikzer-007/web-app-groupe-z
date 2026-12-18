@@ -16,6 +16,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { Exporter } from "@/components/ui/exporter";
 import { exiger } from "@/lib/authz";
 import { rechercherClients } from "@/lib/clients/liste";
 import { lireParametresListe } from "@/lib/clients/recherche";
@@ -32,7 +33,11 @@ type Props = { searchParams: Promise<Record<string, string | string[] | undefine
  */
 export default async function PageClients({ searchParams }: Props) {
   const { db, contexte, utilisateur } = await exiger("client.lire", "/clients");
-  const params = lireParametresListe(await searchParams);
+  const brutes = await searchParams;
+  const params = lireParametresListe(brutes);
+  const brut = Object.fromEntries(
+    Object.entries(brutes).map(([k, v]) => [k, Array.isArray(v) ? v[0] : v]),
+  );
   const [resultat, conseillers] = await Promise.all([
     rechercherClients(contexte, params),
     db.utilisateur.findMany({
@@ -55,12 +60,21 @@ export default async function PageClients({ searchParams }: Props) {
             l&apos;informatique.
           </p>
         </div>
-        {peutCreer ? (
-          <Link href="/clients/nouveau" className={buttonVariants()}>
-            <UserPlus aria-hidden="true" />
-            Ouvrir un client
-          </Link>
-        ) : null}
+        <div className="flex flex-wrap items-center gap-2">
+          {utilisateur.permissions.includes("client.exporter") ? (
+            <Exporter
+              route="/api/clients/export"
+              parametres={brut}
+              description="Toutes les pages, avec la recherche et les filtres. L'export est journalisé."
+            />
+          ) : null}
+          {peutCreer ? (
+            <Link href="/clients/nouveau" className={buttonVariants()}>
+              <UserPlus aria-hidden="true" />
+              Ouvrir un client
+            </Link>
+          ) : null}
+        </div>
       </div>
 
       <FiltresListe

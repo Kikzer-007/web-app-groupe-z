@@ -1,22 +1,39 @@
 import { withAuthz } from "@/lib/authz";
-import { formaterDate, formaterDateHeure } from "@/lib/format";
+import { lireFormat, type Colonne } from "@/lib/export";
+import { repondreExport } from "@/lib/export/serveur";
 import { resumerEvenement } from "@/lib/regles/evenements";
 import { chargerRegle } from "@/lib/regles/service";
 
 /**
- * Export CSV des déclenchements d'une règle (ceux que RLS laisse voir),
- * permission `regle.lire`. Séparateur point-virgule (Excel fr-CH), UTF-8 avec BOM.
+ * Export des déclenchements d'une règle (ceux que RLS laisse voir),
+ * permission `regle.lire`. CSV (point-virgule, UTF-8 avec BOM) ou Excel
+ * (`?format=xlsx`, FMS lot 2, étape 2.0) ; journalisé.
  */
 const CODE = /^[a-z][a-z0-9_]{2,63}$/;
 
-function cellule(valeur: unknown): string {
-  const texte = valeur === null || valeur === undefined ? "" : String(valeur);
-  return /[;"\n\r]/.test(texte) ? `"${texte.replace(/"/g, '""')}"` : texte;
-}
+type Declenchement = NonNullable<
+  Awaited<ReturnType<typeof chargerRegle>>
+>["declenchements"][number];
+
+const COLONNES: Colonne<Declenchement>[] = [
+  { libelle: "Horodatage", type: "dateHeure", valeur: (d) => d.createdAt, largeur: 18 },
+  { libelle: "Client", valeur: (d) => d.client.nom, largeur: 28 },
+  { libelle: "Numéro groupe", valeur: (d) => d.client.numeroGroupe },
+  {
+    libelle: "Événement",
+    valeur: (d) =>
+      resumerEvenement(d.evenement.type, (d.evenement.donnees ?? {}) as Record<string, unknown>),
+    largeur: 36,
+  },
+  { libelle: "Survenu le", type: "date", valeur: (d) => d.evenement.survenuLe },
+  { libelle: "Statut", valeur: (d) => d.statut },
+  { libelle: "Message", valeur: (d) => d.message ?? "", largeur: 30 },
+  { libelle: "Détails", valeur: (d) => (d.details ? JSON.stringify(d.details) : ""), largeur: 30 },
+];
 
 export const GET = withAuthz<{ params: Promise<{ code: string }> }>(
   "regle.lire",
-  async (_request, { db, params }) => {
+  async (request, { db, contexte, params }) => {
     if (!CODE.test(params.code)) {
       return new Response("Règle inconnue", { status: 404 });
     }
@@ -24,35 +41,15 @@ export const GET = withAuthz<{ params: Promise<{ code: string }> }>(
     if (!charge) {
       return new Response("Règle inconnue", { status: 404 });
     }
-    const lignes = [
-      [
-        "Horodatage",
-        "Client",
-        "Numéro groupe",
-        "Événement",
-        "Survenu le",
-        "Statut",
-        "Message",
-        "Détails",
-      ],
-      ...charge.declenchements.map((d) => [
-        formaterDateHeure(d.createdAt),
-        d.client.nom,
-        d.client.numeroGroupe,
-        resumerEvenement(d.evenement.type, (d.evenement.donnees ?? {}) as Record<string, unknown>),
-        formaterDate(d.evenement.survenuLe),
-        d.statut,
-        d.message ?? "",
-        d.details ? JSON.stringify(d.details) : "",
-      ]),
-    ];
-    const csv = `﻿${lignes.map((l) => l.map(cellule).join(";")).join("\r\n")}\r\n`;
-    return new Response(csv, {
-      headers: {
-        "Content-Type": "text/csv; charset=utf-8",
-        "Content-Disposition": `attachment; filename="declenchements-${charge.regle.code}.csv"`,
-        "Cache-Control": "no-store",
-      },
+    return repondreExport({
+      contexte,
+      ressource: "declenchement",
+      format: lireFormat(new URL(request.url).searchParams),
+      base: `declenchements-${charge.regle.code}`,
+      feuille: "Déclenchements",
+      colonnes: COLONNES,
+      lignes: charge.declenchements,
+      filtres: { regle: charge.regle.code },
     });
   },
 );

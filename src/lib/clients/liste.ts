@@ -40,6 +40,8 @@ export type ResultatListe = {
 export async function rechercherClients(
   ctx: ContexteAcces,
   params: ParametresListe,
+  /** Taille de page : `PAR_PAGE` à l'écran, plus grande pour un export. */
+  parPage: number = PAR_PAGE,
 ): Promise<ResultatListe> {
   const critere = interpreterRecherche(params.q);
   const conditions: Prisma.Sql[] = [Prisma.sql`TRUE`];
@@ -93,7 +95,7 @@ export async function rechercherClients(
   }
 
   const ou = Prisma.join(conditions, " AND ");
-  const decalage = (params.page - 1) * PAR_PAGE;
+  const decalage = (params.page - 1) * parPage;
 
   const selection = {
     id: true,
@@ -138,16 +140,16 @@ export async function rechercherClients(
       );
       const retenus = candidats.filter((l) => eleves.has(l.id));
       total = retenus.length;
-      ids = retenus.slice(decalage, decalage + PAR_PAGE);
+      ids = retenus.slice(decalage, decalage + parPage);
     } else {
       const page = await tx.$queryRaw<{ id: string; total: bigint }[]>(
         Prisma.sql`SELECT c.id, count(*) OVER () AS total FROM client c
-          WHERE ${ou} ORDER BY ${ordre} LIMIT ${PAR_PAGE} OFFSET ${decalage}`,
+          WHERE ${ou} ORDER BY ${ordre} LIMIT ${parPage} OFFSET ${decalage}`,
       );
       total = Number(page[0]?.total ?? 0);
       ids = page;
     }
-    const pages = Math.max(1, Math.ceil(total / PAR_PAGE));
+    const pages = Math.max(1, Math.ceil(total / parPage));
     if (ids.length === 0) {
       return { lignes: [], total, page: params.page, pages };
     }

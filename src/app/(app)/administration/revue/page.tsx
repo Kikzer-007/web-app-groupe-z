@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Download } from "lucide-react";
 import { FilAdministration } from "@/components/administration/retours";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -12,6 +11,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { sansConnexionDepuis } from "@/lib/administration/acces";
+import { Exporter } from "@/components/ui/exporter";
 import { exiger } from "@/lib/authz";
 import { formaterDateHeure } from "@/lib/format";
 
@@ -54,20 +54,17 @@ export default async function PageRevue() {
           servent plus.
         </p>
       </div>
-      <p>
-        <a
-          href="/api/administration/revue-acces"
-          download="revue-acces.csv"
-          className="text-primary inline-flex items-center gap-2 font-medium hover:underline"
-        >
-          <Download className="size-4" aria-hidden="true" />
-          Exporter « qui a accès à quoi » (CSV)
-        </a>
-        <span className="text-muted-foreground block text-xs">
+      <div className="space-y-2">
+        <Exporter
+          route="/api/administration/revue-acces"
+          libelle="Exporter « qui a accès à quoi »"
+          className="w-fit"
+        />
+        <p className="text-muted-foreground text-xs">
           Une ligne par collaborateur et par permission, avec son origine, ses restrictions et le
           périmètre. L&apos;export est journalisé.
-        </span>
-      </p>
+        </p>
+      </div>
 
       <h2 className="text-lg font-semibold">
         Comptes actifs sans connexion depuis {JOURS} jours{" "}
