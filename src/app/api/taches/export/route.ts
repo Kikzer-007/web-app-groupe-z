@@ -2,7 +2,7 @@ import { ENTITES_UI } from "@/lib/auth/libelles";
 import { withAuthz } from "@/lib/authz";
 import { lireFormat, PLAFOND_EXPORT, type Colonne } from "@/lib/export";
 import { repondreExport } from "@/lib/export/serveur";
-import { LIBELLES_PRIORITE, LIBELLES_STATUT_TACHE, STATUTS_OUVERTS } from "@/lib/taches/regles";
+import { LIBELLES_PRIORITE, LIBELLES_STATUT_TACHE, STATUTS_NON_CLOS } from "@/lib/taches/regles";
 
 const SELECTION = {
   titre: true,
@@ -11,6 +11,8 @@ const SELECTION = {
   echeance: true,
   termineeLe: true,
   createdAt: true,
+  dureePrevueMinutes: true,
+  attenteClientDepuis: true,
   client: { select: { numeroGroupe: true, nom: true } },
   entite: { select: { code: true } },
   responsable: { select: { prenom: true, nom: true } },
@@ -24,6 +26,8 @@ type Ligne = {
   echeance: Date | null;
   termineeLe: Date | null;
   createdAt: Date;
+  dureePrevueMinutes: number | null;
+  attenteClientDepuis: Date | null;
   client: { numeroGroupe: string; nom: string } | null;
   entite: { code: keyof typeof ENTITES_UI } | null;
   responsable: { prenom: string; nom: string } | null;
@@ -36,6 +40,12 @@ const COLONNES: Colonne<Ligne>[] = [
   { libelle: "Statut", valeur: (t) => LIBELLES_STATUT_TACHE[t.statut] },
   { libelle: "Priorité", valeur: (t) => LIBELLES_PRIORITE[t.priorite] },
   { libelle: "Échéance", type: "date", valeur: (t) => t.echeance },
+  {
+    libelle: "Durée prévue (h)",
+    type: "nombre",
+    valeur: (t) => (t.dureePrevueMinutes === null ? null : t.dureePrevueMinutes / 60),
+  },
+  { libelle: "Chez le client depuis", type: "date", valeur: (t) => t.attenteClientDepuis },
   { libelle: "N° client", valeur: (t) => t.client?.numeroGroupe },
   { libelle: "Client", valeur: (t) => t.client?.nom, largeur: 30 },
   { libelle: "Entité", valeur: (t) => (t.entite ? ENTITES_UI[t.entite.code].libelle : "Groupe") },
@@ -47,7 +57,7 @@ const COLONNES: Colonne<Ligne>[] = [
 
 /**
  * Export des tâches (FMS lot 2, étape 2.0) : les miennes et celles que j'ai
- * confiées ; ouvertes par défaut, toutes avec `?vue=toutes`. Permission
+ * confiées ; non closes par défaut (en attente comprises), toutes avec `?vue=toutes`. Permission
  * `tache.exporter`, journalisé ; RLS en plus.
  */
 export const GET = withAuthz("tache.exporter", async (request, { db, contexte, utilisateur }) => {
@@ -56,7 +66,7 @@ export const GET = withAuthz("tache.exporter", async (request, { db, contexte, u
   const lignes = await db.tache.findMany({
     where: {
       OR: [{ responsableId: utilisateur.id }, { creeParId: utilisateur.id }],
-      ...(toutes ? {} : { statut: { in: [...STATUTS_OUVERTS] } }),
+      ...(toutes ? {} : { statut: { in: [...STATUTS_NON_CLOS] } }),
     },
     select: SELECTION,
     orderBy: [{ echeance: { sort: "asc", nulls: "last" } }, { createdAt: "asc" }],

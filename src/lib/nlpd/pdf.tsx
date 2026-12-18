@@ -216,7 +216,7 @@ export function DocumentExport({
           titre="Tâches"
           lignes={dossier.taches.map(
             (t) =>
-              `${t.titre} · ${LIBELLES_STATUT_TACHE[t.statut]}${t.echeance ? ` · échéance ${formaterDate(t.echeance)}` : ""} · ${entite(t.entite?.code)} · responsable ${nomCollaborateur(t.responsable)}${t.description ? ` — ${t.description}` : ""}`,
+              `${t.titre} · ${LIBELLES_STATUT_TACHE[t.statut]}${t.echeance ? ` · échéance ${formaterDate(t.echeance)}` : ""} · ${entite(t.entite?.code)} · responsable ${nomCollaborateur(t.responsable)}${t.description ? ` — ${t.description}` : ""}${t.commentaires.map((c) => ` · commentaire de ${nomCollaborateur(c.auteur)} le ${formaterDateHeure(c.createdAt)} : ${c.texte}`).join("")}`,
           )}
         />
         <Section

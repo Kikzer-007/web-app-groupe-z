@@ -986,7 +986,11 @@ function Suivi({
               <TableBody>
                 {suivi.taches.map((t) => (
                   <TableRow key={t.id}>
-                    <TableCell>{t.titre}</TableCell>
+                    <TableCell>
+                      <Link href={`/taches/${t.id}`} className="underline">
+                        {t.titre}
+                      </Link>
+                    </TableCell>
                     <TableCell className="whitespace-nowrap">
                       {t.echeance ? formaterDate(t.echeance) : "—"}
                     </TableCell>

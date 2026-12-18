@@ -4,10 +4,14 @@ import type { UtilisateurConnecte } from "@/lib/auth/session";
 import { transactionPour, type DbContextuel, type Prisma } from "@/lib/db";
 import {
   LIBELLES_STATUT_TACHE,
+  STATUTS_NON_CLOS,
   STATUTS_OUVERTS,
   transitionTacheAutorisee,
   type SaisieActivite,
   type SaisieChangementStatut,
+  type SaisieCommentaire,
+  type SaisieDependance,
+  type SaisieModificationTache,
   type SaisieTache,
 } from "./regles";
 
@@ -105,6 +109,7 @@ export async function creerTache(
         priorite: saisie.priorite,
         responsableId,
         creeParId: utilisateur.id,
+        dureePrevueMinutes: saisie.dureePrevue ?? null,
       },
       select: { id: true },
     });
@@ -130,14 +135,184 @@ export async function changerStatutTache(
         erreur: `Une tâche « ${LIBELLES_STATUT_TACHE[tache.statut]} » ne peut pas passer à « ${LIBELLES_STATUT_TACHE[saisie.statut]} ».`,
       };
     }
-    await tx.tache.update({
+    const modifiees = await tx.tache.updateMany({
       where: { id: tache.id },
       data: {
         statut: saisie.statut,
         termineeLe: saisie.statut === "terminee" ? new Date() : null,
       },
     });
+    if (modifiees.count === 0) {
+      return { ok: false, erreur: "Vous ne pouvez pas modifier cette tâche." };
+    }
     return { ok: true, id: tache.id };
+  });
+}
+
+/**
+ * Message d'une règle de la base (trigger `check_violation`) : les messages
+ * écrits pour l'utilisateur sont renvoyés tels quels, les autres non.
+ */
+const MESSAGES_BASE = [
+  "Cette dépendance créerait une boucle entre les tâches.",
+  "Une tâche terminée ou annulée ne peut plus être bloquée.",
+  "Une tâche ne passe « en attente » que si une autre tâche la bloque.",
+] as const;
+function messageBase(erreur: unknown): string | null {
+  const texte = erreur instanceof Error ? erreur.message : String(erreur);
+  return MESSAGES_BASE.find((m) => texte.includes(m)) ?? null;
+}
+
+/** Fiche d'une tâche : détail, réassignation, durée prévue, délai au déblocage. */
+export async function modifierTache(
+  utilisateur: UtilisateurConnecte,
+  saisie: SaisieModificationTache,
+): Promise<Resultat> {
+  return transactionPour(utilisateur.contexte, async (tx) => {
+    const tache = await tx.tache.findUnique({
+      where: { id: saisie.tacheId },
+      select: { id: true, responsableId: true },
+    });
+    if (!tache) {
+      return { ok: false, erreur: "Tâche introuvable." };
+    }
+    if (saisie.responsableId !== tache.responsableId) {
+      const responsable = await tx.utilisateur.findFirst({
+        where: { id: saisie.responsableId, ...PEUT_GERER_TACHES },
+        select: { id: true },
+      });
+      if (!responsable) {
+        return { ok: false, erreur: "Responsable introuvable ou inactif." };
+      }
+    }
+    const modifiees = await tx.tache.updateMany({
+      where: { id: tache.id },
+      data: {
+        titre: saisie.titre,
+        description: saisie.description ?? null,
+        echeance: saisie.echeance ?? null,
+        priorite: saisie.priorite,
+        responsableId: saisie.responsableId,
+        dureePrevueMinutes: saisie.dureePrevue ?? null,
+        delaiDeblocageJours: saisie.delaiDeblocage ?? null,
+      },
+    });
+    if (modifiees.count === 0) {
+      return { ok: false, erreur: "Vous ne pouvez pas modifier cette tâche." };
+    }
+    return { ok: true, id: tache.id };
+  });
+}
+
+/** « Bloquée par » : la tâche passe en attente tant que l'autre n'est pas terminée (base). */
+export async function ajouterDependance(
+  utilisateur: UtilisateurConnecte,
+  saisie: SaisieDependance,
+): Promise<Resultat> {
+  if (saisie.tacheId === saisie.bloqueeParId) {
+    return { ok: false, erreur: "Une tâche ne peut pas se bloquer elle-même." };
+  }
+  try {
+    return await transactionPour(utilisateur.contexte, async (tx) => {
+      // Requêtes successives : une transaction n'utilise qu'une connexion.
+      const tache = await tx.tache.findUnique({
+        where: { id: saisie.tacheId },
+        select: { id: true },
+      });
+      const bloquante = await tx.tache.findUnique({
+        where: { id: saisie.bloqueeParId },
+        select: { id: true },
+      });
+      const existante = await tx.tacheDependance.findFirst({
+        where: { tacheId: saisie.tacheId, bloqueeParId: saisie.bloqueeParId },
+        select: { id: true },
+      });
+      if (!tache || !bloquante) {
+        return { ok: false, erreur: "Tâche introuvable." };
+      }
+      if (existante) {
+        return { ok: false, erreur: "Cette dépendance existe déjà." };
+      }
+      const cree = await tx.tacheDependance.create({
+        data: { tacheId: tache.id, bloqueeParId: bloquante.id, creeParId: utilisateur.id },
+        select: { id: true },
+      });
+      return { ok: true, id: cree.id };
+    });
+  } catch (erreur) {
+    const message = messageBase(erreur);
+    if (message) {
+      return { ok: false, erreur: message };
+    }
+    throw erreur;
+  }
+}
+
+export async function retirerDependance(
+  utilisateur: UtilisateurConnecte,
+  dependanceId: string,
+): Promise<Resultat> {
+  return transactionPour(utilisateur.contexte, async (tx) => {
+    const dependance = await tx.tacheDependance.findUnique({
+      where: { id: dependanceId },
+      select: { id: true, tacheId: true },
+    });
+    if (!dependance) {
+      return { ok: false, erreur: "Dépendance introuvable." };
+    }
+    const retirees = await tx.tacheDependance.deleteMany({ where: { id: dependance.id } });
+    if (retirees.count === 0) {
+      return { ok: false, erreur: "Vous ne pouvez pas retirer cette dépendance." };
+    }
+    return { ok: true, id: dependance.tacheId };
+  });
+}
+
+export async function commenterTache(
+  utilisateur: UtilisateurConnecte,
+  saisie: SaisieCommentaire,
+): Promise<Resultat> {
+  return transactionPour(utilisateur.contexte, async (tx) => {
+    const tache = await tx.tache.findUnique({
+      where: { id: saisie.tacheId },
+      select: { id: true },
+    });
+    if (!tache) {
+      return { ok: false, erreur: "Tâche introuvable." };
+    }
+    const cree = await tx.tacheCommentaire.create({
+      data: { tacheId: tache.id, auteurId: utilisateur.id, texte: saisie.texte },
+      select: { id: true },
+    });
+    return { ok: true, id: cree.id };
+  });
+}
+
+const COMMENTAIRE_FIGE =
+  "Un commentaire ne se modifie ou ne s'efface que par son auteur, dans les 15 minutes.";
+
+/** Modifie (texte) ou efface (texte nul) un commentaire : auteur, 15 minutes (base). */
+export async function modifierCommentaire(
+  utilisateur: UtilisateurConnecte,
+  commentaireId: string,
+  texte: string | null,
+): Promise<Resultat> {
+  return transactionPour(utilisateur.contexte, async (tx) => {
+    const commentaire = await tx.tacheCommentaire.findUnique({
+      where: { id: commentaireId },
+      select: { id: true, tacheId: true },
+    });
+    if (!commentaire) {
+      return { ok: false, erreur: "Commentaire introuvable." };
+    }
+    const resultat =
+      texte === null
+        ? await tx.tacheCommentaire.deleteMany({ where: { id: commentaire.id } })
+        : await tx.tacheCommentaire.updateMany({ where: { id: commentaire.id }, data: { texte } });
+    if (resultat.count === 0) {
+      return { ok: false, erreur: COMMENTAIRE_FIGE };
+    }
+    return { ok: true, id: commentaire.tacheId };
   });
 }
 
@@ -149,11 +324,19 @@ const INCLUSION_TACHE = {
   declenchement: { select: { regle: { select: { code: true, libelle: true } } } },
 } as const;
 
-/** Tâches de « Mes tâches » : les miennes (ouvertes), celles que j'ai confiées, les closes récentes. */
+/**
+ * Tâches de « Mes tâches » : les miennes (ouvertes), celles qui attendent
+ * d'autres tâches, celles que j'ai confiées, les closes récentes.
+ */
 export async function chargerMesTaches(db: DbContextuel, utilisateurId: string) {
-  const [miennes, confiees, closes] = await Promise.all([
+  const [miennes, bloquees, confiees, closes] = await Promise.all([
     db.tache.findMany({
       where: { responsableId: utilisateurId, statut: { in: [...STATUTS_OUVERTS] } },
+      include: INCLUSION_TACHE,
+      take: 200,
+    }),
+    db.tache.findMany({
+      where: { responsableId: utilisateurId, statut: "en_attente" },
       include: INCLUSION_TACHE,
       take: 200,
     }),
@@ -161,7 +344,7 @@ export async function chargerMesTaches(db: DbContextuel, utilisateurId: string) 
       where: {
         creeParId: utilisateurId,
         responsableId: { not: utilisateurId },
-        statut: { in: [...STATUTS_OUVERTS] },
+        statut: { in: [...STATUTS_NON_CLOS] },
       },
       include: INCLUSION_TACHE,
       take: 200,
@@ -176,7 +359,67 @@ export async function chargerMesTaches(db: DbContextuel, utilisateurId: string) 
       take: 20,
     }),
   ]);
-  return { miennes, confiees, closes };
+  return { miennes, bloquees, confiees, closes };
+}
+
+const RESUME_TACHE = {
+  id: true,
+  titre: true,
+  statut: true,
+  echeance: true,
+  responsable: { select: { id: true, prenom: true, nom: true } },
+} as const;
+
+/** Fiche d'une tâche (RLS : null si elle n'est pas visible). */
+export async function chargerTache(db: DbContextuel, tacheId: string) {
+  return db.tache.findUnique({
+    where: { id: tacheId },
+    include: {
+      ...INCLUSION_TACHE,
+      mandat: { select: { id: true, numero: true } },
+      bloqueePar: {
+        select: { id: true, bloqueePar: { select: RESUME_TACHE } },
+        orderBy: { createdAt: "asc" },
+      },
+      debloque: {
+        select: { id: true, tache: { select: RESUME_TACHE } },
+        orderBy: { createdAt: "asc" },
+      },
+      commentaires: {
+        select: {
+          id: true,
+          texte: true,
+          auteurId: true,
+          createdAt: true,
+          updatedAt: true,
+          auteur: { select: { id: true, prenom: true, nom: true } },
+        },
+        orderBy: { createdAt: "asc" },
+      },
+    },
+  });
+}
+export type FicheTache = NonNullable<Awaited<ReturnType<typeof chargerTache>>>;
+
+/**
+ * Tâches qui peuvent bloquer `tache` : non closes, visibles, du même client
+ * (ou, sans client, du même responsable), hors elle-même et celles déjà liées.
+ */
+export async function chargerTachesBloquantesPossibles(
+  db: DbContextuel,
+  tache: { id: string; clientId: string | null; responsableId: string },
+  dejaLiees: readonly string[],
+) {
+  return db.tache.findMany({
+    where: {
+      id: { notIn: [tache.id, ...dejaLiees] },
+      statut: { in: [...STATUTS_NON_CLOS] },
+      ...(tache.clientId ? { clientId: tache.clientId } : { responsableId: tache.responsableId }),
+    },
+    select: { id: true, titre: true, echeance: true },
+    orderBy: [{ echeance: { sort: "asc", nulls: "last" } }, { createdAt: "asc" }],
+    take: 100,
+  });
 }
 
 type TacheBrute = Awaited<ReturnType<typeof chargerMesTaches>>["miennes"][number];

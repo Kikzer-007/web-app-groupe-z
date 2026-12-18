@@ -96,6 +96,7 @@ export type LignePlan =
 
 export const TABLES_EFFACEES = [
   "activite",
+  "tache_commentaire",
   "tache",
   "consentement",
   "client_lien",
@@ -128,6 +129,7 @@ export const TABLES_EFFACEES = [
 export type TableEffacee = (typeof TABLES_EFFACEES)[number];
 export const LIBELLES_TABLE: Readonly<Record<TableEffacee, string>> = {
   activite: "Activités",
+  tache_commentaire: "Commentaires des tâches",
   tache: "Tâches",
   consentement: "Consentements",
   client_lien: "Liens entre clients",

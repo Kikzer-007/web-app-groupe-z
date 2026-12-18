@@ -76,6 +76,14 @@ export async function chargerDossierClient(db: Lecteur, clientId: string) {
           entite: { select: { code: true } },
           responsable: { select: { prenom: true, nom: true } },
           creePar: { select: { prenom: true, nom: true } },
+          commentaires: {
+            select: {
+              texte: true,
+              createdAt: true,
+              auteur: { select: { prenom: true, nom: true } },
+            },
+            orderBy: { createdAt: "asc" },
+          },
         },
         orderBy: { createdAt: "asc" },
       },
@@ -182,6 +190,7 @@ export type DossierClient = NonNullable<Awaited<ReturnType<typeof chargerDossier
 export function comptagesDossier(dossier: DossierClient): Comptages {
   return {
     activite: dossier.activites.length,
+    tache_commentaire: dossier.taches.reduce((n, t) => n + t.commentaires.length, 0),
     tache: dossier.taches.length,
     consentement: dossier.consentements.length,
     client_lien: dossier.liensSource.length + dossier.liensCible.length,
@@ -363,6 +372,9 @@ export async function executerEffacement(
       const tables: Record<string, number> = {};
       tables["activite"] = (
         await tx.activite.deleteMany({ where: { clientId: dossier.id } })
+      ).count;
+      tables["tache_commentaire"] = (
+        await tx.tacheCommentaire.deleteMany({ where: { tache: { clientId: dossier.id } } })
       ).count;
       tables["tache"] = (await tx.tache.deleteMany({ where: { clientId: dossier.id } })).count;
       tables["consentement"] = (

@@ -1,9 +1,29 @@
 "use server";
 
 import { redirect } from "next/navigation";
+import type { UtilisateurConnecte } from "@/lib/auth/session";
 import { avecAutorisation } from "@/lib/authz";
-import { schemaChangementStatut, schemaRetour, schemaTache } from "@/lib/taches/regles";
-import { changerStatutTache, creerTache } from "@/lib/taches/service";
+import {
+  schemaChangementStatut,
+  schemaCommentaire,
+  schemaDependance,
+  schemaModificationCommentaire,
+  schemaModificationTache,
+  schemaRetour,
+  schemaRetraitDependance,
+  schemaSuppressionCommentaire,
+  schemaTache,
+} from "@/lib/taches/regles";
+import {
+  ajouterDependance,
+  changerStatutTache,
+  commenterTache,
+  creerTache,
+  modifierCommentaire,
+  modifierTache,
+  retirerDependance,
+  type Resultat,
+} from "@/lib/taches/service";
 
 /**
  * Server Actions des tâches, partagées entre « Mes tâches » et l'onglet Tâches
@@ -52,4 +72,73 @@ export async function changerStatutTacheAction(formData: FormData): Promise<void
     retourVers(retour, "erreur", resultat.erreur);
   }
   retourVers(retour, "message", "Tâche mise à jour.");
+}
+
+/**
+ * Action de la fiche d'une tâche : lit la saisie, l'exécute sous `tache.gerer`
+ * et revient avec un message (ou l'erreur).
+ */
+async function executer<T>(
+  formData: FormData,
+  schema: {
+    safeParse: (
+      v: unknown,
+    ) => { success: true; data: T } | { success: false; error: { issues: { message: string }[] } };
+  },
+  operation: (utilisateur: UtilisateurConnecte, saisie: T) => Promise<Resultat>,
+  message: string,
+): Promise<void> {
+  const retour = schemaRetour.parse(formData.get("retour") ?? "/taches");
+  const lu = schema.safeParse(Object.fromEntries(formData));
+  if (!lu.success) {
+    retourVers(retour, "erreur", premiereErreur(lu.error));
+  }
+  const resultat = await avecAutorisation(
+    "tache.gerer",
+    ({ utilisateur }) => operation(utilisateur, lu.data),
+    retour,
+  );
+  if (!resultat.ok) {
+    retourVers(retour, "erreur", resultat.erreur);
+  }
+  retourVers(retour, "message", message);
+}
+
+export async function modifierTacheAction(formData: FormData): Promise<void> {
+  await executer(formData, schemaModificationTache, modifierTache, "Tâche enregistrée.");
+}
+
+export async function ajouterDependanceAction(formData: FormData): Promise<void> {
+  await executer(formData, schemaDependance, ajouterDependance, "Dépendance ajoutée.");
+}
+
+export async function retirerDependanceAction(formData: FormData): Promise<void> {
+  await executer(
+    formData,
+    schemaRetraitDependance,
+    (u, s) => retirerDependance(u, s.dependanceId),
+    "Dépendance retirée.",
+  );
+}
+
+export async function commenterTacheAction(formData: FormData): Promise<void> {
+  await executer(formData, schemaCommentaire, commenterTache, "Commentaire ajouté.");
+}
+
+export async function modifierCommentaireAction(formData: FormData): Promise<void> {
+  await executer(
+    formData,
+    schemaModificationCommentaire,
+    (u, s) => modifierCommentaire(u, s.commentaireId, s.texte),
+    "Commentaire modifié.",
+  );
+}
+
+export async function supprimerCommentaireAction(formData: FormData): Promise<void> {
+  await executer(
+    formData,
+    schemaSuppressionCommentaire,
+    (u, s) => modifierCommentaire(u, s.commentaireId, null),
+    "Commentaire effacé.",
+  );
 }

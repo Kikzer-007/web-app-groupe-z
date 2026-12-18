@@ -1,5 +1,14 @@
 import Link from "next/link";
-import { CalendarClock, Circle, CircleCheck, CircleDot, CircleX } from "lucide-react";
+import {
+  CalendarClock,
+  Circle,
+  CircleCheck,
+  CircleDashed,
+  CircleDot,
+  CircleX,
+  Hourglass,
+  Timer,
+} from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ENTITES_UI } from "@/lib/auth/libelles";
@@ -7,10 +16,13 @@ import { formaterDate, initiales, nomCollaborateur } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import {
   aujourdhuiUtc,
+  estClose,
   estEchue,
+  formaterDuree,
+  joursDepuis,
   LIBELLES_PRIORITE,
   LIBELLES_STATUT_TACHE,
-  LIBELLES_TRANSITION,
+  libelleTransition,
   transitionsDepuis,
   trierTaches,
 } from "@/lib/taches/regles";
@@ -51,7 +63,10 @@ export function ListeTaches({
           t.echeance !== null &&
           t.echeance.getTime() === aujourdhui.getTime() &&
           (t.statut === "a_faire" || t.statut === "en_cours");
-        const close = t.statut === "terminee" || t.statut === "annulee";
+        const close = estClose(t.statut);
+        const joursClient = t.attenteClientDepuis
+          ? joursDepuis(aujourdhuiUtc(t.attenteClientDepuis), aujourdhui)
+          : null;
         const IconeStatut = ICONES_STATUT[t.statut];
         return (
           <li key={t.id} className="flex flex-wrap items-start gap-3 py-3.5">
@@ -61,19 +76,22 @@ export function ListeTaches({
                 "mt-0.5 size-5 shrink-0",
                 t.statut === "en_cours" && "text-(--module-taches)",
                 t.statut === "terminee" && "text-(--module-pipeline)",
-                (t.statut === "a_faire" || t.statut === "annulee") && "text-muted-foreground",
+                (t.statut === "a_faire" || t.statut === "annulee" || t.statut === "en_attente") &&
+                  "text-muted-foreground",
+                t.statut === "attente_client" && "text-(--module-echeances)",
               )}
             />
             <div className="min-w-0 flex-1 text-sm">
               <p className="flex flex-wrap items-center gap-2">
-                <span
+                <Link
+                  href={`/taches/${t.id}`}
                   className={cn(
-                    "font-medium",
+                    "font-medium underline-offset-2 hover:underline",
                     close && "text-muted-foreground line-through decoration-1",
                   )}
                 >
                   {t.titre}
-                </span>
+                </Link>
                 <Badge variant={t.statut === "terminee" ? "secondary" : "outline"}>
                   {LIBELLES_STATUT_TACHE[t.statut]}
                 </Badge>
@@ -96,6 +114,22 @@ export function ListeTaches({
                   {echue ? "Échue · " : duJour ? "Aujourd'hui · " : ""}
                   {t.echeance ? formaterDate(t.echeance) : "Sans échéance"}
                 </span>
+                {t.statut === "attente_client" && joursClient !== null ? (
+                  <span className="inline-flex items-center gap-1">
+                    <Hourglass aria-hidden="true" className="size-3.5" />
+                    chez le client depuis{" "}
+                    {joursClient === 0
+                      ? "aujourd'hui"
+                      : `${joursClient} jour${joursClient > 1 ? "s" : ""}`}
+                  </span>
+                ) : null}
+                {t.dureePrevueMinutes ? (
+                  <span className="inline-flex items-center gap-1">
+                    <Timer aria-hidden="true" className="size-3.5" />
+                    <span className="sr-only">durée prévue </span>
+                    {formaterDuree(t.dureePrevueMinutes)}
+                  </span>
+                ) : null}
                 <span className="inline-flex items-center gap-1.5">
                   <span
                     aria-hidden="true"
@@ -139,7 +173,7 @@ export function ListeTaches({
                         vers === "terminee" ? "default" : vers === "annulee" ? "ghost" : "outline"
                       }
                     >
-                      {LIBELLES_TRANSITION[vers]}
+                      {libelleTransition(t.statut, vers)}
                       <span className="sr-only"> la tâche {t.titre}</span>
                     </Button>
                   </form>
@@ -156,6 +190,8 @@ export function ListeTaches({
 const ICONES_STATUT = {
   a_faire: Circle,
   en_cours: CircleDot,
+  en_attente: CircleDashed,
+  attente_client: Hourglass,
   terminee: CircleCheck,
   annulee: CircleX,
 } as const;

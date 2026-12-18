@@ -24,6 +24,7 @@ const DUREES: DureeConservation[] = [
 const AUJOURDHUI = new Date("2026-12-09T15:30:00Z");
 const COMPTAGES: Comptages = {
   activite: 3,
+  tache_commentaire: 0,
   tache: 1,
   consentement: 2,
   client_lien: 0,
@@ -145,7 +146,7 @@ describe("nLPD : plan d'effacement", () => {
       AUJOURDHUI,
     );
     expect(plan[0]).toEqual({ type: "fiche", decision: "anonymisee" });
-    expect(plan.filter((l) => l.type === "table")).toHaveLength(23);
+    expect(plan.filter((l) => l.type === "table")).toHaveLength(24);
     const parId = Object.fromEntries(
       plan.flatMap((l) => (l.type === "document" ? [[l.id, l]] : [])),
     );

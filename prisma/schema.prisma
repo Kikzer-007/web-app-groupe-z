@@ -261,6 +261,8 @@ model Utilisateur {
   activites                  Activite[]
   tachesResponsable          Tache[]                 @relation("TacheResponsable")
   tachesCreees               Tache[]                 @relation("TacheCreePar")
+  dependancesCreees          TacheDependance[]       @relation("TacheDependanceCreePar")
+  commentairesTaches         TacheCommentaire[]      @relation("TacheCommentaireAuteur")
   documentsDeposes           Document[]
   consentementsEnregistres   Consentement[]
   effacementsDemandes        EffacementClient[]
@@ -689,31 +691,43 @@ enum Priorite {
 enum TacheStatut {
   a_faire
   en_cours
+  /// Bloquée par d'autres tâches (FMS lot 2) : posé et levé par la base, hors de « Mes tâches ».
+  en_attente
+  /// Le client doit fournir quelque chose (FMS lot 2) : ne compte pas dans le retard.
+  attente_client
   terminee
   annulee
 }
 
 model Tache {
-  id              String      @id @default(uuid(7))
-  clientId        String?     @map("client_id")
-  entiteId        String?     @map("entite_id")
-  titre           String
-  description     String?
-  echeance        DateTime?   @db.Date
-  priorite        Priorite    @default(normale)
-  statut          TacheStatut @default(a_faire)
-  responsableId   String      @map("responsable_id")
+  id                  String      @id @default(uuid(7))
+  clientId            String?     @map("client_id")
+  entiteId            String?     @map("entite_id")
+  titre               String
+  description         String?
+  echeance            DateTime?   @db.Date
+  priorite            Priorite    @default(normale)
+  statut              TacheStatut @default(a_faire)
+  responsableId       String      @map("responsable_id")
   /// Nul : tâche créée par le moteur de règles (voir `declenchementId`).
-  creeParId       String?     @map("cree_par_id")
+  creeParId           String?     @map("cree_par_id")
   /// Déclenchement de règle à l'origine de la tâche (phase 3).
-  declenchementId String?     @map("declenchement_id")
+  declenchementId     String?     @map("declenchement_id")
   /// Relance d'échéance à l'origine de la tâche (phase 3, étape 5).
-  relanceId       String?     @unique @map("relance_id")
+  relanceId           String?     @unique @map("relance_id")
   /// Mandat de rattachement (FMS lot 1, étape 1.6) : même client et même entité.
-  mandatId        String?     @map("mandat_id")
-  termineeLe      DateTime?   @map("terminee_le")
-  createdAt       DateTime    @default(now()) @map("created_at")
-  updatedAt       DateTime    @updatedAt @map("updated_at")
+  mandatId            String?     @map("mandat_id")
+  termineeLe          DateTime?   @map("terminee_le")
+  /// Temps prévu, en minutes, multiple de 15 (FMS lot 2).
+  dureePrevueMinutes  Int?        @map("duree_prevue_minutes")
+  /// Échéance donnée au déblocage : N jours ouvrables après la fin de la dernière tâche bloquante.
+  delaiDeblocageJours Int?        @map("delai_deblocage_jours")
+  /// Dernier déblocage par la fin des tâches bloquantes.
+  debloqueeLe         DateTime?   @map("debloquee_le")
+  /// Début de l'attente du client en cours (statut `attente_client`).
+  attenteClientDepuis DateTime?   @map("attente_client_depuis")
+  createdAt           DateTime    @default(now()) @map("created_at")
+  updatedAt           DateTime    @updatedAt @map("updated_at")
 
   client        Client?             @relation(fields: [clientId], references: [id], onDelete: Cascade)
   entite        Entite?             @relation(fields: [entiteId], references: [id], onDelete: Restrict)
@@ -722,6 +736,9 @@ model Tache {
   declenchement DeclenchementRegle? @relation(fields: [declenchementId], references: [id], onDelete: SetNull)
   relance       Relance?            @relation(fields: [relanceId], references: [id], onDelete: SetNull)
   mandat        Mandat?             @relation(fields: [mandatId], references: [id], onDelete: SetNull)
+  bloqueePar    TacheDependance[]   @relation("TacheBloquee")
+  debloque      TacheDependance[]   @relation("TacheBloquante")
+  commentaires  TacheCommentaire[]
 
   @@index([responsableId, statut, echeance])
   @@index([mandatId])
@@ -729,6 +746,39 @@ model Tache {
   @@index([clientId])
   @@index([entiteId])
   @@map("tache")
+}
+
+/// « Bloquée par » (FMS lot 2) : la tâche attend la fin de `bloqueeParId`. Boucles refusées en base.
+model TacheDependance {
+  id           String   @id @default(uuid(7))
+  tacheId      String   @map("tache_id")
+  bloqueeParId String   @map("bloquee_par_id")
+  creeParId    String?  @map("cree_par_id")
+  createdAt    DateTime @default(now()) @map("created_at")
+
+  tache      Tache        @relation("TacheBloquee", fields: [tacheId], references: [id], onDelete: Cascade)
+  bloqueePar Tache        @relation("TacheBloquante", fields: [bloqueeParId], references: [id], onDelete: Cascade)
+  creePar    Utilisateur? @relation("TacheDependanceCreePar", fields: [creeParId], references: [id], onDelete: SetNull)
+
+  @@unique([tacheId, bloqueeParId])
+  @@index([bloqueeParId])
+  @@map("tache_dependance")
+}
+
+/// Commentaire sur une tâche (FMS lot 2) : modifiable par son auteur pendant 15 minutes.
+model TacheCommentaire {
+  id        String   @id @default(uuid(7))
+  tacheId   String   @map("tache_id")
+  auteurId  String   @map("auteur_id")
+  texte     String
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  tache  Tache       @relation(fields: [tacheId], references: [id], onDelete: Cascade)
+  auteur Utilisateur @relation("TacheCommentaireAuteur", fields: [auteurId], references: [id], onDelete: Restrict)
+
+  @@index([tacheId, createdAt])
+  @@map("tache_commentaire")
 }
 
 enum DocumentCategorie {

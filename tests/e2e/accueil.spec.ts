@@ -41,7 +41,7 @@ test("un courtier retrouve sur l'accueil ses tâches échues en premier, ses der
   await page.getByRole("button", { name: "Créer la tâche" }).click();
   await expect(page.getByRole("status")).toHaveText("Tâche créée.");
 
-  await page.getByRole("link", { name: "Accueil" }).click();
+  await page.getByRole("link", { name: "Accueil", exact: true }).click();
   await expect(page).toHaveURL(/\/$/);
   await expect(page.getByText("2 tâches ouvertes, dont 1 échue.")).toBeVisible();
   const taches = page.getByRole("list", { name: "Mes tâches" }).getByRole("listitem");
