@@ -59,6 +59,9 @@ import { aujourdhuiUtc, LIBELLES_STATUT_TACHE } from "@/lib/taches/regles";
 import { ProcessusMandat, type Apercu } from "@/components/processus/processus-mandat";
 import { HeuresMandat } from "@/components/temps/heures-mandat";
 import { chargerHeuresMandat } from "@/lib/temps/validation";
+import { BudgetMandat } from "@/components/finances/budget-mandat";
+import { lireAnnee } from "@/lib/finances/regles";
+import { chargerBudgetMandat, moduleOuvert } from "@/lib/finances/service";
 import type { UtilisateurConnecte } from "@/lib/auth/session";
 import {
   chargerModelesLancables,
@@ -79,13 +82,14 @@ import {
 
 export const metadata: Metadata = { title: "Mandat" };
 
-const ONGLETS = ["apercu", "prestations", "equipe", "suivi", "historique"] as const;
+const ONGLETS = ["apercu", "prestations", "equipe", "suivi", "finances", "historique"] as const;
 type Onglet = (typeof ONGLETS)[number];
 const LIBELLES_ONGLET: Record<Onglet, string> = {
   apercu: "Aperçu",
   prestations: "Prestations",
   equipe: "Équipe",
   suivi: "Tâches et échéances",
+  finances: "Finances",
   historique: "Historique",
 };
 
@@ -237,6 +241,19 @@ export default async function PageMandat({ params, searchParams }: Props) {
       : null;
   const equipeComplete = estResponsable || utilisateur.permissions.includes("temps.consulter");
 
+  // FMS lot 3, étape 3.0 : budget, pour le responsable du mandat et qui tient
+  // ou contrôle les finances (RLS de budget_mandat). Module fermé : rien.
+  const voitFinances =
+    (estResponsable || a("budget.gerer") || a("rentabilite.consulter")) &&
+    (await moduleOuvert(db, "finances"));
+  const peutGererBudget = !termine && (estResponsable || a("budget.gerer"));
+  const annee = lireAnnee(recherche["annee"], aujourdhuiUtc());
+  const budget =
+    onglet === "finances" && voitFinances
+      ? await lire(utilisateur, (tx) => chargerBudgetMandat(tx, mandat.id, annee))
+      : null;
+  const onglets = ONGLETS.filter((o) => o !== "finances" || voitFinances);
+
   return (
     <section aria-labelledby="titre" className="mx-auto max-w-6xl space-y-6">
       <nav aria-label="Fil d'Ariane" className="text-muted-foreground text-sm">
@@ -292,7 +309,7 @@ export default async function PageMandat({ params, searchParams }: Props) {
 
       <nav aria-label="Sections du mandat">
         <ul className="flex w-fit max-w-full flex-wrap gap-1 rounded-full bg-white p-1 shadow-[0_1px_2px_rgba(0,0,0,0.04)] ring-1 ring-black/5">
-          {ONGLETS.map((o) => (
+          {onglets.map((o) => (
             <li key={o}>
               <Link
                 href={`/mandats/${mandat.id}?onglet=${o}`}
@@ -357,6 +374,19 @@ export default async function PageMandat({ params, searchParams }: Props) {
       ) : null}
       {heures ? <HeuresMandat heures={heures} equipeComplete={equipeComplete} /> : null}
       {suivi ? <Suivi suivi={suivi} clientId={mandat.client.id} /> : null}
+      {budget ? (
+        <BudgetMandat
+          mandatId={mandat.id}
+          annee={annee}
+          budget={budget}
+          peutGerer={peutGererBudget}
+          modeFacturation={mandat.modeFacturation}
+        />
+      ) : onglet === "finances" ? (
+        <p className="text-muted-foreground text-sm">
+          Les finances de ce mandat sont réservées à son responsable et à la direction.
+        </p>
+      ) : null}
       {onglet === "historique" ? <Historique lignes={historique} /> : null}
     </section>
   );

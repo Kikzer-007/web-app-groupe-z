@@ -1328,6 +1328,48 @@ export async function chargerModelesProcessusFictifs(entites: Map<EntiteCode, st
   }
 }
 
+/**
+ * Budgets fictifs (FMS lot 3, étape 3.0) : l'année en cours pour les mandats
+ * fiduciaires non terminés, et l'année précédente pour le premier (reprise
+ * d'une année sur l'autre). Heures et honoraires inventés ; idempotent.
+ */
+export async function chargerBudgetsFictifs() {
+  const annee = new Date().getUTCFullYear();
+  const mandats = await prisma.mandat.findMany({
+    where: { statut: { not: "termine" }, client: { numeroGroupe: { startsWith: "Z-" } } },
+    orderBy: { numero: "asc" },
+    select: {
+      id: true,
+      prestations: {
+        where: { realisePar: "nous" },
+        select: { prestation: { select: { id: true, tarifHoraireVente: true } } },
+      },
+    },
+  });
+  for (const [i, m] of mandats.entries()) {
+    const annees = i === 0 ? [annee - 1, annee] : [annee];
+    for (const a of annees) {
+      if (await prisma.budgetMandat.count({ where: { mandatId: m.id, annee: a } })) {
+        continue;
+      }
+      for (const [j, { prestation }] of m.prestations.entries()) {
+        const heures = 8 + ((i * 7 + j * 5) % 30);
+        const tarif = Number(prestation.tarifHoraireVente?.toString() ?? 150);
+        await prisma.budgetMandat.create({
+          data: {
+            mandatId: m.id,
+            annee: a,
+            prestationId: prestation.id,
+            minutes: heures * 60,
+            montant: (heures * tarif).toFixed(2),
+            ...(j === 0 && i % 3 === 1 ? { tarifHoraire: (tarif - 10).toFixed(2) } : {}),
+          },
+        });
+      }
+    }
+  }
+}
+
 /** Affectations des clients sous mandat recalculées depuis l'équipe (étape 1.4). */
 async function synchroniserAffectationsMandats() {
   await prisma.$executeRaw`SELECT app_synchroniser_affectations_mandat(id) FROM mandat WHERE statut <> 'termine'`;
@@ -1346,6 +1388,7 @@ export async function seed() {
   await chargerCollaborateursFictifs();
   await chargerMandatsFictifs(entites);
   await synchroniserAffectationsMandats();
+  await chargerBudgetsFictifs();
   await chargerModelesProcessusFictifs(entites);
   await chargerContactsFictifs();
   await chargerCorrespondanceFictive(entites);

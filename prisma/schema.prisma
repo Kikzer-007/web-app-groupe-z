@@ -269,6 +269,7 @@ model Utilisateur {
   saisiesTemps               SaisieTemps[]           @relation("SaisieTempsCollaborateur")
   saisiesTempsValidees       SaisieTemps[]           @relation("SaisieTempsValidePar")
   periodesTempsVerrouillees  PeriodeTemps[]
+  budgetsModifies            BudgetMandat[]
   documentsDeposes           Document[]
   consentementsEnregistres   Consentement[]
   effacementsDemandes        EffacementClient[]
@@ -1750,6 +1751,7 @@ model Prestation {
   modelesProcessus  ModeleProcessus[]       @relation("ModeleProcessusPrestation")
   etapesProcessus   ModeleEtape[]           @relation("ModeleEtapePrestation")
   saisiesTemps      SaisieTemps[]
+  budgets           BudgetMandat[]
 
   @@index([entiteId, actif, ordre])
   @@map("prestation")
@@ -2010,6 +2012,7 @@ model Mandat {
   echeances    Echeance[]
   processus    Processus[]
   saisiesTemps SaisieTemps[]
+  budgets      BudgetMandat[]
 
   @@index([clientId])
   @@index([entiteId, statut])
@@ -2307,4 +2310,30 @@ model PeriodeTemps {
   verrouillePar   Utilisateur? @relation(fields: [verrouilleParId], references: [id], onDelete: SetNull)
 
   @@map("periode_temps")
+}
+
+/// Budget annuel d'un mandat (FMS lot 3, étape 3.0 ; docs/plans/fms-lot-3.md § 5.2).
+/// Une ligne par mandat, année civile (L3-4) et prestation ; sans prestation,
+/// elle vaut pour tout le mandat. Le montant est l'honoraire prévu (le forfait
+/// pour un mandat au forfait) ; le tarif horaire, s'il est donné, remplace
+/// celui de la prestation pour valoriser les heures de l'année.
+model BudgetMandat {
+  id           String       @id @default(uuid(7))
+  mandatId     String       @map("mandat_id")
+  annee        Int
+  prestationId String?      @map("prestation_id")
+  minutes      Int?
+  montant      Decimal?     @db.Decimal(12, 2)
+  tarifHoraire Decimal?     @map("tarif_horaire") @db.Decimal(8, 2)
+  remarque     String?
+  modifieParId String?      @map("modifie_par_id")
+  createdAt    DateTime     @default(now()) @map("created_at")
+  updatedAt    DateTime     @updatedAt @map("updated_at")
+  mandat       Mandat       @relation(fields: [mandatId], references: [id], onDelete: Cascade)
+  prestation   Prestation?  @relation(fields: [prestationId], references: [id], onDelete: Restrict)
+  modifiePar   Utilisateur? @relation(fields: [modifieParId], references: [id], onDelete: SetNull)
+
+  @@index([mandatId, annee])
+  @@index([annee])
+  @@map("budget_mandat")
 }
