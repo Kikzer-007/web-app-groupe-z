@@ -47,6 +47,9 @@ export type Permission =
   | "temps.valider"
   | "temps.verrouiller"
   | "temps.exporter"
+  | "budget.gerer"
+  | "rentabilite.consulter"
+  | "finances.exporter"
   | "document.lire"
   | "document.ecrire"
   | "document.supprimer"
@@ -254,6 +257,10 @@ export const ROLES_DE_DEPART: Readonly<Record<CodeRoleDepart, readonly Permissio
     "temps.valider",
     "temps.verrouiller",
     "temps.exporter",
+    // FMS lot 3, étape 3.0 : budgets de tous les mandats ; coût et marge (L3-3).
+    "budget.gerer",
+    "rentabilite.consulter",
+    "finances.exporter",
   ],
   administrateur: [
     "utilisateur.lire",

@@ -664,3 +664,17 @@ Réponses du 15.12.2026 aux questions sur la saisie des prestations réelles (L1
   - un test de bout en bout passe sur les onze routes d'export, en CSV et en Excel : un courtier exporte ses tâches, ses échéances, son pipeline et l'avancement, et reçoit 403 partout ailleurs.
 - **Reste à vérifier sur le serveur du pilote** : le lancement automatique des processus par le cron (désactivé en développement sans `CRON_SECRET`).
 - **Plans** : lot 1 réalisé et recetté ; lot 2 validé, réalisé et recetté, réponses L2-2, L2-3, L2-4 et L2-8 reportées dans son § 10.
+
+## 20.12.2026 — Prérequis du pilote (plan) et FMS lot 3, étape 3.0 : budgets des mandats
+
+- **Plan des prérequis du pilote** (`docs/plans/pilote-restreint.md`) : rédigé, en attente. P-5 (import des clients par fichier), P-6 (tous les modules ouverts) et P-7 (règles désactivées au départ) tranchées ; P-1 (hébergement) en suspens : Vercel et Supabase gratuits pour l'instant, Infomaniak à la mise en service, à trancher avant le premier vrai client. La suite retenue : les lots 3 à 5, avant le pilote.
+- **Plan du lot 3** (`docs/plans/fms-lot-3.md`) validé, L3-1 à L3-7 tranchées : honoraires importés de l'export d'Odoo ; saisis par la direction et le back-office ; coût horaire complet, coût interne et marge pour la direction seule ; budgets par année civile ; heures validées seulement ; seuils de 80 % et 100 % avec une tâche au responsable ; honoraires détachés à l'effacement nLPD.
+- **Étape 3.0** :
+  - module **Finances internes** (`finances`) et permissions `budget.gerer`, `rentabilite.consulter`, `finances.exporter` (direction) ;
+  - table `budget_mandat` : une ligne par mandat, année civile et prestation (ou pour tout le mandat), heures, honoraires prévus (le forfait pour un mandat au forfait), tarif horaire facultatif. **Écart au plan** : tarif et forfait vivent dans la ligne de budget, pas dans `mandat_prestation` (ils changent chaque année et restent dans le module) ;
+  - la base décide qui tient le budget (`app_peut_gerer_budget`) : le responsable du mandat sans permission du module, ou `budget.gerer` dans le périmètre des mandats ; jamais un mandat terminé ni un module fermé. Lecture : le responsable, et qui a `budget.gerer` ou `rentabilite.consulter` ; les autres membres ne voient pas les montants ;
+  - journal : montant, tarif et remarque masqués, parce que l'historique du client se lit au-delà du responsable ;
+  - écrans : onglet **Finances** de la fiche mandat (budget de l'année, navigation entre années, reprise d'une autre année), menu **Finances internes** → **Budgets des mandats** avec export CSV et Excel ;
+  - nLPD : budgets dans l'export du client, effacés avec ses mandats et comptés dans le rapport ;
+  - seed : budgets fictifs de l'année en cours, et de l'année précédente pour un mandat.
+- **Corrigé pendant l'étape** : sans utilisateur dans le contexte (scripts), l'auteur d'une ligne recevait un identifiant vide ; la base pose maintenant NULL.

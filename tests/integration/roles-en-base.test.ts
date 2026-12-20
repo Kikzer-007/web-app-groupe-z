@@ -70,6 +70,10 @@ const AJOUTEES_DEPUIS: Partial<Record<CodeRoleDepart, readonly string[]>> = {
     "temps.valider",
     "temps.verrouiller",
     "temps.exporter",
+    // FMS lot 3, étape 3.0.
+    "budget.gerer",
+    "rentabilite.consulter",
+    "finances.exporter",
   ],
   administrateur: ["referentiel.gerer", ...ANNUAIRE, "audit.exporter"],
 };

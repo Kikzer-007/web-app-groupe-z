@@ -167,6 +167,18 @@ export async function chargerDossierClient(db: Lecteur, clientId: string) {
             orderBy: { createdAt: "asc" },
           },
           processus: { select: { id: true } },
+          // Budgets (FMS lot 3, étape 3.0).
+          budgets: {
+            select: {
+              annee: true,
+              minutes: true,
+              montant: true,
+              tarifHoraire: true,
+              remarque: true,
+              prestation: { select: { code: true, libelle: true } },
+            },
+            orderBy: [{ annee: "asc" }, { createdAt: "asc" }],
+          },
         },
         orderBy: { createdAt: "asc" },
       },
@@ -226,6 +238,7 @@ export function comptagesDossier(dossier: DossierClient): Comptages {
     mandat_prestation: dossier.mandats.reduce((n, m) => n + m.prestations.length, 0),
     mandat_membre: dossier.mandats.reduce((n, m) => n + m.membres.length, 0),
     processus: dossier.mandats.reduce((n, m) => n + m.processus.length, 0),
+    budget_mandat: dossier.mandats.reduce((n, m) => n + m.budgets.length, 0),
     saisie_temps: dossier.saisiesTemps.length,
     contact_client: dossier.contacts.length,
     contact: dossier.contacts.filter((l) => l.contact._count.clients === 1).length,
@@ -461,7 +474,10 @@ export async function executerEffacement(
       tables["donnees_entreprise"] = (
         await tx.donneesEntreprise.deleteMany({ where: { clientId: dossier.id } })
       ).count;
-      // Mandats (FMS lot 1) : prestations et équipe comptées avant la cascade.
+      // Mandats (FMS lot 1) : budgets, prestations et équipe comptés avant la cascade.
+      tables["budget_mandat"] = (
+        await tx.budgetMandat.deleteMany({ where: { mandat: { clientId: dossier.id } } })
+      ).count;
       tables["mandat_prestation"] = (
         await tx.mandatPrestation.deleteMany({ where: { mandat: { clientId: dossier.id } } })
       ).count;

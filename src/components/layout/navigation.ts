@@ -30,6 +30,7 @@ export type ElementMenu = {
     | "avancement"
     | "collaborateurs"
     | "mandats"
+    | "finances"
     | "acces";
 };
 
@@ -126,6 +127,10 @@ export function construireMenu(acteur: Acteur): SectionMenu[] {
       libelle: "Modèles de processus",
       icone: "processus",
     });
+  }
+  if (decider(acteur, "budget.gerer").ok) {
+    // FMS lot 3, étape 3.0 : budgets des mandats (direction).
+    gestion.push({ href: "/finances", libelle: "Finances internes", icone: "finances" });
   }
   if (decider(acteur, "acces.interne").ok) {
     gestion.push({ href: "/acces", libelle: "Accès du groupe", icone: "acces" });

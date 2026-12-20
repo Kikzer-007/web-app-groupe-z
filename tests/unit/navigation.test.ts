@@ -66,6 +66,7 @@ describe("construireMenu", () => {
       "Pièces du dossier permanent",
       "Référentiels",
       "Modèles de processus",
+      "Finances internes",
     ]);
   });
   it("l'administrateur voit le journal et l'administration, aucune entité", () => {

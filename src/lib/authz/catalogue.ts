@@ -65,6 +65,12 @@ export const MODULES = {
     ordre: 25,
     systeme: false,
   },
+  finances: {
+    libelle: "Finances internes",
+    description: "Budgets, honoraires et rentabilité des mandats",
+    ordre: 27,
+    systeme: false,
+  },
   historique_taches: {
     libelle: "Historique et tâches",
     description: "Historique des activités de la fiche, tâches, « Mes tâches »",
@@ -223,6 +229,26 @@ export const CATALOGUE_PERMISSIONS: Readonly<
   ),
   "temps.verrouiller": p("temps", "administrer", "Verrouiller et déverrouiller un mois de temps"),
   "temps.exporter": p("temps", "exporter", "Exporter les temps saisis (CSV, Excel)"),
+  // FMS lot 3 (docs/plans/fms-lot-3.md § 4). Le responsable d'un mandat en
+  // tient le budget sans permission (vérifié en base) ; coût et marge restent
+  // à la direction (L3-3).
+  "budget.gerer": p(
+    "finances",
+    "modifier",
+    "Tenir les budgets de tous les mandats (entités du périmètre)",
+  ),
+  "rentabilite.consulter": p(
+    "finances",
+    "consulter",
+    "Voir budgets, coût interne et marge de tous les mandats",
+    { sensible: true },
+  ),
+  "finances.exporter": p(
+    "finances",
+    "exporter",
+    "Exporter les budgets, honoraires et la rentabilité (CSV, Excel)",
+    { sensible: true },
+  ),
   "processus.lancer": p(
     "historique_taches",
     "creer",

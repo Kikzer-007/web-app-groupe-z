@@ -220,6 +220,18 @@ describe("nLPD", () => {
       },
     });
     mandatNumero = mandat.numero;
+    // Budget (FMS lot 3, étape 3.0), avec une remarque qui nomme le client ;
+    // créé après les prestations, que la base vérifie.
+    await migrator.budgetMandat.create({
+      data: {
+        mandatId: mandat.id,
+        annee: 2026,
+        prestationId: prestation.id,
+        minutes: 1200,
+        montant: "3200.00",
+        remarque: "Budget de Marie",
+      },
+    });
     await transactionPour({ type: "systeme", libelle: "test-nlpd" }, (tx) =>
       tx.saisieTemps.create({
         data: {
@@ -445,7 +457,7 @@ describe("nLPD", () => {
         numeroGroupe: string;
         journal: unknown[];
         liensSource: { cible: { numeroGroupe: string } }[];
-        mandats: { membres: { role: string }[] }[];
+        mandats: { membres: { role: string }[]; budgets: unknown[] }[];
         saisiesTemps: unknown[];
       };
       fichiers: { present: boolean }[];
@@ -465,6 +477,8 @@ describe("nLPD", () => {
       // FMS lots 1 et 2 : mandat, prestation, équipe, heures.
       "Bouclement nLPD",
       "Bouclement de Marie",
+      // FMS lot 3 : budget du mandat.
+      "Budget de Marie",
       "test_salarie_lpp",
       "Opportunité LPP Marie",
       "Police ménage Marie",
@@ -483,6 +497,9 @@ describe("nLPD", () => {
     expect(json.client.liensSource[0]?.cible.numeroGroupe).toBe("Z-000002");
     expect(texte).toContain(mandatNumero);
     expect(json.client.mandats[0]?.membres[0]?.role).toBe("responsable");
+    expect(json.client.mandats[0]?.budgets).toEqual([
+      expect.objectContaining({ annee: 2026, minutes: 1200, montant: "3200" }),
+    ]);
     expect(json.client.saisiesTemps).toEqual([
       expect.objectContaining({ minutes: 90, commentaire: "Bouclement de Marie" }),
     ]);
@@ -651,6 +668,7 @@ describe("nLPD", () => {
         mandat: 1,
         mandat_prestation: 1,
         mandat_membre: 1,
+        budget_mandat: 1,
         saisie_temps: 1,
         evenement_metier: 1,
         declenchement_regle: 1,

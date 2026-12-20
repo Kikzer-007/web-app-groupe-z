@@ -12,6 +12,7 @@ import {
   FolderCheck,
   ListTree,
   KeyRound,
+  PiggyBank,
   Route,
   ChartGantt,
   Home,
@@ -48,6 +49,7 @@ const ICONES = {
   avancement: ChartGantt,
   collaborateurs: Contact,
   mandats: Briefcase,
+  finances: PiggyBank,
   acces: KeyRound,
 } as const;
 
@@ -75,6 +77,7 @@ const MODULE: Record<ElementMenu["icone"], string> = {
   rubriques: "gestion",
   referentiels: "gestion",
   processus: "gestion",
+  finances: "gestion",
   acces: "gestion",
 };
 
