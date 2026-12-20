@@ -1,6 +1,6 @@
 # FMS, lot 3 — Finances internes : tarifs, budgets, honoraires, rentabilité — plan
 
-Statut : **validé le 20.12.2026**, en cours (étape 3.0 faite) ; toutes les questions (L3-1 à L3-7) tranchées le 20.12.2026. Conception d'ensemble : `evolutions/fms-conception.md` (lot 3 dans la partie E ; règles de calcul en C.5 ; D9 et D10 encore ouvertes). Répond aussi à L1-8 (montants du mandat reportés au lot 3).
+Statut : **validé le 20.12.2026**, en cours (étapes 3.0 et 3.1 faites) ; toutes les questions (L3-1 à L3-7) tranchées le 20.12.2026. Conception d'ensemble : `evolutions/fms-conception.md` (lot 3 dans la partie E ; règles de calcul en C.5 ; D9 et D10 encore ouvertes). Répond aussi à L1-8 (montants du mandat reportés au lot 3).
 
 **Réserve, rappelée le 18.12.2026** : ce lot se nourrit d'heures et d'honoraires réels. Construit avant le pilote, il est développé et testé sur des données fictives ; les écrans et les seuils seront à revoir avec les premiers chiffres réels.
 
@@ -58,6 +58,7 @@ Nouveau module **`finances`** (« Finances internes »).
 
 - **`honoraire`** (`mandat_id`, `prestation_id` facultatif, `date_facture`, `periode_du`, `periode_au` facultatives, `montant` HT, `statut` facturé / encaissé / annulé, `numero_facture`, `source` saisie / import, `cle_import` unique, auteur).
 - Une facture annulée reste visible, barrée, et sort des totaux. Une note de crédit se saisit en montant négatif.
+- **Précisé à l'étape 3.1** : l'entité de la ligne est posée par la base (celle du mandat) et garde la ligne lisible après détachement nLPD ; un numéro de facture est unique par entité ; une ligne n'est jamais supprimée (on l'annule) ; montant et remarque sont masqués dans le journal. Le responsable du mandat lit les honoraires de son mandat sans les saisir.
 - Les honoraires d'un mois verrouillé pour le temps ne sont pas bloqués : la comptabilité garde la main sur sa propre clôture.
 
 ### 5.4 Calculs, en base
@@ -103,7 +104,7 @@ Le seed reçoit des tarifs, des forfaits, des budgets 2026, des coûts horaires 
 | Étape | Branche               | Contenu                                                                                                           |
 | ----- | --------------------- | ----------------------------------------------------------------------------------------------------------------- |
 | 3.0   | `fms/l3-budgets`      | Module Finances, droits, tarifs et forfaits du mandat, budgets, onglet Finances (budget) (**fait le 20.12.2026**) |
-| 3.1   | `fms/l3-honoraires`   | Honoraires : saisie, liste, annulation, export ; nLPD                                                             |
+| 3.1   | `fms/l3-honoraires`   | Honoraires : saisie, liste, annulation, export ; nLPD (**fait le 20.12.2026**)                                    |
 | 3.2   | `fms/l3-import`       | Import des honoraires depuis l'export Odoo (CSV et Excel), à blanc puis exécuté                                   |
 | 3.3   | `fms/l3-rentabilite`  | Calculs en base, onglet Finances complet, liste Rentabilité, détail traçable, exports                             |
 | 3.4   | `fms/l3-depassements` | Seuils, pastilles, tâches au responsable, carte d'accueil                                                         |

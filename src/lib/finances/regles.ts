@@ -179,3 +179,119 @@ export function lireFiltresBudgets(
     ...(lu.responsable ? { responsable: lu.responsable } : {}),
   };
 }
+
+// ---------------------------------------------------------------------------
+// Honoraires facturés (étape 3.1 ; § 5.3)
+
+export type StatutHonoraire = "facture" | "encaisse" | "annule";
+
+export const LIBELLES_STATUT_HONORAIRE: Readonly<Record<StatutHonoraire, string>> = {
+  facture: "Facturé",
+  encaisse: "Encaissé",
+  annule: "Annulé",
+};
+
+/** Montant d'une facture, négatif pour une note de crédit ; jamais zéro. */
+export function lireMontantSigne(saisie: string): string | null {
+  const v = saisie.trim().replace(/^[−–]/, "-");
+  const negatif = v.startsWith("-");
+  const lu = lireMontant(negatif ? v.slice(1) : v);
+  if (lu === null || Number(lu) === 0) {
+    return null;
+  }
+  return negatif ? `-${lu}` : lu;
+}
+
+const dateIso = z
+  .string({ error: "Date requise." })
+  .regex(/^\d{4}-\d{2}-\d{2}$/, "Date au format AAAA-MM-JJ.")
+  .refine((d) => !Number.isNaN(Date.parse(`${d}T00:00:00Z`)), "Date invalide.");
+const date = z.preprocess(vide, dateIso);
+/** Facultative : un champ vide vaut « pas de date » (le preprocess est dehors). */
+const dateFacultative = z.preprocess(vide, dateIso.optional());
+
+export const schemaHonoraire = z
+  .object({
+    id: z.preprocess(vide, z.uuid().optional()),
+    /** Mandat : son identifiant, ou son numéro (« M-000123 ») saisi dans la liste. */
+    mandatId: z.preprocess(vide, z.uuid().optional()),
+    mandatNumero: z.preprocess(
+      (v) => (typeof v === "string" ? v.trim().toUpperCase() || undefined : v),
+      z
+        .string()
+        .regex(/^M-\d{6}$/, "Numéro de mandat au format M-000123.")
+        .optional(),
+    ),
+    dateFacture: date,
+    periodeDu: dateFacultative,
+    periodeAu: dateFacultative,
+    montant: z.string({ error: "Montant requis." }).transform((v, ctx) => {
+      const lu = lireMontantSigne(v);
+      if (lu === null) {
+        ctx.addIssue({
+          code: "custom",
+          message: "Montant hors TVA en CHF, par exemple 1200 ou -150 pour une note de crédit.",
+        });
+        return z.NEVER;
+      }
+      return lu;
+    }),
+    statut: z.enum(["facture", "encaisse", "annule"]).catch("facture"),
+    numeroFacture: z.preprocess(vide, z.string().trim().max(60).optional()),
+    prestationId: z.preprocess(vide, z.uuid().optional()),
+    remarque: z.preprocess(vide, z.string().trim().max(500).optional()),
+  })
+  .refine((h) => h.id || h.mandatId || h.mandatNumero, {
+    message: "Indiquez le numéro du mandat.",
+    path: ["mandatNumero"],
+  })
+  .refine((h) => !h.periodeDu || !h.periodeAu || h.periodeAu >= h.periodeDu, {
+    message: "La fin de la période précède son début.",
+    path: ["periodeAu"],
+  });
+export type HonoraireSaisi = z.infer<typeof schemaHonoraire>;
+
+export const schemaStatutHonoraire = z.object({
+  id: z.uuid(),
+  statut: z.enum(["facture", "encaisse", "annule"]),
+});
+
+/** Total facturé (hors annulés), au centime. */
+export function totalHonoraires(
+  lignes: readonly { montant: { toString(): string }; statut: StatutHonoraire }[],
+): number {
+  let centimes = 0;
+  for (const l of lignes) {
+    if (l.statut !== "annule") centimes += Math.round(Number(l.montant.toString()) * 100);
+  }
+  return centimes / 100;
+}
+
+export type FiltresHonoraires = {
+  annee: number;
+  entite?: EntiteCode;
+  statut?: StatutHonoraire;
+};
+
+export function lireFiltresHonoraires(
+  parametres: URLSearchParams | Record<string, string | string[] | undefined>,
+  aujourdhui: Date,
+): FiltresHonoraires {
+  const brut =
+    parametres instanceof URLSearchParams
+      ? Object.fromEntries(parametres.entries())
+      : Object.fromEntries(
+          Object.entries(parametres).map(([k, v]) => [k, Array.isArray(v) ? v[0] : v]),
+        );
+  const base = lireFiltresBudgets(brut, aujourdhui);
+  const statut = z
+    .enum(["facture", "encaisse", "annule"])
+    .optional()
+    .catch(undefined)
+    .parse(brut["statut"]);
+  return {
+    annee: base.annee,
+    ...(base.entite ? { entite: base.entite } : {}),
+    ...(statut ? { statut } : {}),
+  };
+}

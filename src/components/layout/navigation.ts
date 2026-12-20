@@ -128,8 +128,9 @@ export function construireMenu(acteur: Acteur): SectionMenu[] {
       icone: "processus",
     });
   }
-  if (decider(acteur, "budget.gerer").ok) {
-    // FMS lot 3, étape 3.0 : budgets des mandats (direction).
+  if (decider(acteur, "budget.gerer").ok || decider(acteur, "honoraire.saisir").ok) {
+    // FMS lot 3 : budgets (direction, étape 3.0), honoraires (direction et
+    // back-office, étape 3.1).
     gestion.push({ href: "/finances", libelle: "Finances internes", icone: "finances" });
   }
   if (decider(acteur, "acces.interne").ok) {

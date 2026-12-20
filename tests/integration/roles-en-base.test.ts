@@ -47,7 +47,7 @@ const AJOUTEES_DEPUIS: Partial<Record<CodeRoleDepart, readonly string[]>> = {
   courtier: METIER,
   fiduciaire: [...METIER, ...MANDATS_FIDUCIAIRE, "processus.lancer", "temps.saisir"],
   informaticien: METIER,
-  back_office: [...METIER, "mandat.consulter", "client.exporter"],
+  back_office: [...METIER, "mandat.consulter", "client.exporter", "honoraire.saisir"],
   direction: [
     "referentiel.gerer",
     ...METIER,
@@ -74,6 +74,7 @@ const AJOUTEES_DEPUIS: Partial<Record<CodeRoleDepart, readonly string[]>> = {
     "budget.gerer",
     "rentabilite.consulter",
     "finances.exporter",
+    "honoraire.saisir",
   ],
   administrateur: ["referentiel.gerer", ...ANNUAIRE, "audit.exporter"],
 };

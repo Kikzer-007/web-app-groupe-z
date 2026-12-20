@@ -678,3 +678,16 @@ Réponses du 15.12.2026 aux questions sur la saisie des prestations réelles (L1
   - nLPD : budgets dans l'export du client, effacés avec ses mandats et comptés dans le rapport ;
   - seed : budgets fictifs de l'année en cours, et de l'année précédente pour un mandat.
 - **Corrigé pendant l'étape** : sans utilisateur dans le contexte (scripts), l'auteur d'une ligne recevait un identifiant vide ; la base pose maintenant NULL.
+
+## 20.12.2026 — FMS lot 3, étape 3.1 : honoraires facturés
+
+- **Table `honoraire`** : une ligne par facture ou note de crédit (montant négatif), hors TVA, avec date de facture, période facturée facultative, prestation facultative (du mandat, vérifiée en base), numéro de facture (unique par entité), statut facturé / encaissé / annulé, source saisie / import (l'import arrive à l'étape 3.2, avec sa clé `cle_import`). L'entité est posée par la base depuis le mandat.
+- **Droits** : nouvelle permission `honoraire.saisir` (direction et back-office, L3-2). Lecture : le responsable du mandat (sans saisie), qui saisit et qui a `rentabilite.consulter`, sur les mandats qu'il voit. Une ligne ne se supprime pas : on l'annule ; elle reste visible, barrée, et sort des totaux. Module Finances fermé : rien n'est lu ni saisi, sauf par l'effacement nLPD.
+- **Écrans** : menu **Finances internes** ouvert au back-office (il arrive sur **Honoraires**, la direction sur **Budgets**, avec un sélecteur entre les deux) ; liste des honoraires de l'année, filtres entité et statut, totaux facturé et encaissé, saisie par numéro de mandat, encaisser / annuler / rétablir ; export CSV et Excel (`finances.exporter`) ; onglet **Finances** du mandat : honoraires de l'année avec saisie, correction et statut. Le back-office voit l'onglet avec les seuls honoraires (pas le budget).
+- **Journal** : montant et remarque masqués, comme les budgets.
+- **nLPD** (L3-7) : les honoraires partent dans l'export du client ; à l'effacement, ils sont **détachés** (sans mandat, numéro de facture ni remarque ; date, montant, entité et prestation gardés), comptés dans le rapport. La pièce légale reste dans le logiciel de facturation.
+- **Seed** : 61 honoraires fictifs pour 2026 (de 40 % à 120 % du budget selon le mandat), dont des encaissés, un annulé et une note de crédit.
+- **Corrigé pendant l'étape** :
+  - la migration générée par `prisma migrate diff` supprimait l'index unique `budget_mandat_ligne` de l'étape 3.0 (absent du schéma Prisma, car partiel). Ligne retirée, index recréé sur les deux bases. **À vérifier à chaque migration générée** : aucun `DROP INDEX` d'un index posé à la main ;
+  - une date facultative laissée vide était refusée (le `preprocess` doit envelopper l'`optional`, pas l'inverse) ;
+  - le message « mandat introuvable » ne se reconnaît plus au texte de l'erreur (Prisma cite le code source voisin dans ses messages) mais à sa classe.

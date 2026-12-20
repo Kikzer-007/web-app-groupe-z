@@ -60,8 +60,9 @@ import { ProcessusMandat, type Apercu } from "@/components/processus/processus-m
 import { HeuresMandat } from "@/components/temps/heures-mandat";
 import { chargerHeuresMandat } from "@/lib/temps/validation";
 import { BudgetMandat } from "@/components/finances/budget-mandat";
+import { HonorairesMandat } from "@/components/finances/honoraires";
 import { lireAnnee } from "@/lib/finances/regles";
-import { chargerBudgetMandat, moduleOuvert } from "@/lib/finances/service";
+import { chargerBudgetMandat, chargerHonorairesMandat, moduleOuvert } from "@/lib/finances/service";
 import type { UtilisateurConnecte } from "@/lib/auth/session";
 import {
   chargerModelesLancables,
@@ -241,16 +242,27 @@ export default async function PageMandat({ params, searchParams }: Props) {
       : null;
   const equipeComplete = estResponsable || utilisateur.permissions.includes("temps.consulter");
 
-  // FMS lot 3, étape 3.0 : budget, pour le responsable du mandat et qui tient
-  // ou contrôle les finances (RLS de budget_mandat). Module fermé : rien.
-  const voitFinances =
-    (estResponsable || a("budget.gerer") || a("rentabilite.consulter")) &&
-    (await moduleOuvert(db, "finances"));
+  // FMS lot 3 : budget (étape 3.0), pour le responsable du mandat et qui tient
+  // ou contrôle les finances (RLS de budget_mandat) ; honoraires (étape 3.1),
+  // aussi pour qui les saisit (back-office). Module fermé : rien.
+  const voitBudget = estResponsable || a("budget.gerer") || a("rentabilite.consulter");
+  const peutSaisirHonoraires = a("honoraire.saisir");
+  const voitFinances = (voitBudget || peutSaisirHonoraires) && (await moduleOuvert(db, "finances"));
   const peutGererBudget = !termine && (estResponsable || a("budget.gerer"));
   const annee = lireAnnee(recherche["annee"], aujourdhuiUtc());
-  const budget =
+  const finances =
     onglet === "finances" && voitFinances
-      ? await lire(utilisateur, (tx) => chargerBudgetMandat(tx, mandat.id, annee))
+      ? await lire(utilisateur, async (tx) => ({
+          budget: voitBudget ? await chargerBudgetMandat(tx, mandat.id, annee) : null,
+          honoraires: await chargerHonorairesMandat(tx, mandat.id, annee),
+          prestations: (
+            await tx.mandatPrestation.findMany({
+              where: { mandatId: mandat.id },
+              select: { prestation: { select: { id: true, libelle: true, ordre: true } } },
+              orderBy: { prestation: { ordre: "asc" } },
+            })
+          ).map((p) => p.prestation),
+        }))
       : null;
   const onglets = ONGLETS.filter((o) => o !== "finances" || voitFinances);
 
@@ -374,17 +386,28 @@ export default async function PageMandat({ params, searchParams }: Props) {
       ) : null}
       {heures ? <HeuresMandat heures={heures} equipeComplete={equipeComplete} /> : null}
       {suivi ? <Suivi suivi={suivi} clientId={mandat.client.id} /> : null}
-      {budget ? (
+      {finances?.budget ? (
         <BudgetMandat
           mandatId={mandat.id}
           annee={annee}
-          budget={budget}
+          budget={finances.budget}
           peutGerer={peutGererBudget}
           modeFacturation={mandat.modeFacturation}
         />
+      ) : null}
+      {finances ? (
+        <HonorairesMandat
+          mandatId={mandat.id}
+          annee={annee}
+          honoraires={finances.honoraires}
+          prestations={finances.prestations}
+          peutSaisir={peutSaisirHonoraires}
+          navigationAnnee={!finances.budget}
+        />
       ) : onglet === "finances" ? (
         <p className="text-muted-foreground text-sm">
-          Les finances de ce mandat sont réservées à son responsable et à la direction.
+          Les finances de ce mandat sont réservées à son responsable, à la direction et au
+          back-office.
         </p>
       ) : null}
       {onglet === "historique" ? <Historique lignes={historique} /> : null}

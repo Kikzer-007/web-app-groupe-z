@@ -1370,6 +1370,65 @@ export async function chargerBudgetsFictifs() {
   }
 }
 
+/**
+ * Honoraires facturés fictifs de l'année (FMS lot 3, étape 3.1) : d'une à
+ * trois factures par mandat budgété, une part du budget qui varie d'un
+ * mandat à l'autre ; quelques encaissées, une annulée, une note de crédit.
+ * Les dates restent dans le passé de l'année en cours.
+ */
+export async function chargerHonorairesFictifs() {
+  const aujourdhui = new Date();
+  const annee = aujourdhui.getUTCFullYear();
+  const moisMax = aujourdhui.getUTCMonth(); // 0 = janvier
+  const mandats = await prisma.mandat.findMany({
+    where: { budgets: { some: { annee } } },
+    orderBy: { numero: "asc" },
+    select: {
+      id: true,
+      entiteId: true,
+      budgets: { where: { annee }, select: { montant: true, prestationId: true } },
+    },
+  });
+  let numero = 1;
+  for (const [i, m] of mandats.entries()) {
+    if (await prisma.honoraire.count({ where: { mandatId: m.id } })) {
+      continue;
+    }
+    const budget = m.budgets.reduce((t, b) => t + Number(b.montant?.toString() ?? 0), 0);
+    // De 40 % à 120 % du budget, selon le mandat.
+    const part = 0.4 + ((i * 17) % 9) / 10;
+    const factures = 1 + (i % 3);
+    for (let f = 0; f < factures; f++) {
+      const mois = Math.min(moisMax, f * 4 + (i % 3));
+      const montant = Math.round(((budget * part) / factures) * 20) / 20;
+      if (montant <= 0) continue;
+      await prisma.honoraire.create({
+        data: {
+          mandatId: m.id,
+          entiteId: m.entiteId,
+          prestationId: m.budgets[f % m.budgets.length]?.prestationId ?? null,
+          dateFacture: new Date(Date.UTC(annee, mois, 5 + (i % 20))),
+          montant: montant.toFixed(2),
+          numeroFacture: `FZ-${annee}-${String(numero++).padStart(4, "0")}`,
+          statut: f === 0 && i % 2 === 0 ? "encaisse" : i === 4 && f === 1 ? "annule" : "facture",
+        },
+      });
+    }
+    if (i === 2) {
+      await prisma.honoraire.create({
+        data: {
+          mandatId: m.id,
+          entiteId: m.entiteId,
+          dateFacture: new Date(Date.UTC(annee, moisMax, 1)),
+          montant: "-150.00",
+          numeroFacture: `FZ-${annee}-${String(numero++).padStart(4, "0")}`,
+          remarque: "Note de crédit fictive (geste commercial)",
+        },
+      });
+    }
+  }
+}
+
 /** Affectations des clients sous mandat recalculées depuis l'équipe (étape 1.4). */
 async function synchroniserAffectationsMandats() {
   await prisma.$executeRaw`SELECT app_synchroniser_affectations_mandat(id) FROM mandat WHERE statut <> 'termine'`;
@@ -1389,6 +1448,7 @@ export async function seed() {
   await chargerMandatsFictifs(entites);
   await synchroniserAffectationsMandats();
   await chargerBudgetsFictifs();
+  await chargerHonorairesFictifs();
   await chargerModelesProcessusFictifs(entites);
   await chargerContactsFictifs();
   await chargerCorrespondanceFictive(entites);

@@ -243,6 +243,12 @@ export const CATALOGUE_PERMISSIONS: Readonly<
     "Voir budgets, coût interne et marge de tous les mandats",
     { sensible: true },
   ),
+  "honoraire.saisir": p(
+    "finances",
+    "creer",
+    "Saisir, corriger et annuler les honoraires facturés (mandats du périmètre)",
+    { sensible: true },
+  ),
   "finances.exporter": p(
     "finances",
     "exporter",
