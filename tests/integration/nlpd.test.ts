@@ -232,6 +232,18 @@ describe("nLPD", () => {
         remarque: "Budget de Marie",
       },
     });
+    // Honoraire facturé (FMS lot 3, étape 3.1) : détaché à l'effacement (L3-7).
+    await migrator.honoraire.create({
+      data: {
+        mandatId: mandat.id,
+        entiteId: mandat.entiteId,
+        prestationId: prestation.id,
+        dateFacture: new Date("2026-06-30T00:00:00Z"),
+        montant: "1500.00",
+        numeroFacture: "FZ-NLPD-0001",
+        remarque: "Facture du bouclement de Marie",
+      },
+    });
     await transactionPour({ type: "systeme", libelle: "test-nlpd" }, (tx) =>
       tx.saisieTemps.create({
         data: {
@@ -457,7 +469,7 @@ describe("nLPD", () => {
         numeroGroupe: string;
         journal: unknown[];
         liensSource: { cible: { numeroGroupe: string } }[];
-        mandats: { membres: { role: string }[]; budgets: unknown[] }[];
+        mandats: { membres: { role: string }[]; budgets: unknown[]; honoraires: unknown[] }[];
         saisiesTemps: unknown[];
       };
       fichiers: { present: boolean }[];
@@ -479,6 +491,8 @@ describe("nLPD", () => {
       "Bouclement de Marie",
       // FMS lot 3 : budget du mandat.
       "Budget de Marie",
+      "FZ-NLPD-0001",
+      "Facture du bouclement de Marie",
       "test_salarie_lpp",
       "Opportunité LPP Marie",
       "Police ménage Marie",
@@ -499,6 +513,9 @@ describe("nLPD", () => {
     expect(json.client.mandats[0]?.membres[0]?.role).toBe("responsable");
     expect(json.client.mandats[0]?.budgets).toEqual([
       expect.objectContaining({ annee: 2026, minutes: 1200, montant: "3200" }),
+    ]);
+    expect(json.client.mandats[0]?.honoraires).toEqual([
+      expect.objectContaining({ montant: "1500", numeroFacture: "FZ-NLPD-0001" }),
     ]);
     expect(json.client.saisiesTemps).toEqual([
       expect.objectContaining({ minutes: 90, commentaire: "Bouclement de Marie" }),
@@ -669,6 +686,7 @@ describe("nLPD", () => {
         mandat_prestation: 1,
         mandat_membre: 1,
         budget_mandat: 1,
+        honoraire: 1,
         saisie_temps: 1,
         evenement_metier: 1,
         declenchement_regle: 1,
@@ -680,6 +698,16 @@ describe("nLPD", () => {
         ordre_externe: 1,
       },
     });
+
+    // L'honoraire reste, détaché : ni mandat, ni numéro, ni remarque.
+    const [detache] = await migrator.honoraire.findMany({ where: { clientEfface: true } });
+    expect(detache).toMatchObject({
+      mandatId: null,
+      numeroFacture: null,
+      remarque: null,
+      clientEfface: true,
+    });
+    expect(detache!.montant.toString()).toBe("1500");
 
     // Journal : les événements restent, les contenus sont remplacés par leur empreinte.
     const journal = await migrator.journalAudit.findMany({ where: { clientId } });

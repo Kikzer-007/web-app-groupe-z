@@ -38,9 +38,10 @@ test("la direction tient le budget d'un mandat et le retrouve dans la liste", as
   await accessible(page);
 
   // Une ligne pour tout le mandat, puis sa modification et sa suppression.
-  await page.getByLabel("Prestation").selectOption({ label: "Tout le mandat" });
-  await page.getByLabel("Honoraires prévus (CHF)").last().fill("1'250");
-  await page.getByRole("button", { name: "Ajouter", exact: true }).click();
+  const ajout = page.getByRole("form", { name: "Ajouter une ligne" });
+  await ajout.getByLabel("Prestation").selectOption({ label: "Tout le mandat" });
+  await ajout.getByLabel("Honoraires prévus (CHF)").fill("1'250");
+  await ajout.getByRole("button", { name: "Ajouter", exact: true }).click();
   await expect(messages(page)).toHaveText("Ligne de budget ajoutée.");
   const ligne = page.getByRole("form", { name: /: Tout le mandat$/ });
   await expect(ligne.getByLabel("Honoraires prévus (CHF)")).toHaveValue("1250");
@@ -69,4 +70,66 @@ test("un courtier n'a ni le menu ni la liste des budgets", async ({ page }) => {
   ).toHaveCount(0);
   await page.goto("/finances/budgets");
   await expect(page).toHaveURL(/acces-refuse/);
+});
+
+test("le back-office saisit un honoraire ; la direction l'annule et l'exporte", async ({
+  page,
+}) => {
+  await seConnecter(page, "backoffice@groupe-z.test");
+  await attendreAccueil(page, "Bastien");
+  await page
+    .getByRole("navigation", { name: "Navigation principale" })
+    .getByRole("link", { name: "Finances internes" })
+    .click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Honoraires facturés");
+  await accessible(page);
+  // Le back-office n'a ni les budgets ni l'export.
+  expect((await page.request.get("/finances/budgets")).url()).toMatch(/acces-refuse/);
+  expect((await page.request.get("/api/finances/honoraires/export")).status()).toBe(403);
+
+  const aujourdhui = new Date().toISOString().slice(0, 10);
+  const numero = `FZ-E2E-${Date.now()}`;
+  await page.getByText("Saisir un honoraire").click();
+  const formulaire = page.getByRole("form", { name: "Nouvel honoraire" });
+  await formulaire.getByLabel("N° de mandat").fill("M-999999");
+  await formulaire.getByLabel("Date de facture").fill(aujourdhui);
+  await formulaire.getByLabel("Montant HT (CHF)").fill("1'234.50");
+  await formulaire.getByRole("button", { name: "Enregistrer" }).click();
+  await expect(page.getByRole("main").getByRole("alert")).toHaveText(
+    "Aucun mandat visible ne porte ce numéro.",
+  );
+  await page.getByText("Saisir un honoraire").click();
+  await formulaire.getByLabel("N° de mandat").fill("M-000001");
+  await formulaire.getByLabel("Date de facture").fill(aujourdhui);
+  await formulaire.getByLabel("Montant HT (CHF)").fill("1'234.50");
+  await formulaire.getByLabel("N° de facture").fill(numero);
+  await formulaire.getByRole("button", { name: "Enregistrer" }).click();
+  await expect(messages(page)).toHaveText("Honoraire enregistré.");
+  const ligne = page.getByRole("row", { name: new RegExp(numero) });
+  await expect(ligne).toContainText("CHF 1'234.50");
+  await expect(ligne).toContainText("Facturé");
+  await page.context().clearCookies();
+
+  // La direction retrouve la facture dans l'onglet Finances du mandat et l'annule.
+  await seConnecter(page, "direction@groupe-z.test");
+  await attendreAccueil(page, "Dominique");
+  await page.goto("/finances/honoraires");
+  await page
+    .getByRole("row", { name: new RegExp(numero) })
+    .getByRole("link")
+    .click();
+  await expect(page.getByText(/^Honoraires facturés \d{4}$/)).toBeVisible();
+  await accessible(page);
+  await page
+    .getByRole("form", { name: new RegExp(`Statut de la facture du .*${numero}`) })
+    .getByRole("button", { name: "Annuler" })
+    .click();
+  await expect(messages(page)).toHaveText(
+    "Honoraire annulé : il reste visible et sort des totaux.",
+  );
+  const exporte = await page.request.get(
+    `/api/finances/honoraires/export?annee=${aujourdhui.slice(0, 4)}&statut=annule`,
+  );
+  expect(exporte.status()).toBe(200);
+  expect(await exporte.text()).toContain(numero);
 });

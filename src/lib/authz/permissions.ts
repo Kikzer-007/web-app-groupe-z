@@ -50,6 +50,7 @@ export type Permission =
   | "budget.gerer"
   | "rentabilite.consulter"
   | "finances.exporter"
+  | "honoraire.saisir"
   | "document.lire"
   | "document.ecrire"
   | "document.supprimer"
@@ -219,6 +220,8 @@ export const ROLES_DE_DEPART: Readonly<Record<CodeRoleDepart, readonly Permissio
     "mandat.consulter",
     // Étape 2.0 : export de la liste des clients.
     "client.exporter",
+    // FMS lot 3, étape 3.1 : saisie des honoraires facturés (L3-2).
+    "honoraire.saisir",
   ],
   direction: [
     ...METIER,
@@ -261,6 +264,8 @@ export const ROLES_DE_DEPART: Readonly<Record<CodeRoleDepart, readonly Permissio
     "budget.gerer",
     "rentabilite.consulter",
     "finances.exporter",
+    // Étape 3.1 : honoraires facturés (L3-2).
+    "honoraire.saisir",
   ],
   administrateur: [
     "utilisateur.lire",

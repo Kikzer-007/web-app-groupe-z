@@ -70,6 +70,7 @@ model Entite {
   acces                   Acces[]
   mandats                 Mandat[]
   correspondancesServices CorrespondanceService[]
+  honoraires              Honoraire[]
 
   @@map("entite")
 }
@@ -270,6 +271,7 @@ model Utilisateur {
   saisiesTempsValidees       SaisieTemps[]           @relation("SaisieTempsValidePar")
   periodesTempsVerrouillees  PeriodeTemps[]
   budgetsModifies            BudgetMandat[]
+  honorairesModifies         Honoraire[]
   documentsDeposes           Document[]
   consentementsEnregistres   Consentement[]
   effacementsDemandes        EffacementClient[]
@@ -1752,6 +1754,7 @@ model Prestation {
   etapesProcessus   ModeleEtape[]           @relation("ModeleEtapePrestation")
   saisiesTemps      SaisieTemps[]
   budgets           BudgetMandat[]
+  honoraires        Honoraire[]
 
   @@index([entiteId, actif, ordre])
   @@map("prestation")
@@ -2013,6 +2016,7 @@ model Mandat {
   processus    Processus[]
   saisiesTemps SaisieTemps[]
   budgets      BudgetMandat[]
+  honoraires   Honoraire[]
 
   @@index([clientId])
   @@index([entiteId, statut])
@@ -2336,4 +2340,48 @@ model BudgetMandat {
   @@index([mandatId, annee])
   @@index([annee])
   @@map("budget_mandat")
+}
+
+enum StatutHonoraire {
+  facture
+  encaisse
+  annule
+}
+
+enum SourceHonoraire {
+  saisie
+  import
+}
+
+/// Honoraire facturé (FMS lot 3, étape 3.1 ; docs/plans/fms-lot-3.md § 5.3).
+/// Une ligne par facture (ou note de crédit, en négatif), hors TVA. La facture
+/// est faite dans le logiciel de facturation (Odoo, L3-1) ; ici, sa trace.
+/// À l'effacement nLPD du client, la ligne est détachée (L3-7).
+model Honoraire {
+  id            String          @id @default(uuid(7))
+  mandatId      String?         @map("mandat_id")
+  entiteId      String          @map("entite_id")
+  prestationId  String?         @map("prestation_id")
+  dateFacture   DateTime        @map("date_facture") @db.Date
+  periodeDu     DateTime?       @map("periode_du") @db.Date
+  periodeAu     DateTime?       @map("periode_au") @db.Date
+  montant       Decimal         @db.Decimal(12, 2)
+  statut        StatutHonoraire @default(facture)
+  numeroFacture String?         @map("numero_facture")
+  source        SourceHonoraire @default(saisie)
+  cleImport     String?         @unique @map("cle_import")
+  remarque      String?
+  clientEfface  Boolean         @default(false) @map("client_efface")
+  modifieParId  String?         @map("modifie_par_id")
+  createdAt     DateTime        @default(now()) @map("created_at")
+  updatedAt     DateTime        @updatedAt @map("updated_at")
+  mandat        Mandat?         @relation(fields: [mandatId], references: [id], onDelete: SetNull)
+  entite        Entite          @relation(fields: [entiteId], references: [id], onDelete: Restrict)
+  prestation    Prestation?     @relation(fields: [prestationId], references: [id], onDelete: Restrict)
+  modifiePar    Utilisateur?    @relation(fields: [modifieParId], references: [id], onDelete: SetNull)
+
+  @@index([mandatId, dateFacture])
+  @@index([dateFacture])
+  @@index([entiteId, dateFacture])
+  @@map("honoraire")
 }

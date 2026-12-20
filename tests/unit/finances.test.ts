@@ -2,13 +2,17 @@ import { describe, expect, it } from "vitest";
 import {
   heuresEnTexte,
   lireAnnee,
+  lireFiltresHonoraires,
+  lireMontantSigne,
   lireFiltresBudgets,
   lireHeures,
   lireMontant,
   schemaCopieBudget,
+  schemaHonoraire,
   schemaLigneBudget,
   tarifRetenu,
   totalBudget,
+  totalHonoraires,
 } from "@/lib/finances/regles";
 
 const AUJOURDHUI = new Date("2026-12-20T10:00:00Z");
@@ -101,5 +105,59 @@ describe("finances : saisie des budgets (FMS lot 3, étape 3.0)", () => {
     expect(lireFiltresBudgets({ entite: "inconnue", annee: "x" }, AUJOURDHUI)).toEqual({
       annee: 2026,
     });
+  });
+
+  it("lit les montants des factures, négatifs pour une note de crédit, jamais nuls", () => {
+    expect(lireMontantSigne("1'200.50")).toBe("1200.50");
+    expect(lireMontantSigne("-150")).toBe("-150.00");
+    expect(lireMontantSigne("− 150")).toBe("-150.00");
+    expect(lireMontantSigne("−150")).toBe("-150.00");
+    expect(lireMontantSigne("0")).toBeNull();
+    expect(lireMontantSigne("abc")).toBeNull();
+  });
+
+  it("un honoraire demande un mandat, une date et un montant ; la période est dans l'ordre", () => {
+    const ok = schemaHonoraire.parse({
+      mandatNumero: " m-000123 ",
+      dateFacture: "2026-03-31",
+      montant: "1200",
+      statut: "n'importe",
+      numeroFacture: "",
+      periodeDu: "",
+      periodeAu: "",
+    });
+    expect(ok).toMatchObject({ mandatNumero: "M-000123", montant: "1200.00", statut: "facture" });
+    expect(ok.numeroFacture).toBeUndefined();
+    expect(schemaHonoraire.safeParse({ dateFacture: "2026-03-31", montant: "1" }).success).toBe(
+      false,
+    );
+    expect(
+      schemaHonoraire.safeParse({ mandatId: MANDAT, dateFacture: "31.03.2026", montant: "1" })
+        .success,
+    ).toBe(false);
+    expect(
+      schemaHonoraire.safeParse({
+        mandatId: MANDAT,
+        dateFacture: "2026-03-31",
+        montant: "1",
+        periodeDu: "2026-03-01",
+        periodeAu: "2026-02-01",
+      }).success,
+    ).toBe(false);
+  });
+
+  it("totalise les honoraires hors annulés et lit les filtres de la liste", () => {
+    expect(
+      totalHonoraires([
+        { montant: "1200.10", statut: "facture" },
+        { montant: "300.20", statut: "encaisse" },
+        { montant: "-100", statut: "facture" },
+        { montant: "999", statut: "annule" },
+      ]),
+    ).toBe(1400.3);
+    expect(
+      lireFiltresHonoraires(new URLSearchParams("annee=2025&statut=annule"), AUJOURDHUI),
+    ).toEqual({ annee: 2025, statut: "annule" });
+    expect(lireFiltresHonoraires({ statut: "autre" }, AUJOURDHUI)).toEqual({ annee: 2026 });
   });
 });

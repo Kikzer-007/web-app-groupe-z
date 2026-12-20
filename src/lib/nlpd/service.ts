@@ -179,6 +179,20 @@ export async function chargerDossierClient(db: Lecteur, clientId: string) {
             },
             orderBy: [{ annee: "asc" }, { createdAt: "asc" }],
           },
+          // Honoraires facturés (FMS lot 3, étape 3.1).
+          honoraires: {
+            select: {
+              dateFacture: true,
+              periodeDu: true,
+              periodeAu: true,
+              montant: true,
+              statut: true,
+              numeroFacture: true,
+              remarque: true,
+              prestation: { select: { code: true, libelle: true } },
+            },
+            orderBy: [{ dateFacture: "asc" }, { createdAt: "asc" }],
+          },
         },
         orderBy: { createdAt: "asc" },
       },
@@ -239,6 +253,7 @@ export function comptagesDossier(dossier: DossierClient): Comptages {
     mandat_membre: dossier.mandats.reduce((n, m) => n + m.membres.length, 0),
     processus: dossier.mandats.reduce((n, m) => n + m.processus.length, 0),
     budget_mandat: dossier.mandats.reduce((n, m) => n + m.budgets.length, 0),
+    honoraire: dossier.mandats.reduce((n, m) => n + m.honoraires.length, 0),
     saisie_temps: dossier.saisiesTemps.length,
     contact_client: dossier.contacts.length,
     contact: dossier.contacts.filter((l) => l.contact._count.clients === 1).length,
@@ -411,6 +426,20 @@ export async function executerEffacement(
             prestationId: null,
             commentaire: null,
             motifRefus: null,
+            clientEfface: true,
+          },
+        })
+      ).count;
+      // Honoraires : pièces comptables (10 ans, art. 958f CO), détachés du
+      // client (L3-7) ; la base retire aussi mandat, numéro et remarque.
+      tables["honoraire"] = (
+        await tx.honoraire.updateMany({
+          where: { mandat: { clientId: dossier.id } },
+          data: {
+            mandatId: null,
+            numeroFacture: null,
+            remarque: null,
+            cleImport: null,
             clientEfface: true,
           },
         })

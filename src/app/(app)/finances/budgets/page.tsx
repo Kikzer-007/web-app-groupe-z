@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { PiggyBank } from "lucide-react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
+import { OngletsFinances } from "@/components/finances/onglets-finances";
 import { Exporter } from "@/components/ui/exporter";
 import { Label } from "@/components/ui/label";
 import { EnTeteModule } from "@/components/ui/module";
@@ -61,6 +62,7 @@ export default async function PageBudgets({ searchParams }: Props) {
           ) : null
         }
       />
+      <OngletsFinances actif="budgets" permissions={utilisateur.permissions} />
 
       <form className="flex flex-wrap items-end gap-3" aria-label="Filtres des budgets">
         <div className="space-y-1.5">

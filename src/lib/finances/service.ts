@@ -1,7 +1,13 @@
 import "server-only";
 import type { UtilisateurConnecte } from "@/lib/auth/session";
 import { transactionPour, type DbContextuel, type DbTransaction } from "@/lib/db";
-import type { FiltresBudgets, LigneBudgetSaisie } from "./regles";
+import type {
+  FiltresBudgets,
+  FiltresHonoraires,
+  HonoraireSaisi,
+  LigneBudgetSaisie,
+  StatutHonoraire,
+} from "./regles";
 
 /**
  * Budgets des mandats (FMS lot 3, étape 3.0), sous RLS : le responsable du
@@ -200,3 +206,173 @@ export async function chargerBudgets(tx: DbTransaction, filtres: FiltresBudgets,
   });
 }
 export type LigneBudgetListe = Awaited<ReturnType<typeof chargerBudgets>>[number];
+
+// ---------------------------------------------------------------------------
+// Honoraires facturés (étape 3.1). La base pose l'entité (celle du mandat),
+// vérifie la prestation et l'auteur ; la RLS réserve la saisie à
+// honoraire.saisir (direction et back-office, L3-2) sur les mandats visibles.
+
+const MESSAGES_HONORAIRES = [
+  "Cette prestation ne fait pas partie du mandat.",
+  "Un honoraire reste à son mandat.",
+  "Un honoraire d'un client effacé ne se modifie plus.",
+] as const;
+
+/** Mandat introuvable (ou caché par la RLS). Une classe : le message d'une
+ * erreur Prisma cite le code source voisin, on ne peut pas s'y fier. */
+class MandatInconnu extends Error {}
+
+export function messageHonoraire(erreur: unknown): string {
+  if (erreur instanceof MandatInconnu) {
+    return "Aucun mandat visible ne porte ce numéro.";
+  }
+  const texte = erreur instanceof Error ? erreur.message : String(erreur);
+  const connu = MESSAGES_HONORAIRES.find((m) => texte.includes(m));
+  if (connu) {
+    return connu;
+  }
+  if (/honoraire_numero_facture|P2002/.test(texte)) {
+    return "Ce numéro de facture existe déjà pour cette entité.";
+  }
+  if (/row-level security|42501|P2025|introuvable/i.test(texte)) {
+    return "Modification refusée : la saisie des honoraires est réservée à la direction et au back-office, sur les mandats qu'ils voient.";
+  }
+  if (/check constraint|23514/i.test(texte)) {
+    return "Saisie refusée par la base (valeurs incohérentes).";
+  }
+  return "L'enregistrement a échoué.";
+}
+
+const jour = (d: string) => new Date(`${d}T00:00:00Z`);
+
+const selectHonoraire = {
+  id: true,
+  dateFacture: true,
+  periodeDu: true,
+  periodeAu: true,
+  montant: true,
+  statut: true,
+  numeroFacture: true,
+  source: true,
+  remarque: true,
+  clientEfface: true,
+  updatedAt: true,
+  entite: { select: { code: true } },
+  prestation: { select: { id: true, libelle: true } },
+  modifiePar: { select: { prenom: true, nom: true } },
+} as const;
+
+/** Honoraires d'un mandat pour une année civile (date de facture). */
+export async function chargerHonorairesMandat(tx: DbTransaction, mandatId: string, annee: number) {
+  return tx.honoraire.findMany({
+    where: {
+      mandatId,
+      dateFacture: { gte: jour(`${annee}-01-01`), lt: jour(`${annee + 1}-01-01`) },
+    },
+    select: selectHonoraire,
+    orderBy: [{ dateFacture: "desc" }, { createdAt: "desc" }],
+  });
+}
+export type HonoraireMandat = Awaited<ReturnType<typeof chargerHonorairesMandat>>[number];
+
+/**
+ * Crée ou corrige un honoraire. Le mandat se donne par son identifiant ou
+ * par son numéro (« M-000123 ») ; un numéro que la RLS cache est inconnu.
+ * Renvoie l'identifiant du mandat.
+ */
+export async function enregistrerHonoraire(tx: DbTransaction, s: HonoraireSaisi): Promise<string> {
+  const donnees = {
+    dateFacture: jour(s.dateFacture),
+    periodeDu: s.periodeDu ? jour(s.periodeDu) : null,
+    periodeAu: s.periodeAu ? jour(s.periodeAu) : null,
+    montant: s.montant,
+    statut: s.statut,
+    numeroFacture: s.numeroFacture ?? null,
+    prestationId: s.prestationId ?? null,
+    remarque: s.remarque ?? null,
+  };
+  if (s.id) {
+    const existant = await tx.honoraire.findUnique({
+      where: { id: s.id },
+      select: { mandatId: true },
+    });
+    if (!existant?.mandatId) {
+      throw new Error("introuvable");
+    }
+    const { count } = await tx.honoraire.updateMany({ where: { id: s.id }, data: donnees });
+    if (count === 0) {
+      throw new Error("introuvable");
+    }
+    return existant.mandatId;
+  }
+  let mandatId = s.mandatId;
+  if (!mandatId && s.mandatNumero) {
+    const m = await tx.mandat.findFirst({
+      where: { numero: s.mandatNumero },
+      select: { id: true },
+    });
+    mandatId = m?.id;
+  }
+  if (!mandatId) {
+    throw new MandatInconnu();
+  }
+  const m = await tx.mandat.findUnique({ where: { id: mandatId }, select: { entiteId: true } });
+  if (!m) {
+    throw new MandatInconnu();
+  }
+  // L'entité est reposée par la base ; on la donne pour la contrainte de clé.
+  await tx.honoraire.create({ data: { mandatId, entiteId: m.entiteId, ...donnees } });
+  return mandatId;
+}
+
+/** Change le statut (encaissé, annulé, ou de retour à facturé). */
+export async function changerStatutHonoraire(
+  tx: DbTransaction,
+  id: string,
+  statut: StatutHonoraire,
+): Promise<string> {
+  const existant = await tx.honoraire.findUnique({ where: { id }, select: { mandatId: true } });
+  if (!existant?.mandatId) {
+    throw new Error("introuvable");
+  }
+  const { count } = await tx.honoraire.updateMany({ where: { id }, data: { statut } });
+  if (count === 0) {
+    throw new Error("introuvable");
+  }
+  return existant.mandatId;
+}
+
+/** Honoraires de l'année, sur les mandats visibles (liste et export). */
+export async function chargerHonoraires(
+  tx: DbTransaction,
+  filtres: FiltresHonoraires,
+  plafond: number,
+) {
+  return tx.honoraire.findMany({
+    where: {
+      dateFacture: {
+        gte: jour(`${filtres.annee}-01-01`),
+        lt: jour(`${filtres.annee + 1}-01-01`),
+      },
+      ...(filtres.entite ? { entite: { code: filtres.entite } } : {}),
+      ...(filtres.statut ? { statut: filtres.statut } : {}),
+    },
+    select: {
+      ...selectHonoraire,
+      mandat: {
+        select: {
+          id: true,
+          numero: true,
+          client: { select: { id: true, nom: true, numeroGroupe: true } },
+          membres: {
+            where: { role: "responsable" },
+            select: { utilisateur: { select: { prenom: true, nom: true } } },
+          },
+        },
+      },
+    },
+    orderBy: [{ dateFacture: "desc" }, { createdAt: "desc" }],
+    take: plafond,
+  });
+}
+export type LigneHonoraireListe = Awaited<ReturnType<typeof chargerHonoraires>>[number];
