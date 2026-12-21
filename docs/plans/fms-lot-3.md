@@ -1,6 +1,6 @@
 # FMS, lot 3 — Finances internes : tarifs, budgets, honoraires, rentabilité — plan
 
-Statut : **validé le 20.12.2026**, en cours (étapes 3.0 et 3.1 faites) ; toutes les questions (L3-1 à L3-7) tranchées le 20.12.2026. Conception d'ensemble : `evolutions/fms-conception.md` (lot 3 dans la partie E ; règles de calcul en C.5 ; D9 et D10 encore ouvertes). Répond aussi à L1-8 (montants du mandat reportés au lot 3).
+Statut : **validé le 20.12.2026**, en cours (étapes 3.0, 3.1 et 3.3 faites ; 3.2 reportée) ; toutes les questions (L3-1 à L3-7) tranchées le 20.12.2026. Conception d'ensemble : `evolutions/fms-conception.md` (lot 3 dans la partie E ; règles de calcul en C.5 ; D9 et D10 encore ouvertes). Répond aussi à L1-8 (montants du mandat reportés au lot 3).
 
 **Réserve, rappelée le 18.12.2026** : ce lot se nourrit d'heures et d'honoraires réels. Construit avant le pilote, il est développé et testé sur des données fictives ; les écrans et les seuils seront à revoir avec les premiers chiffres réels.
 
@@ -66,6 +66,7 @@ Nouveau module **`finances`** (« Finances internes »).
 - `app_rentabilite_mandat(mandat, du, au)` (SECURITY DEFINER, vérifie elle-même `rentabilite.consulter` ou la responsabilité du mandat ; coût interne et marge renvoyés vides sans `rentabilite.consulter`) : heures validées (L3-6 ; les soumises à part, « en attente de validation »), valeur du temps, coût interne, heures sans tarif, heures sans coût, honoraires, marge, marge %, taux de réalisation, budget et écarts. Elle ne renvoie jamais de coût par personne.
 - Le détail par personne (heures, valeur) reste lisible du responsable ; le coût par personne seulement avec `cout_horaire.consulter`.
 - Vue `rentabilite_mandats` pour le portefeuille, sur le même calcul, filtrée par la RLS des mandats.
+- **Réalisé à l'étape 3.3** : une seule fonction, `app_rentabilite_mandats(mandats[], du, au)`, sert la fiche et le portefeuille (pas de vue) ; l'année civile seule pour l'instant (pas de période libre). Pas encore : regroupements par prestation, responsable ou client, détail traçable des saisies valorisées, coût par personne.
 
 ## 6. Écrans
 
@@ -101,14 +102,14 @@ Le seed reçoit des tarifs, des forfaits, des budgets 2026, des coûts horaires 
 
 ## 11. Étapes et branches
 
-| Étape | Branche               | Contenu                                                                                                           |
-| ----- | --------------------- | ----------------------------------------------------------------------------------------------------------------- |
-| 3.0   | `fms/l3-budgets`      | Module Finances, droits, tarifs et forfaits du mandat, budgets, onglet Finances (budget) (**fait le 20.12.2026**) |
-| 3.1   | `fms/l3-honoraires`   | Honoraires : saisie, liste, annulation, export ; nLPD (**fait le 20.12.2026**)                                    |
-| 3.2   | `fms/l3-import`       | Import des honoraires depuis l'export Odoo (CSV et Excel), à blanc puis exécuté                                   |
-| 3.3   | `fms/l3-rentabilite`  | Calculs en base, onglet Finances complet, liste Rentabilité, détail traçable, exports                             |
-| 3.4   | `fms/l3-depassements` | Seuils, pastilles, tâches au responsable, carte d'accueil                                                         |
-| 3.5   | `fms/l3-recette`      | Recette du lot 3                                                                                                  |
+| Étape | Branche               | Contenu                                                                                                                                             |
+| ----- | --------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 3.0   | `fms/l3-budgets`      | Module Finances, droits, tarifs et forfaits du mandat, budgets, onglet Finances (budget) (**fait le 20.12.2026**)                                   |
+| 3.1   | `fms/l3-honoraires`   | Honoraires : saisie, liste, annulation, export ; nLPD (**fait le 20.12.2026**)                                                                      |
+| 3.2   | `fms/l3-import`       | Import des honoraires depuis l'export Odoo (CSV et Excel), à blanc puis exécuté (**reportée le 21.12.2026**, en attente d'un exemple d'export Odoo) |
+| 3.3   | `fms/l3-rentabilite`  | Calculs en base, onglet Finances complet, liste Rentabilité, détail traçable, exports (**fait le 21.12.2026**)                                      |
+| 3.4   | `fms/l3-depassements` | Seuils, pastilles, tâches au responsable, carte d'accueil                                                                                           |
+| 3.5   | `fms/l3-recette`      | Recette du lot 3                                                                                                                                    |
 
 Chaque étape est fusionnée seule, avec ses tests (unitaires, intégration, bout en bout) et sa mise à jour de `docs/decisions.md`.
 

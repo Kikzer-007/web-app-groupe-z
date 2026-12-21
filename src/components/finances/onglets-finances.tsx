@@ -6,10 +6,16 @@ export function OngletsFinances({
   actif,
   permissions,
 }: {
-  actif: "budgets" | "honoraires";
+  actif: "rentabilite" | "budgets" | "honoraires";
   permissions: readonly string[];
 }) {
   const pages = [
+    {
+      cle: "rentabilite",
+      href: "/finances/rentabilite",
+      libelle: "Rentabilité",
+      perm: "rentabilite.consulter",
+    },
     { cle: "budgets", href: "/finances/budgets", libelle: "Budgets", perm: "budget.gerer" },
     {
       cle: "honoraires",

@@ -20,6 +20,19 @@ test("la direction tient le budget d'un mandat et le retrouve dans la liste", as
     .getByRole("navigation", { name: "Navigation principale" })
     .getByRole("link", { name: "Finances internes" })
     .click();
+  // La direction arrive sur la rentabilité (étape 3.3), puis passe aux budgets.
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Rentabilité des mandats");
+  await accessible(page);
+  await expect(page.getByRole("table")).toContainText("M-000001");
+  const rentabilite = await page.request.get(
+    `/api/finances/rentabilite/export?annee=${new Date().getFullYear()}`,
+  );
+  expect(rentabilite.status()).toBe(200);
+  expect(await rentabilite.text()).toContain("Coût interne");
+  await page
+    .getByRole("navigation", { name: "Finances internes" })
+    .getByRole("link", { name: "Budgets" })
+    .click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Budgets des mandats");
   await accessible(page);
   const export_ = await page.request.get(
@@ -35,6 +48,7 @@ test("la direction tient le budget d'un mandat et le retrouve dans la liste", as
     "page",
   );
   await expect(page.getByText(/^Budget \d{4}$/)).toBeVisible();
+  await expect(page.getByText(/^Rentabilité \d{4}$/)).toBeVisible();
   await accessible(page);
 
   // Une ligne pour tout le mandat, puis sa modification et sa suppression.

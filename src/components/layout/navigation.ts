@@ -128,7 +128,11 @@ export function construireMenu(acteur: Acteur): SectionMenu[] {
       icone: "processus",
     });
   }
-  if (decider(acteur, "budget.gerer").ok || decider(acteur, "honoraire.saisir").ok) {
+  if (
+    decider(acteur, "rentabilite.consulter").ok ||
+    decider(acteur, "budget.gerer").ok ||
+    decider(acteur, "honoraire.saisir").ok
+  ) {
     // FMS lot 3 : budgets (direction, étape 3.0), honoraires (direction et
     // back-office, étape 3.1).
     gestion.push({ href: "/finances", libelle: "Finances internes", icone: "finances" });

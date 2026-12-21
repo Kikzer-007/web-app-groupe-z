@@ -18,7 +18,7 @@
  */
 import { Pool } from "pg";
 import { PrismaPg } from "@prisma/adapter-pg";
-import { PrismaClient } from "../src/generated/prisma/client";
+import { PrismaClient, type Prisma } from "../src/generated/prisma/client";
 import type {
   CodeConsentement,
   DocumentCategorie,
@@ -1429,6 +1429,108 @@ export async function chargerHonorairesFictifs() {
   }
 }
 
+/**
+ * Rentabilité fictive (FMS lot 3, étape 3.3) : un coût horaire complet pour
+ * les membres des mandats qui n'en ont pas (sauf un, pour montrer « heures
+ * sans coût »), et des heures validées sur les mandats budgétés de l'année,
+ * de 50 % à 120 % du budget selon le mandat, plus quelques heures soumises.
+ * Contexte du seed : interne, les règles de saisie ne s'appliquent pas.
+ */
+export async function chargerTempsFictifs() {
+  const aujourdhui = new Date();
+  const annee = aujourdhui.getUTCFullYear();
+  const membres = await prisma.collaborateur.findMany({
+    where: { utilisateur: { membreDeMandats: { some: {} } } },
+    orderBy: { utilisateur: { email: "asc" } },
+    select: { id: true, utilisateurId: true, _count: { select: { coutsHoraires: true } } },
+  });
+  for (const [i, c] of membres.slice(0, -1).entries()) {
+    if (c._count.coutsHoraires === 0) {
+      await prisma.coutHoraire.create({
+        data: {
+          collaborateurId: c.id,
+          valeur: String(85 + ((i * 11) % 40)),
+          valableDu: new Date(Date.UTC(annee, 0, 1)),
+          motif: "Coût complet de référence (fictif)",
+        },
+      });
+    }
+  }
+  if (await prisma.saisieTemps.count({ where: { mandatId: { not: null } } })) {
+    return;
+  }
+  const mandats = await prisma.mandat.findMany({
+    where: { budgets: { some: { annee } } },
+    orderBy: { numero: "asc" },
+    select: {
+      id: true,
+      clientId: true,
+      entiteId: true,
+      membres: { select: { utilisateurId: true }, orderBy: { createdAt: "asc" } },
+      budgets: { where: { annee }, select: { minutes: true, prestationId: true } },
+    },
+  });
+  const directeur = await prisma.utilisateur.findFirst({
+    where: { email: "direction@groupe-z.test" },
+    select: { id: true },
+  });
+  // Jour suivant libre par collaborateur : 4 heures par saisie, une saisie par jour et par mandat.
+  const prochainJour = new Map<string, number>();
+  const dernierJour = Math.floor(
+    (Date.UTC(annee, aujourdhui.getUTCMonth(), 1) - Date.UTC(annee, 0, 1)) / 86_400_000,
+  );
+  // Contexte posé dans la transaction : il tient sur sa connexion.
+  const lignes: Prisma.SaisieTempsCreateManyInput[] = [];
+  for (const [i, m] of mandats.entries()) {
+    const budget = m.budgets.reduce((t, b) => t + (b.minutes ?? 0), 0);
+    if (budget === 0 || m.membres.length === 0) continue;
+    const part = 0.5 + ((i * 13) % 8) / 10;
+    let reste = Math.round((budget * part) / 15) * 15;
+    let n = 0;
+    while (reste > 0) {
+      const auteur = m.membres[n % m.membres.length]!.utilisateurId;
+      const jour = prochainJour.get(auteur) ?? 3;
+      prochainJour.set(auteur, jour + 1);
+      const date = new Date(Date.UTC(annee, 0, 1) + (jour % Math.max(dernierJour, 1)) * 86_400_000);
+      const minutes = Math.min(240, reste);
+      reste -= minutes;
+      lignes.push({
+        utilisateurId: auteur,
+        date,
+        minutes,
+        entiteId: m.entiteId,
+        clientId: m.clientId,
+        mandatId: m.id,
+        prestationId: m.budgets[n % m.budgets.length]?.prestationId ?? null,
+        facturable: true,
+        statut: "valide",
+        soumisLe: date,
+        valideLe: date,
+        valideParId: directeur?.id ?? null,
+      });
+      n++;
+    }
+    // Quelques heures soumises, en attente de validation, ce mois-ci.
+    if (i % 4 === 0) {
+      lignes.push({
+        utilisateurId: m.membres[0]!.utilisateurId,
+        date: new Date(Date.UTC(annee, aujourdhui.getUTCMonth(), 1)),
+        minutes: 120,
+        entiteId: m.entiteId,
+        clientId: m.clientId,
+        mandatId: m.id,
+        facturable: true,
+        statut: "soumis",
+        soumisLe: aujourdhui,
+      });
+    }
+  }
+  await prisma.$transaction(async (tx) => {
+    await tx.$executeRaw`SELECT set_config('app.acteur_type', 'systeme', true), set_config('app.acteur_libelle', 'seed', true)`;
+    await tx.saisieTemps.createMany({ data: lignes });
+  });
+}
+
 /** Affectations des clients sous mandat recalculées depuis l'équipe (étape 1.4). */
 async function synchroniserAffectationsMandats() {
   await prisma.$executeRaw`SELECT app_synchroniser_affectations_mandat(id) FROM mandat WHERE statut <> 'termine'`;
@@ -1449,6 +1551,7 @@ export async function seed() {
   await synchroniserAffectationsMandats();
   await chargerBudgetsFictifs();
   await chargerHonorairesFictifs();
+  await chargerTempsFictifs();
   await chargerModelesProcessusFictifs(entites);
   await chargerContactsFictifs();
   await chargerCorrespondanceFictive(entites);
