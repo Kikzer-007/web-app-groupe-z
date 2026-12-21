@@ -81,6 +81,10 @@ test("chaque export refuse un rôle sans la permission", async ({ page }) => {
     ["/api/finances/honoraires/export", 403],
     ["/api/finances/rentabilite/export", 403],
     ["/api/administration/revue-acces", 403],
+    // Cockpit (FMS lot 4).
+    ["/api/cockpit/export", 403],
+    ["/api/cockpit/capacite/export", 403],
+    ["/api/administration/jours-feries/export", 403],
   ];
   for (const [route, statut] of attendus) {
     expect((await page.request.get(route)).status(), route).toBe(statut);
