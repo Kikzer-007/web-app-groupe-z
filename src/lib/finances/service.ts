@@ -1,12 +1,17 @@
 import "server-only";
 import type { UtilisateurConnecte } from "@/lib/auth/session";
 import { transactionPour, type DbContextuel, type DbTransaction } from "@/lib/db";
-import type {
-  FiltresBudgets,
-  FiltresHonoraires,
-  HonoraireSaisi,
-  LigneBudgetSaisie,
-  StatutHonoraire,
+import {
+  bornesAnnee,
+  indicateurs,
+  totalBudget,
+  type FiltresBudgets,
+  type FiltresHonoraires,
+  type FiltresRentabilite,
+  type HonoraireSaisi,
+  type LigneBudgetSaisie,
+  type SommesRentabilite,
+  type StatutHonoraire,
 } from "./regles";
 
 /**
@@ -376,3 +381,127 @@ export async function chargerHonoraires(
   });
 }
 export type LigneHonoraireListe = Awaited<ReturnType<typeof chargerHonoraires>>[number];
+
+// ---------------------------------------------------------------------------
+// Rentabilité (étape 3.3). La base calcule et décide (app_rentabilite_mandats) :
+// rien pour un mandat dont on n'est ni responsable ni lecteur de la
+// rentabilité ; coût interne et marge vides sans rentabilite.consulter.
+
+type LigneSql = {
+  mandat_id: string;
+  minutes_validees: bigint;
+  minutes_soumises: bigint;
+  valeur_temps: { toString(): string };
+  minutes_sans_tarif: bigint;
+  cout_interne: { toString(): string } | null;
+  minutes_sans_cout: bigint | null;
+  honoraires: { toString(): string };
+};
+
+export async function sommesRentabilite(
+  tx: DbTransaction,
+  mandatIds: readonly string[],
+  annee: number,
+): Promise<Map<string, SommesRentabilite>> {
+  if (mandatIds.length === 0) return new Map();
+  const { du, au } = bornesAnnee(annee);
+  const lignes = await tx.$queryRaw<LigneSql[]>`
+    SELECT * FROM app_rentabilite_mandats(${[...mandatIds]}::text[], ${du}::date, ${au}::date)`;
+  return new Map(
+    lignes.map((l) => [
+      l.mandat_id,
+      {
+        minutesValidees: Number(l.minutes_validees),
+        minutesSoumises: Number(l.minutes_soumises),
+        valeurTemps: Number(l.valeur_temps.toString()),
+        minutesSansTarif: Number(l.minutes_sans_tarif),
+        coutInterne: l.cout_interne === null ? null : Number(l.cout_interne.toString()),
+        minutesSansCout: l.minutes_sans_cout === null ? null : Number(l.minutes_sans_cout),
+        honoraires: Number(l.honoraires.toString()),
+      },
+    ]),
+  );
+}
+
+/** Rentabilité d'un mandat sur une année, avec son budget. null : rien à montrer. */
+export async function chargerRentabiliteMandat(tx: DbTransaction, mandatId: string, annee: number) {
+  const [sommes, budget] = await Promise.all([
+    sommesRentabilite(tx, [mandatId], annee),
+    tx.budgetMandat.findMany({
+      where: { mandatId, annee },
+      select: { minutes: true, montant: true },
+    }),
+  ]);
+  const s = sommes.get(mandatId);
+  if (!s) return null;
+  const totalB = totalBudget(budget);
+  const b = {
+    minutes: budget.some((l) => l.minutes !== null) ? totalB.minutes : null,
+    montant: budget.some((l) => l.montant !== null) ? totalB.montant : null,
+  };
+  return { sommes: s, budget: b, indicateurs: indicateurs(s, b) };
+}
+export type RentabiliteMandat = NonNullable<Awaited<ReturnType<typeof chargerRentabiliteMandat>>>;
+
+/**
+ * Portefeuille : les mandats visibles de l'entité (non terminés, ou qui ont
+ * un budget, des heures ou des honoraires dans l'année), avec leur budget et
+ * leurs sommes. Plafonné.
+ */
+export async function chargerPortefeuille(
+  tx: DbTransaction,
+  filtres: FiltresRentabilite,
+  plafond: number,
+) {
+  const { du, au } = bornesAnnee(filtres.annee);
+  const debut = new Date(`${du}T00:00:00Z`);
+  const fin = new Date(`${au}T00:00:00Z`);
+  const mandats = await tx.mandat.findMany({
+    where: {
+      ...(filtres.entite ? { entite: { code: filtres.entite } } : {}),
+      OR: [
+        { statut: { not: "termine" } },
+        { budgets: { some: { annee: filtres.annee } } },
+        { honoraires: { some: { dateFacture: { gte: debut, lte: fin } } } },
+        { saisiesTemps: { some: { date: { gte: debut, lte: fin } } } },
+      ],
+    },
+    select: {
+      id: true,
+      numero: true,
+      statut: true,
+      modeFacturation: true,
+      entite: { select: { code: true } },
+      client: { select: { id: true, nom: true, numeroGroupe: true } },
+      membres: {
+        where: { role: "responsable" },
+        select: { utilisateur: { select: { prenom: true, nom: true } } },
+      },
+      budgets: { where: { annee: filtres.annee }, select: { minutes: true, montant: true } },
+    },
+    orderBy: { numero: "asc" },
+    take: plafond,
+  });
+  const sommes = await sommesRentabilite(
+    tx,
+    mandats.map((m) => m.id),
+    filtres.annee,
+  );
+  const lignes = mandats.flatMap((m) => {
+    const s = sommes.get(m.id);
+    if (!s) return [];
+    const t = totalBudget(m.budgets);
+    const budget = {
+      minutes: m.budgets.some((l) => l.minutes !== null) ? t.minutes : null,
+      montant: m.budgets.some((l) => l.montant !== null) ? t.montant : null,
+    };
+    const ind = indicateurs(s, budget);
+    return [{ mandat: m, budget, sommes: s, indicateurs: ind }];
+  });
+  return filtres.depassement
+    ? lignes.filter(
+        (l) => l.indicateurs.etat === "avertissement" || l.indicateurs.etat === "depasse",
+      )
+    : lignes;
+}
+export type LigneRentabilite = Awaited<ReturnType<typeof chargerPortefeuille>>[number];

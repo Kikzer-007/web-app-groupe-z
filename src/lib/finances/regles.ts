@@ -295,3 +295,108 @@ export function lireFiltresHonoraires(
     ...(statut ? { statut } : {}),
   };
 }
+
+// ---------------------------------------------------------------------------
+// Rentabilité (étape 3.3 ; § 5.4). Les sommes viennent de la base
+// (app_rentabilite_mandats) ; ici, les rapports et les seuils.
+
+/** Seuils de consommation du budget (L3-5) ; administrables à l'étape 3.4. */
+export const SEUILS_BUDGET = { avertissement: 0.8, depassement: 1 } as const;
+
+export type SommesRentabilite = {
+  minutesValidees: number;
+  minutesSoumises: number;
+  valeurTemps: number;
+  minutesSansTarif: number;
+  /** null sans rentabilite.consulter (L3-3). */
+  coutInterne: number | null;
+  minutesSansCout: number | null;
+  honoraires: number;
+};
+
+export type EtatBudget = "sans_budget" | "ok" | "avertissement" | "depasse";
+
+export type Indicateurs = {
+  /** Part du budget consommée, en heures et en francs (valeur du temps) ; null sans budget. */
+  consommationHeures: number | null;
+  consommationMontant: number | null;
+  /** Honoraires − coût interne ; null sans le coût. */
+  marge: number | null;
+  margePourcent: number | null;
+  /** Honoraires facturés ÷ valeur du temps ; null sans valeur. */
+  realisation: number | null;
+  etat: EtatBudget;
+};
+
+const rapport = (a: number, b: number | null | undefined) => (b && b > 0 ? a / b : null);
+
+export function indicateurs(
+  s: SommesRentabilite,
+  budget: { minutes: number | null; montant: number | null },
+): Indicateurs {
+  const consommationHeures = rapport(s.minutesValidees, budget.minutes);
+  const consommationMontant = rapport(s.valeurTemps, budget.montant);
+  const marge = s.coutInterne === null ? null : round2(s.honoraires - s.coutInterne);
+  const plus = Math.max(consommationHeures ?? -1, consommationMontant ?? -1);
+  const etat: EtatBudget =
+    consommationHeures === null && consommationMontant === null
+      ? "sans_budget"
+      : plus >= SEUILS_BUDGET.depassement
+        ? "depasse"
+        : plus >= SEUILS_BUDGET.avertissement
+          ? "avertissement"
+          : "ok";
+  return {
+    consommationHeures,
+    consommationMontant,
+    marge,
+    margePourcent: marge === null ? null : rapport(marge, s.honoraires),
+    realisation: rapport(s.honoraires, s.valeurTemps),
+    etat,
+  };
+}
+
+function round2(n: number): number {
+  return Math.round(n * 100) / 100;
+}
+
+export const LIBELLES_ETAT_BUDGET: Readonly<Record<EtatBudget, string>> = {
+  sans_budget: "Sans budget",
+  ok: "Dans le budget",
+  avertissement: "80 % atteints",
+  depasse: "Dépassé",
+};
+
+/** « 82 % », ou « — ». */
+export function pourcent(v: number | null): string {
+  return v === null ? "—" : `${Math.round(v * 100)} %`;
+}
+
+export type FiltresRentabilite = {
+  annee: number;
+  entite?: EntiteCode;
+  depassement?: boolean;
+};
+
+export function lireFiltresRentabilite(
+  parametres: URLSearchParams | Record<string, string | string[] | undefined>,
+  aujourdhui: Date,
+): FiltresRentabilite {
+  const brut =
+    parametres instanceof URLSearchParams
+      ? Object.fromEntries(parametres.entries())
+      : Object.fromEntries(
+          Object.entries(parametres).map(([k, v]) => [k, Array.isArray(v) ? v[0] : v]),
+        );
+  const base = lireFiltresBudgets(brut, aujourdhui);
+  return {
+    annee: base.annee,
+    ...(base.entite ? { entite: base.entite } : {}),
+    ...(brut["depassement"] === "1" ? { depassement: true } : {}),
+  };
+}
+
+/** Bornes de l'année civile, en dates SQL. */
+export function bornesAnnee(annee: number): { du: string; au: string } {
+  return { du: `${annee}-01-01`, au: `${annee}-12-31` };
+}

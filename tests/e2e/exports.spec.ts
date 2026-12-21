@@ -79,6 +79,7 @@ test("chaque export refuse un rôle sans la permission", async ({ page }) => {
     ["/api/temps/export", 403],
     ["/api/finances/budgets/export", 403],
     ["/api/finances/honoraires/export", 403],
+    ["/api/finances/rentabilite/export", 403],
     ["/api/administration/revue-acces", 403],
   ];
   for (const [route, statut] of attendus) {

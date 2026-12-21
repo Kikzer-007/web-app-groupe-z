@@ -1,7 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
   heuresEnTexte,
+  indicateurs,
   lireAnnee,
+  lireFiltresRentabilite,
+  pourcent,
   lireFiltresHonoraires,
   lireMontantSigne,
   lireFiltresBudgets,
@@ -159,5 +162,40 @@ describe("finances : saisie des budgets (FMS lot 3, étape 3.0)", () => {
       lireFiltresHonoraires(new URLSearchParams("annee=2025&statut=annule"), AUJOURDHUI),
     ).toEqual({ annee: 2025, statut: "annule" });
     expect(lireFiltresHonoraires({ statut: "autre" }, AUJOURDHUI)).toEqual({ annee: 2026 });
+  });
+
+  it("rentabilité : consommation, marge, réalisation et seuils de 80 % et 100 %", () => {
+    const sommes = {
+      minutesValidees: 480,
+      minutesSoumises: 0,
+      valeurTemps: 840,
+      minutesSansTarif: 0,
+      coutInterne: 600,
+      minutesSansCout: 0,
+      honoraires: 1000,
+    };
+    expect(indicateurs(sommes, { minutes: 600, montant: 1500 })).toEqual({
+      consommationHeures: 0.8,
+      consommationMontant: 0.56,
+      marge: 400,
+      margePourcent: 0.4,
+      realisation: 1000 / 840,
+      etat: "avertissement",
+    });
+    expect(indicateurs(sommes, { minutes: 400, montant: null }).etat).toBe("depasse");
+    expect(indicateurs(sommes, { minutes: 1200, montant: 5000 }).etat).toBe("ok");
+    expect(indicateurs(sommes, { minutes: null, montant: null }).etat).toBe("sans_budget");
+    // Sans le coût (responsable) : ni marge ni marge en pour cent.
+    const sansCout = indicateurs(
+      { ...sommes, coutInterne: null, minutesSansCout: null, honoraires: 0, valeurTemps: 0 },
+      { minutes: 600, montant: null },
+    );
+    expect(sansCout).toMatchObject({ marge: null, margePourcent: null, realisation: null });
+    expect(pourcent(0.804)).toBe("80 %");
+    expect(pourcent(null)).toBe("—");
+    expect(
+      lireFiltresRentabilite(new URLSearchParams("annee=2025&depassement=1"), AUJOURDHUI),
+    ).toEqual({ annee: 2025, depassement: true });
+    expect(lireFiltresRentabilite({ depassement: "on" }, AUJOURDHUI)).toEqual({ annee: 2026 });
   });
 });

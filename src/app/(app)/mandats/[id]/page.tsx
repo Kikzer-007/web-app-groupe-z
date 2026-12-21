@@ -61,8 +61,14 @@ import { HeuresMandat } from "@/components/temps/heures-mandat";
 import { chargerHeuresMandat } from "@/lib/temps/validation";
 import { BudgetMandat } from "@/components/finances/budget-mandat";
 import { HonorairesMandat } from "@/components/finances/honoraires";
+import { RentabiliteMandat } from "@/components/finances/rentabilite";
 import { lireAnnee } from "@/lib/finances/regles";
-import { chargerBudgetMandat, chargerHonorairesMandat, moduleOuvert } from "@/lib/finances/service";
+import {
+  chargerBudgetMandat,
+  chargerHonorairesMandat,
+  chargerRentabiliteMandat,
+  moduleOuvert,
+} from "@/lib/finances/service";
 import type { UtilisateurConnecte } from "@/lib/auth/session";
 import {
   chargerModelesLancables,
@@ -254,6 +260,8 @@ export default async function PageMandat({ params, searchParams }: Props) {
     onglet === "finances" && voitFinances
       ? await lire(utilisateur, async (tx) => ({
           budget: voitBudget ? await chargerBudgetMandat(tx, mandat.id, annee) : null,
+          // Étape 3.3 : la base ne rend rien à qui n'est ni responsable ni direction.
+          rentabilite: voitBudget ? await chargerRentabiliteMandat(tx, mandat.id, annee) : null,
           honoraires: await chargerHonorairesMandat(tx, mandat.id, annee),
           prestations: (
             await tx.mandatPrestation.findMany({
@@ -386,6 +394,9 @@ export default async function PageMandat({ params, searchParams }: Props) {
       ) : null}
       {heures ? <HeuresMandat heures={heures} equipeComplete={equipeComplete} /> : null}
       {suivi ? <Suivi suivi={suivi} clientId={mandat.client.id} /> : null}
+      {finances?.rentabilite ? (
+        <RentabiliteMandat annee={annee} rentabilite={finances.rentabilite} />
+      ) : null}
       {finances?.budget ? (
         <BudgetMandat
           mandatId={mandat.id}

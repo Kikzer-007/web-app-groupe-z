@@ -691,3 +691,17 @@ Réponses du 15.12.2026 aux questions sur la saisie des prestations réelles (L1
   - la migration générée par `prisma migrate diff` supprimait l'index unique `budget_mandat_ligne` de l'étape 3.0 (absent du schéma Prisma, car partiel). Ligne retirée, index recréé sur les deux bases. **À vérifier à chaque migration générée** : aucun `DROP INDEX` d'un index posé à la main ;
   - une date facultative laissée vide était refusée (le `preprocess` doit envelopper l'`optional`, pas l'inverse) ;
   - le message « mandat introuvable » ne se reconnaît plus au texte de l'erreur (Prisma cite le code source voisin dans ses messages) mais à sa classe.
+
+## 21.12.2026 — FMS lot 3, étape 3.3 : rentabilité des mandats (3.2 reportée)
+
+- **Étape 3.2 (import Odoo) reportée** à la demande de la direction : elle attend un exemple d'export Odoo. La saisie manuelle des honoraires (3.1) suffit d'ici là.
+- **Calcul en base** : `app_rentabilite_mandats(mandats[], du, au)`, par mandat, sur l'année civile :
+  - heures **validées** (L3-6) ; les soumises à part, « en attente de validation » ; brouillons et refusées ignorées ;
+  - valeur du temps = heures × tarif retenu : ligne de budget de l'année pour la prestation, sinon ligne « tout le mandat », sinon tarif de la prestation. Les heures sans tarif sont comptées et signalées, jamais valorisées à zéro en silence ;
+  - coût interne = heures × coût horaire complet du collaborateur **à la date** de la saisie (le coût déjà saisi par la direction sur la fiche collaborateur) ; heures sans coût comptées et signalées ;
+  - honoraires facturés de l'année, hors annulés.
+- **Qui voit quoi** : la fonction décide elle-même (SECURITY DEFINER, pour lire les coûts et les heures de toute l'équipe) : une ligne pour le responsable du mandat, ou avec `rentabilite.consulter` dans les entités et le périmètre de l'utilisateur ; **coût interne et marge vides sans `rentabilite.consulter`** (L3-3) ; jamais de coût par personne ; module fermé : rien. Un membre non responsable ne reçoit rien, même en appelant la fonction directement (testé).
+- **Indicateurs** (règles pures) : consommation du budget en heures et en francs, marge et marge en % des honoraires, taux de réalisation (honoraires ÷ valeur du temps), état : dans le budget, 80 % atteints, dépassé (seuils de L3-5, administrables à l'étape 3.4).
+- **Écrans** : carte **Rentabilité** en tête de l'onglet Finances (responsable et direction ; jauges ; alertes heures soumises, sans tarif, sans coût) ; page **Finances internes → Rentabilité** (direction, page d'arrivée du menu) : un mandat par ligne, totaux, filtres année, entité, « à 80 % du budget ou plus » ; export CSV et Excel.
+- **Reste pour plus tard** (noté au plan § 5.4) : période libre, regroupements par prestation / responsable / client, détail traçable des saisies valorisées.
+- **Seed** : coûts horaires complets fictifs pour les membres des mandats (sauf un, pour montrer l'alerte « sans coût ») et 952 h validées sur les mandats budgétés (50 % à 120 % du budget), plus quelques heures soumises. Les heures sont insérées dans une transaction qui porte le contexte du seed : posé hors transaction, il se perd d'une connexion à l'autre et les règles de saisie s'appliquent.
