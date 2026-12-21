@@ -9,7 +9,11 @@ import { ONGLETS, type Onglet } from "./schema-fiche";
 export const GROUPES_ONGLETS = [
   { code: "apercu", libelle: "Aperçu", onglets: ["apercu"] },
   { code: "services", libelle: "Services", onglets: ["courtage", "fiduciaire", "informatique"] },
-  { code: "activite", libelle: "Activité", onglets: ["historique", "taches", "evenements"] },
+  {
+    code: "activite",
+    libelle: "Activité",
+    onglets: ["historique", "taches", "demandes", "evenements"],
+  },
   { code: "documents", libelle: "Documents", onglets: ["documents", "pieces"] },
   { code: "confidentialite", libelle: "Confidentialité", onglets: ["acces", "consentements"] },
 ] as const satisfies readonly { code: string; libelle: string; onglets: readonly Onglet[] }[];

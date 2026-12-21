@@ -311,6 +311,25 @@ describe("nLPD", () => {
         },
       },
     });
+    // Demande client (étape 5.2), liée à la tâche : effacée avec le client.
+    const courtageId = (await migrator.entite.findUniqueOrThrow({ where: { code: "courtage" } }))
+      .id;
+    await migrator.demandeClient.create({
+      data: {
+        clientId,
+        entiteId: courtageId,
+        categorieId: (
+          await migrator.categorieDemande.create({
+            data: { entiteId: courtageId, libelle: "Question", delaiJours: 3 },
+          })
+        ).id,
+        objet: "Marie demande une attestation.",
+        canal: "telephone",
+        echeance: new Date("2099-01-01T00:00:00Z"),
+        responsableId: courtier.id,
+        tacheId: rappel.id,
+      },
+    });
     const recent = await deposerDocument(
       fiduciaire,
       { clientId, categorie: "salaire", sensibilite: "salaire", entite: "fiduciaire" },
@@ -729,6 +748,7 @@ describe("nLPD", () => {
         saisie_temps: 1,
         controle: 1,
         anomalie: 1,
+        demande_client: 1,
         evenement_metier: 1,
         declenchement_regle: 1,
         opportunite: 1,
@@ -753,6 +773,7 @@ describe("nLPD", () => {
     expect(await migrator.controle.findMany({ where: { clientEfface: true } })).toMatchObject([
       { tacheId: null, mandatId: null, commentaire: null, resultat: "a_corriger" },
     ]);
+    expect(await migrator.demandeClient.count()).toBe(0);
     expect(await migrator.anomalie.findMany()).toMatchObject([
       { description: null, gravite: "mineure", statut: "ouverte" },
     ]);

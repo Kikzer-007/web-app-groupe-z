@@ -36,6 +36,8 @@ export type ElementMenu = {
     | "finances"
     | "listes_controle"
     | "qualite"
+    | "demandes"
+    | "categories_demande"
     | "acces";
 };
 
@@ -58,6 +60,10 @@ export function construireMenu(acteur: Acteur): SectionMenu[] {
   }
   if (decider(acteur, "tache.gerer").ok) {
     general.push({ href: "/taches", libelle: "Mes tâches", icone: "taches" });
+  }
+  if (decider(acteur, "demande.saisir").ok) {
+    // FMS lot 5, étape 5.2 : demandes clients, pour tout le groupe (L5-4).
+    general.push({ href: "/demandes", libelle: "Demandes", icone: "demandes" });
   }
   if (decider(acteur, "temps.saisir").ok) {
     // FMS lot 2, étape 2.5 : saisie du temps.
@@ -159,6 +165,14 @@ export function construireMenu(acteur: Acteur): SectionMenu[] {
       href: "/administration/listes-controle",
       libelle: "Listes de contrôle",
       icone: "listes_controle",
+    });
+  }
+  if (decider(acteur, "demande.parametrer").ok) {
+    // Étape 5.2 : catégories de demandes et leurs délais (direction).
+    gestion.push({
+      href: "/administration/categories-demande",
+      libelle: "Catégories de demandes",
+      icone: "categories_demande",
     });
   }
   if (

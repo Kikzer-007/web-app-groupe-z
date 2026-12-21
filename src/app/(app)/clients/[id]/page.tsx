@@ -15,6 +15,7 @@ import { DossierPermanent } from "@/components/dossier/dossier-permanent";
 import { EnTeteFiche } from "@/components/clients/en-tete-fiche";
 import { HistoriqueFiche } from "@/components/clients/historique-fiche";
 import { OngletsFiche } from "@/components/clients/onglets-fiche";
+import { DemandesFiche } from "@/components/demandes/demandes-fiche";
 import { BandeauProchaineEtape } from "@/components/clients/bandeau-prochaine-etape";
 import { prochaineEtape } from "@/lib/clients/prochaine-etape";
 import { etatConsentement } from "@/lib/consentements/regles";
@@ -298,6 +299,14 @@ export default async function PageClient({ params, searchParams }: Props) {
               entites={utilisateur.entites}
               utilisateurId={utilisateur.id}
               peutGerer={peutGererTaches}
+            />
+          ) : null}
+          {onglet === "demandes" ? (
+            <DemandesFiche
+              cible={{ clientId: client.id }}
+              clientId={client.id}
+              retour={`/clients/${client.id}?onglet=demandes`}
+              utilisateur={utilisateur}
             />
           ) : null}
           {onglet === "evenements" ? (

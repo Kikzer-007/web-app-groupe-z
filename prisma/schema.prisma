@@ -75,6 +75,8 @@ model Entite {
   correspondancesServices CorrespondanceService[]
   honoraires              Honoraire[]
   controles               Controle[]
+  categoriesDemande       CategorieDemande[]
+  demandesClient          DemandeClient[]
 
   @@map("entite")
 }
@@ -309,6 +311,8 @@ model Utilisateur {
   membreDeMandats            MandatMembre[]          @relation("MandatMembreUtilisateur")
   contactsCrees              Contact[]               @relation("ContactCreePar")
   controlesFaits             Controle[]              @relation("ControleControleur")
+  demandesResponsable        DemandeClient[]         @relation("DemandeResponsable")
+  demandesCreees             DemandeClient[]         @relation("DemandeCreePar")
   anomaliesTraitees          Anomalie[]              @relation("AnomalieTraiteePar")
 
   @@map("utilisateur")
@@ -496,6 +500,7 @@ model Client {
   demandesPiece        DemandePiece[]
   elementsValidation   ElementValidation[]
   saisiesTemps         SaisieTemps[]
+  demandesClient       DemandeClient[]
   ordresExternes       OrdreExterne[]
   donneesEntreprise    DonneesEntreprise?
   affiliations         AffiliationSociale[]
@@ -773,6 +778,8 @@ model Tache {
   controles         Controle[]
   /// Étape 5.1 : le contrôle « à corriger » dont cette tâche est la correction.
   correctionDe      Controle?           @relation("ControleCorrection")
+  /// FMS lot 5, étape 5.2 : la demande du client dont cette tâche est le travail.
+  demandeClient     DemandeClient?
 
   @@unique([processusId, etapeId])
   @@index([responsableId, statut, echeance])
@@ -2027,20 +2034,21 @@ model Mandat {
   createdAt            DateTime              @default(now()) @map("created_at")
   updatedAt            DateTime              @updatedAt @map("updated_at")
 
-  client        Client             @relation(fields: [clientId], references: [id], onDelete: Cascade)
-  entite        Entite             @relation(fields: [entiteId], references: [id], onDelete: Restrict)
-  creePar       Utilisateur?       @relation("MandatCreePar", fields: [creeParId], references: [id], onDelete: SetNull)
-  modifiePar    Utilisateur?       @relation("MandatModifiePar", fields: [modifieParId], references: [id], onDelete: SetNull)
-  prestations   MandatPrestation[]
-  membres       MandatMembre[]
-  taches        Tache[]
-  echeances     Echeance[]
-  processus     Processus[]
-  saisiesTemps  SaisieTemps[]
-  budgets       BudgetMandat[]
-  honoraires    Honoraire[]
-  alertesBudget AlerteBudget[]
-  controles     Controle[]
+  client         Client             @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  entite         Entite             @relation(fields: [entiteId], references: [id], onDelete: Restrict)
+  creePar        Utilisateur?       @relation("MandatCreePar", fields: [creeParId], references: [id], onDelete: SetNull)
+  modifiePar     Utilisateur?       @relation("MandatModifiePar", fields: [modifieParId], references: [id], onDelete: SetNull)
+  prestations    MandatPrestation[]
+  membres        MandatMembre[]
+  taches         Tache[]
+  echeances      Echeance[]
+  processus      Processus[]
+  saisiesTemps   SaisieTemps[]
+  budgets        BudgetMandat[]
+  honoraires     Honoraire[]
+  alertesBudget  AlerteBudget[]
+  controles      Controle[]
+  demandesClient DemandeClient[]
 
   @@index([clientId])
   @@index([entiteId, statut])
@@ -2625,4 +2633,81 @@ model Anomalie {
   @@index([statut, createdAt])
   @@index([causeId, createdAt])
   @@map("anomalie")
+}
+
+// ---------------------------------------------------------------------------
+// FMS lot 5, étape 5.2 : demandes clients (plan § 5.2, L5-4)
+// ---------------------------------------------------------------------------
+
+enum CanalDemande {
+  email
+  telephone
+  guichet
+  courrier
+  portail
+}
+
+enum StatutDemande {
+  nouvelle
+  en_cours
+  attente_client
+  repondue
+  classee
+}
+
+/// Catégories de demandes, par entité, avec un délai de réponse cible (jours ouvrables).
+model CategorieDemande {
+  id           String   @id @default(uuid(7))
+  entiteId     String   @map("entite_id")
+  libelle      String
+  delaiJours   Int      @map("delai_jours")
+  ordre        Int      @default(0)
+  actif        Boolean  @default(true)
+  modifieParId String?  @map("modifie_par_id")
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  entite   Entite          @relation(fields: [entiteId], references: [id], onDelete: Restrict)
+  demandes DemandeClient[]
+
+  @@unique([entiteId, libelle])
+  @@map("categorie_demande")
+}
+
+/// Ce que le client attend (L5-4) ; le travail qu'elle déclenche reste une tâche liée.
+model DemandeClient {
+  id            String        @id @default(uuid(7))
+  clientId      String        @map("client_id")
+  entiteId      String        @map("entite_id")
+  mandatId      String?       @map("mandat_id")
+  categorieId   String        @map("categorie_id")
+  objet         String
+  detail        String?
+  canal         CanalDemande
+  recueLe       DateTime      @default(dbgenerated("CURRENT_DATE")) @map("recue_le") @db.Date
+  responsableId String        @map("responsable_id")
+  priorite      Priorite      @default(normale)
+  /// Calculée depuis le délai de la catégorie si absente ; modifiable.
+  echeance      DateTime      @db.Date
+  statut        StatutDemande @default(nouvelle)
+  reponduLe     DateTime?     @map("repondu_le")
+  reponse       String?
+  tacheId       String?       @unique @map("tache_id")
+  creeParId     String?       @map("cree_par_id")
+  createdAt     DateTime      @default(now()) @map("created_at")
+  updatedAt     DateTime      @updatedAt @map("updated_at")
+
+  client      Client           @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  entite      Entite           @relation(fields: [entiteId], references: [id], onDelete: Restrict)
+  mandat      Mandat?          @relation(fields: [mandatId], references: [id], onDelete: SetNull)
+  categorie   CategorieDemande @relation(fields: [categorieId], references: [id], onDelete: Restrict)
+  responsable Utilisateur      @relation("DemandeResponsable", fields: [responsableId], references: [id], onDelete: Restrict)
+  creePar     Utilisateur?     @relation("DemandeCreePar", fields: [creeParId], references: [id], onDelete: SetNull)
+  tache       Tache?           @relation(fields: [tacheId], references: [id], onDelete: SetNull)
+
+  @@index([responsableId, statut, echeance])
+  @@index([clientId, recueLe])
+  @@index([mandatId])
+  @@index([entiteId, statut, echeance])
+  @@map("demande_client")
 }

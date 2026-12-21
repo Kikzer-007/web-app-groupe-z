@@ -77,6 +77,12 @@ export const MODULES = {
     ordre: 22,
     systeme: false,
   },
+  demandes: {
+    libelle: "Demandes clients",
+    description: "Demandes des clients, échéances de réponse, tâches liées",
+    ordre: 23,
+    systeme: false,
+  },
   finances: {
     libelle: "Finances internes",
     description: "Budgets, honoraires et rentabilité des mandats",
@@ -285,6 +291,13 @@ export const CATALOGUE_PERMISSIONS: Readonly<
     "Tenir les listes de contrôle et marquer une tâche « contrôle requis »",
   ),
   "qualite.exporter": p("qualite", "exporter", "Exporter les contrôles (CSV, Excel)"),
+  "demande.saisir": p("demandes", "creer", "Saisir et suivre les demandes de ses clients"),
+  "demande.consulter_tout": p("demandes", "consulter", "Voir toutes les demandes de ses entités"),
+  "demande.parametrer": p(
+    "demandes",
+    "modifier",
+    "Tenir les catégories de demandes et leurs délais",
+  ),
   "honoraire.saisir": p(
     "finances",
     "creer",
