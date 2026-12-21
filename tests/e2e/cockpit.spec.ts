@@ -243,6 +243,7 @@ test("l'aide à l'affectation propose sans décider : matrice, équipe d'un mand
   await attendreAccueil(page, "Bastien");
   await page.goto("/taches");
   await page.getByRole("link", { name: "Bouclement à préparer (exemple 1)" }).first().click();
+  await page.getByRole("button", { name: "Modifier", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Propositions de responsable" })).toBeVisible();
   await accessible(page);
 });

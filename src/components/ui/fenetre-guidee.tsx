@@ -3,6 +3,14 @@
 import { useId, useRef, useState, type ReactNode } from "react";
 import { ArrowLeft, ArrowRight, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { BoutonEnvoi } from "@/components/ui/bouton-envoi";
+import {
+  BoutonDeclencheur,
+  CLASSES_DIALOGUE,
+  FermerApresEnvoi,
+  useOuvertureAuChargement,
+  type Declencheur,
+} from "@/components/ui/fenetre";
 import { cn } from "@/lib/utils";
 
 export type EtapeGuidee = {
@@ -16,36 +24,49 @@ export type EtapeGuidee = {
  * à la fois, avec la progression visible. Tous les champs restent dans le même
  * formulaire (envoyé d'un coup à l'action serveur) ; « Continuer » vérifie les
  * champs de l'étape avant d'avancer. Fenêtre native (<dialog>) : Échap ferme,
- * le focus reste dedans.
+ * le focus reste dedans ; elle se ferme à la fin de l'envoi.
  */
 export function FenetreGuidee({
   libelleOuvrir,
   iconeOuvrir,
+  declencheur,
   titre,
   etapes,
   action,
   cache,
   libelleValider,
+  libelleEnCours,
   varianteOuvrir = "outline",
+  couleur = "var(--module-clients)",
+  ouvrirAuChargement,
 }: {
-  libelleOuvrir: string;
+  libelleOuvrir?: string;
   iconeOuvrir?: ReactNode;
+  /** Remplace libelleOuvrir / iconeOuvrir / varianteOuvrir. */
+  declencheur?: Declencheur;
   titre: string;
   etapes: EtapeGuidee[];
   action: (formData: FormData) => void | Promise<void>;
   /** Champs cachés (identifiants) envoyés avec le formulaire. */
   cache?: ReactNode;
   libelleValider: string;
+  libelleEnCours?: string;
   varianteOuvrir?: "outline" | "default";
+  /** Couleur du module (barre de progression), en valeur CSS. */
+  couleur?: string;
+  ouvrirAuChargement?: boolean;
 }) {
   const id = useId();
   const fenetre = useRef<HTMLDialogElement>(null);
   const corps = useRef<HTMLDivElement>(null);
+  const formulaire = useRef<HTMLFormElement>(null);
   const [pas, setPas] = useState(0);
   const dernier = pas === etapes.length - 1;
+  useOuvertureAuChargement(fenetre, ouvrirAuChargement);
 
   function ouvrir() {
     setPas(0);
+    formulaire.current?.reset();
     fenetre.current?.showModal();
   }
   function fermer() {
@@ -59,54 +80,64 @@ export function FenetreGuidee({
     return [...(champs ?? [])].every((c) => c.reportValidity());
   }
 
+  const leDeclencheur: Declencheur = declencheur ?? {
+    libelle: libelleOuvrir ?? titre,
+    icone: iconeOuvrir,
+    variante: varianteOuvrir,
+  };
+
   return (
     <>
-      <Button type="button" variant={varianteOuvrir} onClick={ouvrir}>
-        {iconeOuvrir}
-        {libelleOuvrir}
-      </Button>
+      <BoutonDeclencheur declencheur={leDeclencheur} onClick={ouvrir} />
       <dialog
         ref={fenetre}
         aria-labelledby={`${id}-titre`}
-        className="m-auto w-[min(36rem,calc(100vw-2rem))] rounded-3xl bg-white p-0 shadow-2xl backdrop:bg-black/40 backdrop:backdrop-blur-[2px]"
+        className={cn(CLASSES_DIALOGUE, "w-[min(36rem,calc(100vw-2rem))]")}
       >
-        <form action={action} className="space-y-6 p-7">
+        <form ref={formulaire} action={action} className="flex min-h-0 flex-col">
           {cache}
-          <div className="flex items-start justify-between gap-4">
-            <div>
-              <p className="text-sm font-medium text-(--module-clients)">
-                Étape {pas + 1} sur {etapes.length}
-              </p>
-              <h2 id={`${id}-titre`} className="mt-1 text-xl">
-                {titre} · {etapes[pas]!.titre}
-              </h2>
-              {etapes[pas]!.explication ? (
-                <p className="text-muted-foreground mt-1 text-sm">{etapes[pas]!.explication}</p>
-              ) : null}
+          <FermerApresEnvoi fermer={fermer} />
+          <div className="space-y-5 px-7 pt-7">
+            <div className="flex items-start justify-between gap-4">
+              <div>
+                <p className="text-muted-foreground text-sm font-medium">
+                  Étape {pas + 1} sur {etapes.length}
+                </p>
+                <h2 id={`${id}-titre`} className="mt-1 text-xl">
+                  {titre} · {etapes[pas]!.titre}
+                </h2>
+                {etapes[pas]!.explication ? (
+                  <p className="text-muted-foreground mt-1 text-sm">{etapes[pas]!.explication}</p>
+                ) : null}
+              </div>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                onClick={fermer}
+                aria-label="Fermer"
+              >
+                <X aria-hidden="true" />
+              </Button>
             </div>
-            <Button type="button" variant="ghost" size="icon" onClick={fermer} aria-label="Fermer">
-              <X aria-hidden="true" />
-            </Button>
+            <div className="flex gap-1.5" aria-hidden="true">
+              {etapes.map((e, i) => (
+                <span
+                  key={e.titre}
+                  className={cn("h-1.5 flex-1 rounded-full", i <= pas ? "" : "bg-muted")}
+                  style={i <= pas ? { backgroundColor: couleur } : undefined}
+                />
+              ))}
+            </div>
           </div>
-          <div className="flex gap-1.5" aria-hidden="true">
-            {etapes.map((e, i) => (
-              <span
-                key={e.titre}
-                className={cn(
-                  "h-1.5 flex-1 rounded-full",
-                  i <= pas ? "bg-(--module-clients)" : "bg-muted",
-                )}
-              />
-            ))}
-          </div>
-          <div ref={corps}>
+          <div ref={corps} className="min-h-0 overflow-y-auto px-7 py-6">
             {etapes.map((e, i) => (
               <div key={e.titre} data-etape={i} hidden={i !== pas} className="space-y-4">
                 {e.contenu}
               </div>
             ))}
           </div>
-          <div className="flex items-center justify-between gap-3">
+          <div className="border-border flex items-center justify-between gap-3 border-t px-7 py-4">
             {pas === 0 ? (
               <Button type="button" variant="outline" onClick={fermer}>
                 Annuler
@@ -120,18 +151,13 @@ export function FenetreGuidee({
             {/* Clés distinctes : sans elles, React réutiliserait le bouton « Continuer »
                 devenu « submit » pendant le clic, et le formulaire partirait trop tôt. */}
             {dernier ? (
-              <Button
-                key="valider"
-                type="submit"
-                className="bg-(--module-clients) hover:bg-(--module-clients)"
-              >
+              <BoutonEnvoi key="valider" libelleEnCours={libelleEnCours}>
                 {libelleValider}
-              </Button>
+              </BoutonEnvoi>
             ) : (
               <Button
                 key="continuer"
                 type="button"
-                className="bg-(--module-clients) hover:bg-(--module-clients)"
                 onClick={() => {
                   if (etapeValide()) setPas(pas + 1);
                 }}

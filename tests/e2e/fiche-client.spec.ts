@@ -57,35 +57,56 @@ test("un courtier consulte une fiche : onglets de ses entités seulement, lien, 
   const numeroAutre = (await deuxieme.getByRole("cell").first().textContent())?.trim() ?? "";
   const nomAutre = (await deuxieme.getByRole("link").textContent())?.trim() ?? "";
   await page.goto(url);
-  await page.getByLabel("Type de lien").selectOption("representant");
-  await page.getByLabel("N° groupe de l'autre client").fill(numeroAutre);
-  await page.getByLabel("Précision").fill("Mandat e2e");
-  await page.getByRole("button", { name: "Ajouter le lien" }).click();
+  // Fenêtre « Lier un client » : l'autre client se cherche (ici par son numéro).
+  await page.getByRole("button", { name: "Lier un client" }).click();
+  let fenetreLien = page.getByRole("dialog", { name: "Lier un client" });
+  await fenetreLien.getByLabel("Chercher l'autre client").fill(numeroAutre);
+  await fenetreLien.getByRole("button", { name: "Chercher" }).click();
+  await page.waitForURL(/lien=/);
+  // La page revient avec la fenêtre rouverte et le client trouvé.
+  fenetreLien = page.getByRole("dialog", { name: "Lier un client" });
+  await expect(fenetreLien.getByRole("radio", { name: nomAutre })).toBeChecked();
+  await fenetreLien.getByLabel("Type de lien").selectOption("representant");
+  await fenetreLien.getByLabel("Précision").fill("Mandat e2e");
+  await fenetreLien.getByRole("button", { name: "Ajouter le lien" }).click();
   await expect(page.getByRole("status")).toHaveText("Lien ajouté.");
   const liens = page.getByRole("list", { name: "Liens entre clients" });
   await expect(liens).toContainText(nomAutre);
   await expect(liens).toContainText("Mandat e2e");
-  // Le même lien une seconde fois est refusé.
-  await page.getByLabel("Type de lien").selectOption("representant");
-  await page.getByLabel("N° groupe de l'autre client").fill(numeroAutre);
-  await page.getByRole("button", { name: "Ajouter le lien" }).click();
+  // Le même lien une seconde fois (n° groupe saisi directement) est refusé.
+  await page.getByRole("button", { name: "Lier un client" }).click();
+  fenetreLien = page.getByRole("dialog", { name: "Lier un client" });
+  await fenetreLien.getByLabel("Type de lien").selectOption("representant");
+  await fenetreLien.getByLabel("Ou son n° groupe").fill(numeroAutre);
+  await fenetreLien.getByRole("button", { name: "Ajouter le lien" }).click();
   await expect(page.getByText("Ce lien existe déjà.")).toBeVisible();
+  // Retrait confirmé dans une petite fenêtre.
   await liens
     .getByRole("button", { name: /Retirer le lien avec/ })
     .first()
     .click();
+  await page
+    .getByRole("alertdialog", { name: "Retirer ce lien ?" })
+    .getByRole("button", { name: "Retirer le lien" })
+    .click();
   await expect(page.getByRole("status")).toHaveText("Lien supprimé.");
 
-  // Identifiant externe saisi, visible dans l'en-tête, puis retiré.
+  // Identifiant externe saisi (fenêtre « Identifiant »), visible dans l'en-tête, puis retiré.
   const identifiant = `E2E-${Date.now()}`;
-  await page.getByLabel("Système").selectOption("zammad");
-  await page.getByLabel("Identifiant", { exact: true }).fill(identifiant);
-  await page.getByRole("button", { name: "Ajouter l'identifiant" }).click();
+  await page.getByRole("button", { name: "Identifiant", exact: true }).click();
+  const fenetreIdentifiant = page.getByRole("dialog", { name: "Ajouter un identifiant externe" });
+  await fenetreIdentifiant.getByLabel("Système").selectOption("zammad");
+  await fenetreIdentifiant.getByLabel("Identifiant", { exact: true }).fill(identifiant);
+  await fenetreIdentifiant.getByRole("button", { name: "Ajouter l'identifiant" }).click();
   await expect(page.getByRole("status")).toHaveText("Identifiant ajouté.");
   await expect(
     page.getByRole("list", { name: "Identifiants externes", exact: true }),
   ).toContainText(`Zammad ${identifiant}`);
   await page.getByRole("button", { name: `Retirer l'identifiant ${identifiant}` }).click();
+  await page
+    .getByRole("alertdialog", { name: "Retirer cet identifiant ?" })
+    .getByRole("button", { name: "Retirer l'identifiant" })
+    .click();
   await expect(page.getByRole("status")).toHaveText("Identifiant supprimé.");
 
   // Modification des coordonnées, puis trace dans l'historique.

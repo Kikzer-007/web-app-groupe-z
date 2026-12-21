@@ -1,28 +1,27 @@
-import Link from "next/link";
 import { CircleCheck, TriangleAlert } from "lucide-react";
+import { LienModifierMandat } from "@/components/mandats/lien-modifier-mandat";
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { LIBELLES_A_COMPLETER, type InfoACompleter } from "@/lib/mandats/portefeuille";
 
-/** Les informations suivies, dans l'ordre, avec le champ du formulaire où les saisir. */
-const INFOS: readonly { code: InfoACompleter; question: string; champ: string }[] = [
-  { code: "facturation", question: "Comment le mandat est-il facturé ?", champ: "modeFacturation" },
+/** Les informations suivies, dans l'ordre, avec la question à se poser. */
+const INFOS: readonly { code: InfoACompleter; question: string }[] = [
+  { code: "facturation", question: "Comment le mandat est-il facturé ?" },
   {
     code: "tva",
     question: "Le client est-il assujetti, et selon quelle méthode ?",
-    champ: "tvaAssujetti",
   },
   {
     code: "logiciels",
     question: "Le logiciel du client ou celui que nous utilisons.",
-    champ: "logicielClient",
   },
-  { code: "assurances", question: "Qui gère les assurances du client ?", champ: "assurances" },
+  { code: "assurances", question: "Qui gère les assurances du client ?" },
 ];
 
 /**
  * Complétude du mandat (refonte UX) : un anneau « 3/4 » et, pour chaque
- * information manquante, la question à se poser et un bouton vers le champ.
+ * information manquante, la question à se poser et un bouton qui ouvre la
+ * fenêtre de modification.
  */
 export function CompletudeMandat({
   mandatId,
@@ -82,16 +81,12 @@ export function CompletudeMandat({
                     <span className="text-muted-foreground">{i.question}</span>
                   </span>
                   {peutModifier ? (
-                    <Link
-                      href={`/mandats/${mandatId}?onglet=apercu#${i.champ}`}
-                      className={buttonVariants({
-                        size: "sm",
-                        className:
-                          "bg-(--module-mandats) hover:bg-(--module-mandats) hover:opacity-90",
-                      })}
+                    <LienModifierMandat
+                      mandatId={mandatId}
+                      className={buttonVariants({ size: "sm", variant: "outline" })}
                     >
                       Compléter<span className="sr-only"> : {LIBELLES_A_COMPLETER[i.code]}</span>
-                    </Link>
+                    </LienModifierMandat>
                   ) : null}
                 </li>
               ) : (

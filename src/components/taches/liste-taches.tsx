@@ -1,16 +1,16 @@
 import Link from "next/link";
 import {
   CalendarClock,
-  Circle,
   CircleCheck,
   CircleDashed,
-  CircleDot,
+  CirclePause,
   CircleX,
+  Clock,
   Hourglass,
   Timer,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { ActionsTache } from "./actions-tache";
 import { ENTITES_UI } from "@/lib/auth/libelles";
 import { formaterDate, initiales, nomCollaborateur } from "@/lib/format";
 import { cn } from "@/lib/utils";
@@ -22,15 +22,15 @@ import {
   joursDepuis,
   LIBELLES_PRIORITE,
   LIBELLES_STATUT_TACHE,
-  libelleTransition,
-  transitionsDepuis,
   trierTaches,
 } from "@/lib/taches/regles";
 import type { TacheChargee } from "@/lib/taches/service";
 
 /**
- * Liste de tâches avec boutons de transition (chaque bouton est un formulaire :
- * fonctionne sans JavaScript). Échues en premier, puis par échéance.
+ * Liste de tâches : une action visible par ligne (« Terminer »), les autres
+ * changements de statut dans le menu « ⋯ » (chaque bouton est un formulaire).
+ * Échues en premier, puis par échéance. L'icône de statut n'est pas une case
+ * à cocher : elle ne fait qu'illustrer le statut écrit à côté.
  */
 export function ListeTaches({
   taches,
@@ -69,7 +69,7 @@ export function ListeTaches({
           : null;
         const IconeStatut = ICONES_STATUT[t.statut];
         return (
-          <li key={t.id} className="flex flex-wrap items-start gap-3 py-3.5">
+          <li key={t.id} className="flex items-start gap-3 py-3.5">
             <IconeStatut
               aria-hidden="true"
               className={cn(
@@ -159,27 +159,7 @@ export function ListeTaches({
                 <p className="mt-1.5 text-sm whitespace-pre-line">{t.description}</p>
               ) : null}
             </div>
-            {peutGerer ? (
-              <div className="flex flex-wrap gap-1">
-                {transitionsDepuis(t.statut).map((vers) => (
-                  <form key={vers} action={action}>
-                    <input type="hidden" name="retour" value={retour} />
-                    <input type="hidden" name="tacheId" value={t.id} />
-                    <input type="hidden" name="statut" value={vers} />
-                    <Button
-                      type="submit"
-                      size="sm"
-                      variant={
-                        vers === "terminee" ? "default" : vers === "annulee" ? "ghost" : "outline"
-                      }
-                    >
-                      {libelleTransition(t.statut, vers)}
-                      <span className="sr-only"> la tâche {t.titre}</span>
-                    </Button>
-                  </form>
-                ))}
-              </div>
-            ) : null}
+            {peutGerer ? <ActionsTache tache={t} retour={retour} action={action} /> : null}
           </li>
         );
       })}
@@ -187,10 +167,11 @@ export function ListeTaches({
   );
 }
 
+/** Icônes de statut, choisies pour ne pas ressembler à une case à cocher. */
 const ICONES_STATUT = {
-  a_faire: Circle,
-  en_cours: CircleDot,
-  en_attente: CircleDashed,
+  a_faire: CircleDashed,
+  en_cours: Clock,
+  en_attente: CirclePause,
   attente_client: Hourglass,
   terminee: CircleCheck,
   annulee: CircleX,

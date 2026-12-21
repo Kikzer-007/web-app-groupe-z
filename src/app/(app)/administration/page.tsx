@@ -35,10 +35,16 @@ export default async function PageAdministration() {
   const peutGererFeries = utilisateur.permissions.includes("jour_ferie.gerer");
   const peutGererListes = utilisateur.permissions.includes("qualite.parametrer");
   const peutGererReferentiels = utilisateur.permissions.includes("referentiel.gerer");
+  // Mêmes comptes que la page « Comptes et accès » (D5 : pas de super-administrateur
+  // pour un administrateur ; un super-administrateur n'est jamais « à activer »).
+  const visibles = utilisateur.superAdmin ? {} : { superAdmin: false };
   const [total, enAttente] = await Promise.all([
-    db.utilisateur.count(),
+    db.utilisateur.count({ where: visibles }),
     db.utilisateur.count({
-      where: { OR: [{ actif: false }, { roles: { none: { role: { actif: true } } } }] },
+      where: {
+        superAdmin: false,
+        OR: [{ actif: false }, { roles: { none: { role: { actif: true } } } }],
+      },
     }),
   ]);
   const groupes: { titre: string; tuiles: Tuile[] }[] = [
@@ -48,9 +54,17 @@ export default async function PageAdministration() {
         {
           href: "/administration/utilisateurs",
           icone: <Users />,
-          titre: "Collaborateurs",
-          texte: `${total} compte${total > 1 ? "s" : ""}, ${enAttente} en attente d'activation ou sans rôle. Rôle, activation et permissions individuelles.`,
+          titre: "Comptes et accès",
+          texte: `${total} compte${total > 1 ? "s" : ""}. Rôle, activation et permissions individuelles de chaque collaborateur.`,
           alerte: enAttente > 0,
+          ...(enAttente > 0
+            ? {
+                secondaire: {
+                  href: "/administration/utilisateurs?statut=attente",
+                  libelle: `${enAttente} compte${enAttente > 1 ? "s" : ""} à activer`,
+                },
+              }
+            : {}),
         },
         {
           href: "/administration/acces",
@@ -217,25 +231,35 @@ export default async function PageAdministration() {
               </h2>
               <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3" aria-label={g.titre}>
                 {g.tuiles.map((t) => (
-                  <li key={t.href}>
-                    <Link
-                      href={t.href}
-                      className="group flex h-full gap-4 rounded-2xl bg-white p-5 shadow-[0_1px_2px_rgba(0,0,0,0.04)] ring-1 ring-black/5 transition hover:shadow-md hover:ring-(--m) focus-visible:ring-2 focus-visible:ring-(--ring) focus-visible:outline-none"
-                    >
-                      <PastilleModule module="gestion">{t.icone}</PastilleModule>
-                      <span className="min-w-0 space-y-1">
-                        <span className="font-heading flex items-center gap-2 font-semibold">
-                          {t.titre}
-                          {t.alerte ? (
-                            <span
-                              aria-hidden="true"
-                              className="size-2 rounded-full bg-(--module-taches)"
-                            />
-                          ) : null}
-                        </span>
-                        <span className="text-muted-foreground block text-sm">{t.texte}</span>
-                      </span>
-                    </Link>
+                  <li
+                    key={t.href}
+                    className="relative flex h-full gap-4 rounded-2xl bg-white p-5 shadow-[0_1px_2px_rgba(0,0,0,0.04)] ring-1 ring-black/5 transition focus-within:ring-2 focus-within:ring-(--ring) hover:shadow-md hover:ring-(--m)"
+                  >
+                    <PastilleModule module="gestion">{t.icone}</PastilleModule>
+                    <span className="min-w-0 space-y-1">
+                      {/* Toute la carte est cliquable (lien étiré) ; le lien secondaire passe au-dessus. */}
+                      <Link
+                        href={t.href}
+                        className="font-heading flex items-center gap-2 font-semibold after:absolute after:inset-0 after:rounded-2xl focus-visible:outline-none"
+                      >
+                        {t.titre}
+                        {t.alerte ? (
+                          <span
+                            aria-hidden="true"
+                            className="size-2 rounded-full bg-(--module-taches)"
+                          />
+                        ) : null}
+                      </Link>
+                      <span className="text-muted-foreground block text-sm">{t.texte}</span>
+                      {t.secondaire ? (
+                        <Link
+                          href={t.secondaire.href}
+                          className="relative z-10 inline-block text-sm font-medium underline underline-offset-4"
+                        >
+                          {t.secondaire.libelle}
+                        </Link>
+                      ) : null}
+                    </span>
                   </li>
                 ))}
               </ul>
@@ -246,4 +270,12 @@ export default async function PageAdministration() {
   );
 }
 
-type Tuile = { href: string; icone: ReactNode; titre: string; texte: string; alerte?: boolean };
+type Tuile = {
+  href: string;
+  icone: ReactNode;
+  titre: string;
+  texte: string;
+  alerte?: boolean;
+  /** Lien secondaire dans la carte (ex. « 2 comptes à activer »). */
+  secondaire?: { href: string; libelle: string };
+};

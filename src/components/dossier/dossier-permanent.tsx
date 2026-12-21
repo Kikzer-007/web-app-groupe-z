@@ -10,6 +10,7 @@ import {
   MessageSquareText,
   Minus,
   Paperclip,
+  Plus,
   Send,
   Trash,
   TriangleExclamationPoint,
@@ -18,7 +19,9 @@ import {
 } from "lucide-react";
 import type { TypeAffiliation } from "@/generated/prisma/enums";
 import { LienPicto } from "@/components/acces/liste-acces";
+import { BoutonEnvoi } from "@/components/ui/bouton-envoi";
 import { Button } from "@/components/ui/button";
+import { Fenetre } from "@/components/ui/fenetre";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
@@ -341,13 +344,25 @@ function AssurancesSociales({
         </ul>
       )}
       {peutGerer ? (
-        <LigneRepliable
-          className="border-border mt-1 border-t pt-1.5"
-          icone="plus"
-          libelleModifier="Ajouter une assurance"
-          contenu={<span className="text-muted-foreground text-xs">Ajouter une assurance</span>}
-          edition={<FormulaireAffiliation clientId={clientId} action={actions.enregistrer} />}
-        />
+        <div className="border-border mt-2 border-t pt-2">
+          <Fenetre
+            declencheur={{
+              libelle: "Ajouter une assurance",
+              icone: <Plus aria-hidden="true" />,
+              variante: "ghost",
+              taille: "sm",
+            }}
+            titre="Ajouter une assurance"
+            description="Assurance sociale du client : assureur, numéros, taux."
+            action={actions.enregistrer}
+            cache={<input type="hidden" name="clientId" value={clientId} />}
+            libelleValider="Ajouter l'assurance"
+            libelleEnCours="Ajout…"
+            large
+          >
+            <ChampsAffiliation />
+          </Fenetre>
+        </div>
       ) : null}
     </Bloc>
   );
@@ -426,9 +441,25 @@ function FormulaireAffiliation({
   action,
 }: {
   clientId: string;
-  affiliation?: AffiliationChargee;
+  affiliation: AffiliationChargee;
   action: Action;
 }) {
+  return (
+    <form action={action} className="space-y-2" aria-label="Modifier l'assurance">
+      <input type="hidden" name="clientId" value={clientId} />
+      <input type="hidden" name="id" value={affiliation.id} />
+      <ChampsAffiliation affiliation={affiliation} />
+      <div className="flex justify-end">
+        <BoutonEnvoi size="sm" libelleEnCours="Enregistrement…">
+          Enregistrer
+        </BoutonEnvoi>
+      </div>
+    </form>
+  );
+}
+
+/** Champs d'une assurance sociale (modification sous la ligne, ajout en fenêtre). */
+function ChampsAffiliation({ affiliation }: { affiliation?: AffiliationChargee }) {
   const p = affiliation ? `affiliation-${affiliation.id}` : "affiliation-nouvelle";
   const taux = (v: string | null | undefined) => (v ? v.replace(".", ",") : "");
   const champ = (
@@ -446,13 +477,7 @@ function FormulaireAffiliation({
     </div>
   );
   return (
-    <form
-      action={action}
-      className="grid gap-2 sm:grid-cols-3"
-      aria-label={affiliation ? "Modifier l'assurance" : "Ajouter une assurance"}
-    >
-      <input type="hidden" name="clientId" value={clientId} />
-      {affiliation ? <input type="hidden" name="id" value={affiliation.id} /> : null}
+    <div className="grid gap-2 sm:grid-cols-3">
       <div className="space-y-1">
         <Label htmlFor={`${p}-type`} className="text-xs">
           Type
@@ -521,12 +546,7 @@ function FormulaireAffiliation({
         true,
       )}
       {champ("remarque", "Remarque", affiliation?.remarque, { maxLength: 500 })}
-      <div className="flex justify-end sm:col-span-3">
-        <Button type="submit" size="sm">
-          {affiliation ? "Enregistrer" : "Ajouter"}
-        </Button>
-      </div>
-    </form>
+    </div>
   );
 }
 

@@ -3,9 +3,25 @@ import Link from "next/link";
 import { libellePeriode } from "@/lib/processus/regles";
 import { notFound } from "next/navigation";
 import { z } from "zod";
-import { Hourglass, Link2, ListChecks, MessageSquare, Trash2, Unlink } from "lucide-react";
+import {
+  Check,
+  CornerDownRight,
+  Hourglass,
+  Link2,
+  ListChecks,
+  MessageSquare,
+  Pencil,
+  Plus,
+  Trash2,
+  Unlink,
+} from "lucide-react";
 import { lireRetours, Retours } from "@/components/administration/retours";
+import { AnnulerTache, ChampsStatut } from "@/components/taches/actions-tache";
+import { BandeauEtapeTache } from "@/components/taches/bandeau-etape-tache";
+import { FormulaireTache } from "@/components/taches/formulaire-tache";
 import { TempsTache } from "@/components/temps/temps-tache";
+import { BoutonEnvoi } from "@/components/ui/bouton-envoi";
+import { Fenetre } from "@/components/ui/fenetre";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -57,6 +73,7 @@ import {
   enregistrerControleAction,
   traiterAnomalieAction,
   commenterTacheAction,
+  creerTacheAction,
   modifierCommentaireAction,
   modifierTacheAction,
   retirerDependanceAction,
@@ -199,6 +216,42 @@ export default async function PageTache({ params, searchParams }: Props) {
     tout: utilisateur.permissions.includes("qualite.consulter"),
   };
   const terminaisonBloquee = qualite.controle !== null && qualite.controle.etat !== "valide";
+  const transitions = transitionsDepuis(tache.statut);
+  const estResponsable = tache.responsableId === utilisateur.id;
+  // Bandeau « Prochaine étape » : remplace le bouton « Terminer » grisé tant
+  // que le contrôle à quatre yeux n'est pas validé.
+  const etapeControle =
+    terminaisonBloquee && !close && qualite.controle
+      ? qualite.controle.etat === "demande"
+        ? qualite.controle.peutControler
+          ? {
+              titre: "contrôler la tâche",
+              detail:
+                "Répondez à chaque point dans l'encart « Contrôle », puis validez ou renvoyez à corriger.",
+              demander: false,
+            }
+          : {
+              titre: "attendre le contrôle",
+              detail:
+                "Une autre personne vérifie le travail. La tâche pourra être terminée après sa validation.",
+              demander: false,
+            }
+        : estResponsable
+          ? {
+              titre:
+                qualite.controle.etat === "a_corriger"
+                  ? "corriger, puis redemander le contrôle"
+                  : "demander le contrôle",
+              detail:
+                "Quand le travail est prêt, une autre personne le vérifie ; vous pourrez ensuite terminer la tâche.",
+              demander: true,
+            }
+          : {
+              titre: "attendre la demande de contrôle",
+              detail: `${nomCollaborateur(tache.responsable)} demande le contrôle quand le travail est prêt ; la tâche se termine après sa validation.`,
+              demander: false,
+            }
+      : null;
 
   const maintenant = new Date();
   const aujourdhui = aujourdhuiUtc(maintenant);
@@ -245,35 +298,198 @@ export default async function PageTache({ params, searchParams }: Props) {
             </p>
           </div>
         </div>
-        {transitionsDepuis(tache.statut).length > 0 ? (
-          <div className="flex flex-wrap gap-2" aria-label="Changer le statut" role="group">
-            {transitionsDepuis(tache.statut).map((vers) => (
+        {etapeControle ? (
+          <BandeauEtapeTache
+            titre={etapeControle.titre}
+            detail={etapeControle.detail}
+            action={
+              etapeControle.demander ? (
+                <form action={demanderControleAction}>
+                  <input type="hidden" name="retour" value={chemin} />
+                  <input type="hidden" name="tacheId" value={tache.id} />
+                  <BoutonEnvoi libelleEnCours="Demande…">Demander le contrôle</BoutonEnvoi>
+                </form>
+              ) : undefined
+            }
+          />
+        ) : null}
+        <div
+          className="flex flex-wrap items-center gap-2"
+          aria-label="Actions sur la tâche"
+          role="group"
+        >
+          {transitions.includes("terminee") && !terminaisonBloquee ? (
+            <form action={changerStatutTacheAction}>
+              <ChampsStatut tache={tache} retour={chemin} vers="terminee" />
+              <BoutonEnvoi libelleEnCours="Terminer…">
+                <Check aria-hidden="true" />
+                Terminer
+              </BoutonEnvoi>
+            </form>
+          ) : null}
+          {transitions
+            .filter((vers) => vers !== "terminee" && vers !== "annulee")
+            .map((vers) => (
               <form key={vers} action={changerStatutTacheAction}>
-                <input type="hidden" name="retour" value={chemin} />
-                <input type="hidden" name="tacheId" value={tache.id} />
-                <input type="hidden" name="statut" value={vers} />
-                <Button
-                  type="submit"
-                  variant={
-                    vers === "terminee" ? "default" : vers === "annulee" ? "ghost" : "outline"
-                  }
-                  disabled={vers === "terminee" && terminaisonBloquee}
-                  aria-describedby={
-                    vers === "terminee" && terminaisonBloquee ? "terminaison-bloquee" : undefined
-                  }
-                >
-                  {libelleTransition(tache.statut, vers)}
-                </Button>
+                <ChampsStatut tache={tache} retour={chemin} vers={vers} />
+                <BoutonEnvoi variant="outline">{libelleTransition(tache.statut, vers)}</BoutonEnvoi>
               </form>
             ))}
-          </div>
-        ) : null}
-        {terminaisonBloquee && !close ? (
-          <p id="terminaison-bloquee" className="bg-muted rounded-lg px-3 py-2 text-sm">
-            Contrôle à quatre yeux requis : la tâche se termine après un contrôle validé par une
-            autre personne.
-          </p>
-        ) : null}
+          <Fenetre
+            declencheur={{
+              libelle: "Modifier",
+              icone: <Pencil aria-hidden="true" />,
+              variante: "outline",
+            }}
+            titre="Modifier la tâche"
+            description="Le nouveau responsable retrouve la tâche dans ses tâches ; vous la voyez dans « Confiées à d'autres » si vous l'avez créée."
+            action={modifierTacheAction}
+            cache={
+              <>
+                <input type="hidden" name="retour" value={chemin} />
+                <input type="hidden" name="tacheId" value={tache.id} />
+              </>
+            }
+            libelleValider="Enregistrer"
+            libelleEnCours="Enregistrement…"
+            ouvrirAuChargement={Boolean(propose)}
+            large
+          >
+            <div className="grid gap-4 md:grid-cols-2">
+              <Champ id="modif-titre" libelle="Titre" className="md:col-span-2">
+                <Input
+                  id="modif-titre"
+                  name="titre"
+                  defaultValue={tache.titre}
+                  required
+                  maxLength={200}
+                />
+              </Champ>
+              <Champ id="modif-responsable" libelle="Responsable">
+                <NativeSelect
+                  // Remonté quand « Proposer » change la présélection (navigation sur la même page).
+                  key={propose ?? "aucun"}
+                  id="modif-responsable"
+                  name="responsableId"
+                  defaultValue={
+                    propose && responsables.some((c) => c.id === propose)
+                      ? propose
+                      : tache.responsableId
+                  }
+                  className="w-full"
+                >
+                  {responsables.map((c) => (
+                    <NativeSelectOption key={c.id} value={c.id}>
+                      {c.prenom} {c.nom}
+                    </NativeSelectOption>
+                  ))}
+                </NativeSelect>
+              </Champ>
+              <Champ id="modif-priorite" libelle="Priorité">
+                <NativeSelect
+                  id="modif-priorite"
+                  name="priorite"
+                  defaultValue={tache.priorite}
+                  className="w-full"
+                >
+                  {PRIORITES.map((p) => (
+                    <NativeSelectOption key={p} value={p}>
+                      {LIBELLES_PRIORITE[p]}
+                    </NativeSelectOption>
+                  ))}
+                </NativeSelect>
+              </Champ>
+              <Champ id="modif-echeance" libelle="Échéance">
+                <Input
+                  id="modif-echeance"
+                  name="echeance"
+                  type="date"
+                  defaultValue={jour(tache.echeance)}
+                />
+              </Champ>
+              <Champ
+                id="modif-duree"
+                libelle="Durée prévue (heures)"
+                aide="Au quart d'heure : 0,25, 1,5 ou 1:30."
+              >
+                <Input
+                  id="modif-duree"
+                  name="dureePrevue"
+                  inputMode="decimal"
+                  aria-describedby="modif-duree-aide"
+                  defaultValue={
+                    tache.dureePrevueMinutes ? dureeEnHeures(tache.dureePrevueMinutes) : ""
+                  }
+                />
+              </Champ>
+              <Champ
+                id="modif-delai"
+                libelle="Délai au déblocage (jours ouvrables)"
+                aide="Quand la dernière tâche bloquante se termine, l'échéance devient ce nombre de jours ouvrables plus tard."
+                className="md:col-span-2"
+              >
+                <Input
+                  id="modif-delai"
+                  name="delaiDeblocage"
+                  type="number"
+                  min={0}
+                  max={365}
+                  aria-describedby="modif-delai-aide"
+                  defaultValue={tache.delaiDeblocageJours ?? ""}
+                />
+              </Champ>
+              <Champ id="modif-description" libelle="Description" className="md:col-span-2">
+                <Textarea
+                  id="modif-description"
+                  name="description"
+                  rows={3}
+                  maxLength={5000}
+                  defaultValue={tache.description ?? ""}
+                />
+              </Champ>
+            </div>
+            {affectation ? (
+              <Propositions
+                id="propositions-responsable"
+                titre="Propositions de responsable"
+                candidats={affectation.candidats}
+                sansPrestation={affectation.sansPrestation}
+                lien={(uid) => `${chemin}?propose=${uid}`}
+              />
+            ) : null}
+          </Fenetre>
+          <FormulaireTache
+            action={creerTacheAction}
+            retour={chemin}
+            prefixe="suite"
+            titre="Créer une suite"
+            declencheur={{
+              libelle: "Créer une suite",
+              icone: <CornerDownRight aria-hidden="true" />,
+              variante: "outline",
+            }}
+            clientId={tache.client?.id}
+            clientLibelle={
+              tache.client ? `${tache.client.nom} (${tache.client.numeroGroupe})` : undefined
+            }
+            entites={utilisateur.entites}
+            entiteParDefaut={
+              tache.entite && utilisateur.entites.includes(tache.entite.code)
+                ? tache.entite.code
+                : ""
+            }
+            collaborateurs={responsables}
+            responsableParDefaut={tache.responsableId}
+          />
+          {transitions.includes("annulee") ? (
+            <AnnulerTache
+              tache={tache}
+              retour={chemin}
+              action={changerStatutTacheAction}
+              taille="default"
+            />
+          ) : null}
+        </div>
         {tache.statut === "en_attente" ? (
           <p className="bg-muted rounded-lg px-3 py-2 text-sm">
             En attente de {bloquantesOuvertes.length} tâche
@@ -429,132 +645,10 @@ export default async function PageTache({ params, searchParams }: Props) {
                   maxLength={5000}
                   required
                 />
-                <Button type="submit">Commenter</Button>
+                <BoutonEnvoi variant="outline" libelleEnCours="Envoi…">
+                  Commenter
+                </BoutonEnvoi>
               </form>
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardHeader>
-              <CardTitle>Modifier ou réassigner</CardTitle>
-              <CardDescription>
-                Le nouveau responsable retrouve la tâche dans ses tâches ; vous la voyez dans «
-                Confiées à d&apos;autres » si vous l&apos;avez créée.
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
-              <form
-                action={modifierTacheAction}
-                className="grid gap-4 md:grid-cols-2"
-                aria-label="Modifier la tâche"
-              >
-                <input type="hidden" name="retour" value={chemin} />
-                <input type="hidden" name="tacheId" value={tache.id} />
-                <Champ id="modif-titre" libelle="Titre" className="md:col-span-2">
-                  <Input
-                    id="modif-titre"
-                    name="titre"
-                    defaultValue={tache.titre}
-                    required
-                    maxLength={200}
-                  />
-                </Champ>
-                <Champ id="modif-responsable" libelle="Responsable">
-                  <NativeSelect
-                    // Remonté quand « Proposer » change la présélection (navigation sur la même page).
-                    key={propose ?? "aucun"}
-                    id="modif-responsable"
-                    name="responsableId"
-                    defaultValue={
-                      propose && responsables.some((c) => c.id === propose)
-                        ? propose
-                        : tache.responsableId
-                    }
-                    className="w-full"
-                  >
-                    {responsables.map((c) => (
-                      <NativeSelectOption key={c.id} value={c.id}>
-                        {c.prenom} {c.nom}
-                      </NativeSelectOption>
-                    ))}
-                  </NativeSelect>
-                </Champ>
-                <Champ id="modif-priorite" libelle="Priorité">
-                  <NativeSelect
-                    id="modif-priorite"
-                    name="priorite"
-                    defaultValue={tache.priorite}
-                    className="w-full"
-                  >
-                    {PRIORITES.map((p) => (
-                      <NativeSelectOption key={p} value={p}>
-                        {LIBELLES_PRIORITE[p]}
-                      </NativeSelectOption>
-                    ))}
-                  </NativeSelect>
-                </Champ>
-                <Champ id="modif-echeance" libelle="Échéance">
-                  <Input
-                    id="modif-echeance"
-                    name="echeance"
-                    type="date"
-                    defaultValue={jour(tache.echeance)}
-                  />
-                </Champ>
-                <Champ
-                  id="modif-duree"
-                  libelle="Durée prévue (heures)"
-                  aide="Au quart d'heure : 0,25, 1,5 ou 1:30."
-                >
-                  <Input
-                    id="modif-duree"
-                    name="dureePrevue"
-                    inputMode="decimal"
-                    aria-describedby="modif-duree-aide"
-                    defaultValue={
-                      tache.dureePrevueMinutes ? dureeEnHeures(tache.dureePrevueMinutes) : ""
-                    }
-                  />
-                </Champ>
-                <Champ
-                  id="modif-delai"
-                  libelle="Délai au déblocage (jours ouvrables)"
-                  aide="Quand la dernière tâche bloquante se termine, l'échéance devient ce nombre de jours ouvrables plus tard."
-                >
-                  <Input
-                    id="modif-delai"
-                    name="delaiDeblocage"
-                    type="number"
-                    min={0}
-                    max={365}
-                    aria-describedby="modif-delai-aide"
-                    defaultValue={tache.delaiDeblocageJours ?? ""}
-                  />
-                </Champ>
-                <Champ id="modif-description" libelle="Description" className="md:col-span-2">
-                  <Textarea
-                    id="modif-description"
-                    name="description"
-                    rows={3}
-                    maxLength={5000}
-                    defaultValue={tache.description ?? ""}
-                  />
-                </Champ>
-                <div>
-                  <Button type="submit">Enregistrer</Button>
-                </div>
-              </form>
-              {affectation ? (
-                <div className="mt-4">
-                  <Propositions
-                    id="propositions-responsable"
-                    titre="Propositions de responsable"
-                    candidats={affectation.candidats}
-                    sansPrestation={affectation.sansPrestation}
-                    lien={(uid) => `${chemin}?propose=${uid}#modif-responsable`}
-                  />
-                </div>
-              ) : null}
             </CardContent>
           </Card>
         </div>
@@ -572,7 +666,7 @@ export default async function PageTache({ params, searchParams }: Props) {
             tacheId={tache.id}
             chemin={chemin}
             controle={qualite.controle}
-            estResponsable={tache.responsableId === utilisateur.id}
+            estResponsable={estResponsable}
             close={close}
             reglage={qualite.reglage}
             traiter={traiter}
@@ -632,31 +726,45 @@ export default async function PageTache({ params, searchParams }: Props) {
                   </ul>
                 )}
                 {!close && possibles.length > 0 ? (
-                  <form action={ajouterDependanceAction} className="space-y-2 pt-1">
-                    <input type="hidden" name="retour" value={chemin} />
-                    <input type="hidden" name="tacheId" value={tache.id} />
-                    <Label htmlFor="bloquee-par">Ajouter une tâche bloquante</Label>
-                    <NativeSelect
-                      id="bloquee-par"
-                      name="bloqueeParId"
-                      defaultValue=""
-                      className="w-full"
-                      required
-                    >
-                      <NativeSelectOption value="" disabled>
-                        Choisir une tâche…
-                      </NativeSelectOption>
-                      {possibles.map((p) => (
-                        <NativeSelectOption key={p.id} value={p.id}>
-                          {p.titre}
-                          {p.echeance ? ` (${formaterDate(p.echeance)})` : ""}
+                  <Fenetre
+                    declencheur={{
+                      libelle: "Ajouter une tâche bloquante",
+                      icone: <Plus aria-hidden="true" />,
+                      variante: "outline",
+                      taille: "sm",
+                    }}
+                    titre="Ajouter une tâche bloquante"
+                    description="Cette tâche passe « en attente » jusqu'à la fin de celle que vous choisissez."
+                    action={ajouterDependanceAction}
+                    cache={
+                      <>
+                        <input type="hidden" name="retour" value={chemin} />
+                        <input type="hidden" name="tacheId" value={tache.id} />
+                      </>
+                    }
+                    libelleValider="Ajouter"
+                    libelleEnCours="Ajout…"
+                  >
+                    <Champ id="bloquee-par" libelle="Tâche qui bloque celle-ci">
+                      <NativeSelect
+                        id="bloquee-par"
+                        name="bloqueeParId"
+                        defaultValue=""
+                        className="w-full"
+                        required
+                      >
+                        <NativeSelectOption value="" disabled>
+                          Choisir une tâche…
                         </NativeSelectOption>
-                      ))}
-                    </NativeSelect>
-                    <Button type="submit" size="sm" variant="outline">
-                      Ajouter
-                    </Button>
-                  </form>
+                        {possibles.map((p) => (
+                          <NativeSelectOption key={p.id} value={p.id}>
+                            {p.titre}
+                            {p.echeance ? ` (${formaterDate(p.echeance)})` : ""}
+                          </NativeSelectOption>
+                        ))}
+                      </NativeSelect>
+                    </Champ>
+                  </Fenetre>
                 ) : null}
               </div>
               <div className="space-y-2">

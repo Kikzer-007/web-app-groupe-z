@@ -130,6 +130,32 @@ export async function modifierContactAction(formData: FormData): Promise<void> {
   );
 }
 
+/**
+ * Modification depuis la fenêtre « Modifier » de la fiche (refonte UX) :
+ * coordonnées du contact et rôle pour ce client, dans la même transaction.
+ */
+const schemaModificationFiche = schemaModificationContact.extend({
+  lienId: schemaRoleLien.shape.lienId,
+  role: schemaRoleLien.shape.role,
+});
+
+export async function modifierContactFicheAction(formData: FormData): Promise<void> {
+  await executer(
+    formData,
+    schemaModificationFiche,
+    async (tx, { clientId, contactId, lienId, role, ...champs }) => {
+      exigerUneLigne(
+        await tx.contactClient.updateMany({
+          where: { id: lienId, clientId, contactId },
+          data: { role },
+        }),
+      );
+      exigerUneLigne(await tx.contact.updateMany({ where: { id: contactId }, data: champs }));
+    },
+    "Contact modifié.",
+  );
+}
+
 export async function changerRoleContactAction(formData: FormData): Promise<void> {
   await executer(
     formData,

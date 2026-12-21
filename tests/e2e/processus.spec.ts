@@ -47,20 +47,25 @@ test("la direction complète un modèle fictif puis le lance sur un mandat", asy
   await page.goto("/mandats?vue=tous&q=Geisendorf");
   await page.getByRole("link", { name: "Geisendorf et Funk SA" }).first().click();
   await page.waitForURL(/\/mandats\/[0-9a-f-]{36}/);
-  await page.getByRole("link", { name: "Tâches et échéances" }).click();
-  await expect(page.getByText("Aucun processus lancé sur ce mandat.")).toBeVisible();
   await page
+    .getByRole("navigation", { name: "Sections du mandat" })
+    .getByRole("link", { name: "Suivi" })
+    .click();
+  await expect(page.getByText("Aucun processus lancé sur ce mandat.")).toBeVisible();
+  await page.getByRole("button", { name: "Lancer un processus" }).click();
+  const lancement = page.getByRole("dialog", { name: "Lancer un processus" });
+  await lancement
     .getByLabel("Modèle")
     .selectOption({ label: "Décompte TVA trimestriel (exemple) (trimestriel)" });
-  await page.getByRole("button", { name: "Choisir la période" }).click();
-  // Période proposée par défaut : le trimestre en cours.
-  await expect(page.getByLabel("Période")).toHaveValue(/^\d{4}-T[1-4]$/);
-  await page.getByRole("button", { name: "Voir les tâches prévues" }).click();
-  const prevues = page.getByRole("table", { name: "Tâches prévues" });
+  await lancement.getByRole("button", { name: "Choisir la période" }).click();
+  // La fenêtre se rouvre après le choix du modèle ; période par défaut : le trimestre en cours.
+  await expect(lancement.getByLabel("Période")).toHaveValue(/^\d{4}-T[1-4]$/);
+  await lancement.getByRole("button", { name: "Voir les tâches prévues" }).click();
+  const prevues = lancement.getByRole("table", { name: "Tâches prévues" });
   await expect(prevues.getByRole("row")).toHaveCount(5);
   await expect(prevues).toContainText("Classer le décompte (e2e)");
   await accessible(page);
-  await page.getByRole("button", { name: "Lancer le processus" }).click();
+  await lancement.getByRole("button", { name: "Lancer le processus" }).click();
 
   await expect(page.getByRole("status")).toHaveText("Processus lancé : ses tâches sont créées.");
   const lances = page.getByRole("table", { name: "Processus du mandat" });

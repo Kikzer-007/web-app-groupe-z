@@ -109,16 +109,18 @@ test("la fiduciaire crée une échéance avec ses relances, la modifie, puis dem
   // Collecte de pièces sur la fiche : demande liée à l'échéance.
   await page.goto(`${urlFiche}?onglet=pieces`);
   await expect(page.getByText("Aucune pièce demandée.")).toBeVisible();
-  await page.getByLabel("Pièce demandée").fill("Relevés bancaires (e2e)");
-  await page.getByLabel("Catégorie attendue").selectOption("comptable");
-  await page.getByLabel("Attendue pour le").fill(dansJours(20));
-  const optionEcheance = page
+  await page.getByRole("button", { name: "Demander une pièce" }).click();
+  const fenetrePiece = page.getByRole("dialog", { name: "Demander une pièce" });
+  await fenetrePiece.getByLabel("Pièce demandée").fill("Relevés bancaires (e2e)");
+  await fenetrePiece.getByLabel("Catégorie attendue").selectOption("comptable");
+  await fenetrePiece.getByLabel("Attendue pour le").fill(dansJours(20));
+  const optionEcheance = fenetrePiece
     .getByLabel("Échéance liée")
     .locator("option", { hasText: "Décompte TVA (e2e)" });
-  await page
+  await fenetrePiece
     .getByLabel("Échéance liée")
     .selectOption((await optionEcheance.getAttribute("value")) ?? "");
-  await page.getByRole("button", { name: "Demander la pièce" }).click();
+  await fenetrePiece.getByRole("button", { name: "Demander la pièce" }).click();
   await expect(page.getByRole("status")).toHaveText("Pièce demandée.");
   const enCours = page.getByRole("list", { name: "Demandes en cours" });
   await expect(enCours).toContainText("Relevés bancaires (e2e)");
@@ -133,7 +135,8 @@ test("la fiduciaire crée une échéance avec ses relances, la modifie, puis dem
     .getByRole("link", { name: "Documents" })
     .first()
     .click();
-  const depot = page.getByRole("form", { name: "Nouveau document" });
+  await page.getByRole("button", { name: "Déposer un document" }).click();
+  const depot = page.getByRole("dialog", { name: "Déposer un document" });
   await depot.getByLabel("Fichier").setInputFiles({
     name: "Relevés 2026.pdf",
     mimeType: "application/pdf",

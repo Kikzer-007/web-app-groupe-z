@@ -8,6 +8,7 @@ import type { Permission } from "@/lib/authz/permissions";
 import { transactionPour, type DbTransaction } from "@/lib/db";
 import { messageMandat } from "@/lib/mandats/erreurs";
 import {
+  LIBELLES_ROLE_MEMBRE,
   schemaApercuMandat,
   schemaLigneMandat,
   schemaMembreMandat,
@@ -40,7 +41,7 @@ async function executer<T extends z.ZodType<{ mandatId: string }>>(
   permission: Permission,
   onglet: Onglet,
   ecrire: (tx: DbTransaction, saisie: z.infer<T>, acteurId: string) => Promise<unknown>,
-  succes = "Enregistré.",
+  succes = "Modifications enregistrées.",
 ): Promise<never> {
   const brut = lireFormulaire(formData);
   const lu = schema.safeParse(brut);
@@ -52,17 +53,38 @@ async function executer<T extends z.ZodType<{ mandatId: string }>>(
     retour(mandatId, onglet, "erreur", lu.error.issues[0]?.message ?? "Saisie invalide.");
   }
   const saisie = lu.data;
-  const erreur = await avecAutorisation(
+  const resultat = await avecAutorisation(
     permission,
     ({ contexte, utilisateur }) =>
       transactionPour(contexte, (tx) => ecrire(tx, saisie, utilisateur.id)).then(
-        () => null,
-        (e: unknown) => messageMandat(e),
+        // Un texte rendu par l'écriture devient le message de succès (précis : « Prestation « X » ajoutée. »).
+        (r) => ({ cle: "message" as const, texte: typeof r === "string" ? r : succes }),
+        (e: unknown) => ({ cle: "erreur" as const, texte: messageMandat(e) }),
       ),
     `/mandats/${saisie.mandatId}`,
   );
-  retour(saisie.mandatId, onglet, erreur ? "erreur" : "message", erreur ?? succes);
+  retour(saisie.mandatId, onglet, resultat.cle, resultat.texte);
 }
+
+const nomPersonne = (u: { prenom: string; nom: string } | null | undefined) =>
+  u ? `${u.prenom} ${u.nom}` : "La personne";
+
+async function libellePrestation(tx: DbTransaction, prestationId: string): Promise<string> {
+  const p = await tx.prestation.findUnique({
+    where: { id: prestationId },
+    select: { libelle: true },
+  });
+  return p?.libelle ?? "?";
+}
+
+/** Message après un changement de statut, selon le statut atteint. */
+const MESSAGE_STATUT: Readonly<Record<string, string>> = {
+  en_preparation: "Mandat remis en préparation.",
+  actif: "Mandat activé.",
+  suspendu: "Mandat suspendu.",
+  en_resiliation: "Mandat mis en résiliation.",
+  termine: "Mandat terminé.",
+};
 
 /** Une mise à jour que RLS écarte ne lève rien : 0 ligne veut dire refus. */
 function exigerUneLigne({ count }: { count: number }) {
@@ -72,27 +94,33 @@ function exigerUneLigne({ count }: { count: number }) {
 }
 
 export async function enregistrerApercu(formData: FormData): Promise<void> {
-  await executer(formData, schemaApercuMandat, "mandat.modifier", "apercu", async (tx, s, acteur) =>
-    exigerUneLigne(
-      await tx.mandat.updateMany({
-        where: { id: s.mandatId },
-        data: {
-          modeFacturation: s.modeFacturation ?? null,
-          exerciceMoisDebut: s.exerciceMoisDebut,
-          frequenceComptable: s.frequenceComptable ?? null,
-          tvaAssujetti: s.tvaAssujetti ?? null,
-          tvaMethode: s.tvaMethode ?? null,
-          tvaContrePrestations: s.tvaContrePrestations ?? null,
-          tvaPeriodicite: s.tvaPeriodicite ?? null,
-          logicielClient: s.logicielClient ?? null,
-          logicielTenue: s.logicielTenue ?? null,
-          logicielsRemarque: s.logicielsRemarque ?? null,
-          assurances: s.assurances,
-          remarques: s.remarques ?? null,
-          modifieParId: acteur,
-        },
-      }),
-    ),
+  await executer(
+    formData,
+    schemaApercuMandat,
+    "mandat.modifier",
+    "apercu",
+    async (tx, s, acteur) =>
+      exigerUneLigne(
+        await tx.mandat.updateMany({
+          where: { id: s.mandatId },
+          data: {
+            modeFacturation: s.modeFacturation ?? null,
+            exerciceMoisDebut: s.exerciceMoisDebut,
+            frequenceComptable: s.frequenceComptable ?? null,
+            tvaAssujetti: s.tvaAssujetti ?? null,
+            tvaMethode: s.tvaMethode ?? null,
+            tvaContrePrestations: s.tvaContrePrestations ?? null,
+            tvaPeriodicite: s.tvaPeriodicite ?? null,
+            logicielClient: s.logicielClient ?? null,
+            logicielTenue: s.logicielTenue ?? null,
+            logicielsRemarque: s.logicielsRemarque ?? null,
+            assurances: s.assurances,
+            remarques: s.remarques ?? null,
+            modifieParId: acteur,
+          },
+        }),
+      ),
+    "Informations du mandat enregistrées.",
   );
 }
 
@@ -117,21 +145,28 @@ export async function changerStatut(formData: FormData): Promise<void> {
           },
         }),
       ),
-    statut === "termine" ? "Mandat terminé." : "Statut changé.",
+    (typeof statut === "string" ? MESSAGE_STATUT[statut] : undefined) ?? "Statut changé.",
   );
 }
 
 export async function ajouterPrestation(formData: FormData): Promise<void> {
-  await executer(formData, schemaPrestationMandat, "mandat.modifier", "prestations", (tx, s) =>
-    tx.mandatPrestation.create({
-      data: {
-        mandatId: s.mandatId,
-        prestationId: s.prestationId,
-        realisePar: s.realisePar,
-        frequence: s.frequence ?? null,
-        remarque: s.remarque ?? null,
-      },
-    }),
+  await executer(
+    formData,
+    schemaPrestationMandat,
+    "mandat.modifier",
+    "prestations",
+    async (tx, s) => {
+      await tx.mandatPrestation.create({
+        data: {
+          mandatId: s.mandatId,
+          prestationId: s.prestationId,
+          realisePar: s.realisePar,
+          frequence: s.frequence ?? null,
+          remarque: s.remarque ?? null,
+        },
+      });
+      return `Prestation « ${await libellePrestation(tx, s.prestationId)} » ajoutée.`;
+    },
   );
 }
 
@@ -141,7 +176,7 @@ export async function modifierPrestation(formData: FormData): Promise<void> {
     schemaPrestationMandat,
     "mandat.modifier",
     "prestations",
-    async (tx, s) =>
+    async (tx, s) => {
       exigerUneLigne(
         await tx.mandatPrestation.updateMany({
           where: { mandatId: s.mandatId, prestationId: s.prestationId },
@@ -151,44 +186,48 @@ export async function modifierPrestation(formData: FormData): Promise<void> {
             remarque: s.remarque ?? null,
           },
         }),
-      ),
+      );
+      return `Prestation « ${await libellePrestation(tx, s.prestationId)} » modifiée.`;
+    },
   );
 }
 
 export async function retirerPrestation(formData: FormData): Promise<void> {
-  await executer(
-    formData,
-    schemaLigneMandat,
-    "mandat.modifier",
-    "prestations",
-    async (tx, s) =>
-      exigerUneLigne(
-        await tx.mandatPrestation.deleteMany({ where: { id: s.id, mandatId: s.mandatId } }),
-      ),
-    "Prestation retirée.",
-  );
+  await executer(formData, schemaLigneMandat, "mandat.modifier", "prestations", async (tx, s) => {
+    const ligne = await tx.mandatPrestation.findFirst({
+      where: { id: s.id, mandatId: s.mandatId },
+      select: { prestation: { select: { libelle: true } } },
+    });
+    exigerUneLigne(
+      await tx.mandatPrestation.deleteMany({ where: { id: s.id, mandatId: s.mandatId } }),
+    );
+    return ligne
+      ? `Prestation « ${ligne.prestation.libelle} » retirée du mandat.`
+      : "Prestation retirée.";
+  });
 }
 
 export async function ajouterMembre(formData: FormData): Promise<void> {
-  await executer(formData, schemaMembreMandat, "mandat.consulter", "equipe", (tx, s) =>
-    tx.mandatMembre.create({
+  await executer(formData, schemaMembreMandat, "mandat.consulter", "equipe", async (tx, s) => {
+    const membre = await tx.mandatMembre.create({
       data: { mandatId: s.mandatId, utilisateurId: s.utilisateurId, role: s.role },
-    }),
-  );
+      select: { utilisateur: { select: { prenom: true, nom: true } } },
+    });
+    return `${nomPersonne(membre.utilisateur)} rejoint l'équipe (${LIBELLES_ROLE_MEMBRE[s.role].toLowerCase()}).`;
+  });
 }
 
 export async function retirerMembre(formData: FormData): Promise<void> {
-  await executer(
-    formData,
-    schemaLigneMandat,
-    "mandat.consulter",
-    "equipe",
-    async (tx, s) =>
-      exigerUneLigne(
-        await tx.mandatMembre.deleteMany({ where: { id: s.id, mandatId: s.mandatId } }),
-      ),
-    "Membre retiré.",
-  );
+  await executer(formData, schemaLigneMandat, "mandat.consulter", "equipe", async (tx, s) => {
+    const membre = await tx.mandatMembre.findFirst({
+      where: { id: s.id, mandatId: s.mandatId },
+      select: { utilisateur: { select: { prenom: true, nom: true } } },
+    });
+    exigerUneLigne(await tx.mandatMembre.deleteMany({ where: { id: s.id, mandatId: s.mandatId } }));
+    return membre
+      ? `${nomPersonne(membre.utilisateur)} ne fait plus partie de l'équipe.`
+      : "Membre retiré.";
+  });
 }
 
 /**
@@ -205,8 +244,13 @@ export async function designerResponsable(formData: FormData): Promise<void> {
       const actuel = await tx.mandatMembre.findFirst({
         where: { mandatId: s.mandatId, role: "responsable" },
       });
+      const nouveau = await tx.utilisateur.findUnique({
+        where: { id: s.utilisateurId },
+        select: { prenom: true, nom: true },
+      });
+      const message = `${nomPersonne(nouveau)} est maintenant responsable du mandat.`;
       if (actuel?.utilisateurId === s.utilisateurId) {
-        return;
+        return `${nomPersonne(nouveau)} est déjà responsable du mandat.`;
       }
       const dejaMembre = await tx.mandatMembre.findUnique({
         where: { mandatId_utilisateurId: { mandatId: s.mandatId, utilisateurId: s.utilisateurId } },
@@ -224,7 +268,7 @@ export async function designerResponsable(formData: FormData): Promise<void> {
             data: { mandatId: s.mandatId, utilisateurId: s.utilisateurId, role: "responsable" },
           });
         }
-        return;
+        return message;
       }
       // La ligne du responsable change de personne (jamais de mandat sans responsable).
       if (dejaMembre) {
@@ -239,6 +283,7 @@ export async function designerResponsable(formData: FormData): Promise<void> {
       await tx.mandatMembre.create({
         data: { mandatId: s.mandatId, utilisateurId: actuel.utilisateurId, role: "gestionnaire" },
       });
+      return message;
     },
     "Responsable désigné.",
   );

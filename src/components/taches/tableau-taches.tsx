@@ -5,7 +5,8 @@ import { useState, useSyncExternalStore, useTransition, type DragEvent } from "r
 import { CalendarClock, Timer } from "lucide-react";
 import type { TacheStatut } from "@/generated/prisma/enums";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { BoutonEnvoi } from "@/components/ui/bouton-envoi";
+import { AnnulerTache, ChampsStatut } from "./actions-tache";
 import {
   formaterDuree,
   LIBELLES_STATUT_TACHE,
@@ -48,7 +49,9 @@ export function TableauTaches({
   action: Action;
 }) {
   const [enCours, demarrer] = useTransition();
-  const [glissee, setGlissee] = useState<{ id: string; statut: TacheStatut } | null>(null);
+  const [glissee, setGlissee] = useState<{ id: string; statut: TacheStatut; titre: string } | null>(
+    null,
+  );
   const [survolee, setSurvolee] = useState<TacheStatut | null>(null);
   const glisserActif = useSyncExternalStore(
     () => () => {},
@@ -70,6 +73,8 @@ export function TableauTaches({
     fd.set("retour", retour);
     fd.set("tacheId", id);
     fd.set("statut", statut);
+    const titre = e.dataTransfer.getData("text/titre") || glissee?.titre;
+    if (titre) fd.set("titreTache", titre);
     demarrer(() => action(fd));
   };
 
@@ -128,8 +133,9 @@ export function TableauTaches({
                     onDragStart={(e) => {
                       e.dataTransfer.setData("text/tache", carte.id);
                       e.dataTransfer.setData("text/statut", carte.statut);
+                      e.dataTransfer.setData("text/titre", carte.titre);
                       e.dataTransfer.effectAllowed = "move";
-                      setGlissee({ id: carte.id, statut: carte.statut });
+                      setGlissee({ id: carte.id, statut: carte.statut, titre: carte.titre });
                     }}
                     onDragEnd={() => {
                       setGlissee(null);
@@ -225,17 +231,20 @@ function MenuDeplacer({
         <span className="sr-only"> : {carte.titre}</span>
       </summary>
       <div className="mt-2 flex flex-wrap gap-1.5">
-        {cibles.map((statut) => (
-          <form key={statut} action={action}>
-            <input type="hidden" name="retour" value={retour} />
-            <input type="hidden" name="tacheId" value={carte.id} />
-            <input type="hidden" name="statut" value={statut} />
-            <Button type="submit" size="sm" variant={statut === "terminee" ? "default" : "outline"}>
-              {libelleTransition(carte.statut, statut)}
-              <span className="sr-only"> la tâche {carte.titre}</span>
-            </Button>
-          </form>
-        ))}
+        {cibles
+          .filter((statut) => statut !== "annulee")
+          .map((statut) => (
+            <form key={statut} action={action}>
+              <ChampsStatut tache={carte} retour={retour} vers={statut} />
+              <BoutonEnvoi size="sm" variant="outline">
+                {libelleTransition(carte.statut, statut)}
+                <span className="sr-only"> la tâche {carte.titre}</span>
+              </BoutonEnvoi>
+            </form>
+          ))}
+        {cibles.includes("annulee") ? (
+          <AnnulerTache tache={carte} retour={retour} action={action} />
+        ) : null}
       </div>
     </details>
   );

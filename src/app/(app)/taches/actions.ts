@@ -1,6 +1,7 @@
 "use server";
 
 import { redirect } from "next/navigation";
+import type { TacheStatut } from "@/generated/prisma/enums";
 import type { UtilisateurConnecte } from "@/lib/auth/session";
 import { avecAutorisation } from "@/lib/authz";
 import {
@@ -56,9 +57,41 @@ function premiereErreur(erreur: { issues: { message: string }[] }): string {
   return erreur.issues[0]?.message ?? "Saisie invalide.";
 }
 
+/** « Nom (Z-000123) » choisi dans la liste des clients : ne garde que le numéro. */
+function numeroClientSaisi(saisie: FormDataEntryValue | null): string | undefined {
+  if (typeof saisie !== "string") return undefined;
+  const choisi = /\(\s*(z-?\d{1,6})\s*\)\s*$/i.exec(saisie);
+  return choisi?.[1] ?? saisie;
+}
+
+/** Titre de la tâche, raccourci pour tenir dans un message de retour. */
+function titreCourt(titre: string): string {
+  const t = titre.trim();
+  return t.length > 80 ? `${t.slice(0, 79)}…` : t;
+}
+
+/** Ce que devient la tâche, pour le message de retour d'un changement de statut. */
+const DEVENIR: Readonly<Record<TacheStatut, string>> = {
+  a_faire: "remise à faire",
+  en_cours: "en cours",
+  en_attente: "mise en attente",
+  attente_client: "en attente du client",
+  terminee: "terminée",
+  annulee: "annulée",
+};
+
+/** « « Relevés bancaires » terminée. » ; sans titre : « Tâche terminée. » */
+function messageStatut(titre: FormDataEntryValue | null, statut: TacheStatut): string {
+  const t = typeof titre === "string" && titre.trim() ? titreCourt(titre) : null;
+  return t ? `« ${t} » ${DEVENIR[statut]}.` : `Tâche ${DEVENIR[statut]}.`;
+}
+
 export async function creerTacheAction(formData: FormData): Promise<void> {
   const retour = schemaRetour.parse(formData.get("retour") ?? "/taches");
-  const lu = schemaTache.safeParse(Object.fromEntries(formData));
+  const lu = schemaTache.safeParse({
+    ...Object.fromEntries(formData),
+    clientNumero: numeroClientSaisi(formData.get("clientNumero")),
+  });
   if (!lu.success) {
     retourVers(retour, "erreur", premiereErreur(lu.error));
   }
@@ -70,7 +103,7 @@ export async function creerTacheAction(formData: FormData): Promise<void> {
   if (!resultat.ok) {
     retourVers(retour, "erreur", resultat.erreur);
   }
-  retourVers(retour, "message", "Tâche créée.");
+  retourVers(retour, "message", `« ${titreCourt(lu.data.titre)} » créée.`);
 }
 
 export async function changerStatutTacheAction(formData: FormData): Promise<void> {
@@ -87,7 +120,7 @@ export async function changerStatutTacheAction(formData: FormData): Promise<void
   if (!resultat.ok) {
     retourVers(retour, "erreur", resultat.erreur);
   }
-  retourVers(retour, "message", "Tâche mise à jour.");
+  retourVers(retour, "message", messageStatut(formData.get("titreTache"), lu.data.statut));
 }
 
 /**
@@ -121,7 +154,13 @@ async function executer<T>(
 }
 
 export async function modifierTacheAction(formData: FormData): Promise<void> {
-  await executer(formData, schemaModificationTache, modifierTache, "Tâche enregistrée.");
+  const titre = typeof formData.get("titre") === "string" ? String(formData.get("titre")) : "";
+  await executer(
+    formData,
+    schemaModificationTache,
+    modifierTache,
+    titre.trim() ? `« ${titreCourt(titre)} » enregistrée.` : "Tâche enregistrée.",
+  );
 }
 
 export async function ajouterDependanceAction(formData: FormData): Promise<void> {

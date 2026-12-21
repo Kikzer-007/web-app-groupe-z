@@ -5,7 +5,8 @@ import { LIBELLES_A_COMPLETER, type InfoACompleter } from "@/lib/mandats/portefe
 export type ProchaineEtape = {
   titre: string;
   detail: string;
-  action: { libelle: string; href: string } | null;
+  /** `principale` : bouton plein (anthracite) au lieu du contour. */
+  action: { libelle: string; href: string; principale?: boolean } | null;
 };
 
 export type SituationClient = {
@@ -60,7 +61,12 @@ export function prochaineEtape(s: SituationClient): ProchaineEtape | null {
     return {
       titre: "Ajouter un contact",
       detail: "Indiquez qui appeler chez ce client (comptabilité, salaires, direction…).",
-      action: { libelle: "Ajouter", href: `/clients/${s.clientId}?onglet=apercu#contacts` },
+      // `ajouter=contact` ouvre directement la fenêtre « Nouveau contact ».
+      action: {
+        libelle: "Ajouter un contact",
+        href: `/clients/${s.clientId}?onglet=apercu&ajouter=contact#contacts`,
+        principale: true,
+      },
     };
   }
   return null;

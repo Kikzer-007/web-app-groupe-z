@@ -39,7 +39,6 @@ export function SaisieDemande({
   prefixe?: string;
 }) {
   const id = (champ: string) => `${prefixe}-${champ}`;
-  const entites = ORDRE_ENTITES.filter((e) => categories.some((c) => c.entite.code === e));
   return (
     <form action={action} className="space-y-3" aria-label="Nouvelle demande">
       <input type="hidden" name="retour" value={retour} />
@@ -65,20 +64,7 @@ export function SaisieDemande({
         )}
         <div className="space-y-1.5">
           <Label htmlFor={id("categorie")}>Catégorie</Label>
-          <NativeSelect id={id("categorie")} name="categorieId" required className="w-full">
-            <NativeSelectOption value="">Choisir…</NativeSelectOption>
-            {entites.map((e) => (
-              <NativeSelectOptGroup key={e} label={ENTITES_UI[e].libelle}>
-                {categories
-                  .filter((c) => c.entite.code === e)
-                  .map((c) => (
-                    <NativeSelectOption key={c.id} value={c.id}>
-                      {c.libelle} ({c.delaiJours} j)
-                    </NativeSelectOption>
-                  ))}
-              </NativeSelectOptGroup>
-            ))}
-          </NativeSelect>
+          <ChoixCategorie id={id("categorie")} categories={categories} />
         </div>
         <div className="space-y-1.5">
           <Label htmlFor={id("objet")}>Objet</Label>
@@ -124,5 +110,93 @@ export function SaisieDemande({
         </div>
       </details>
     </form>
+  );
+}
+
+function ChoixCategorie({
+  id,
+  categories,
+}: {
+  id: string;
+  categories: readonly CategorieSaisie[];
+}) {
+  const entites = ORDRE_ENTITES.filter((e) => categories.some((c) => c.entite.code === e));
+  return (
+    <NativeSelect id={id} name="categorieId" required className="w-full">
+      <NativeSelectOption value="">Choisir…</NativeSelectOption>
+      {entites.map((e) => (
+        <NativeSelectOptGroup key={e} label={ENTITES_UI[e].libelle}>
+          {categories
+            .filter((c) => c.entite.code === e)
+            .map((c) => (
+              <NativeSelectOption key={c.id} value={c.id}>
+                {c.libelle} ({c.delaiJours} j)
+              </NativeSelectOption>
+            ))}
+        </NativeSelectOptGroup>
+      ))}
+    </NativeSelect>
+  );
+}
+
+/**
+ * Champs d'une demande pour la fenêtre « Nouvelle demande » d'une fiche
+ * client ou mandat (refonte UX) : le client est connu ; mêmes noms de champs
+ * que la saisie en une ligne, même action serveur.
+ */
+export function ChampsDemande({
+  categories,
+  prefixe = "demande",
+}: {
+  categories: readonly CategorieSaisie[];
+  prefixe?: string;
+}) {
+  const id = (champ: string) => `${prefixe}-${champ}`;
+  return (
+    <>
+      <div className="space-y-1.5">
+        <Label htmlFor={id("categorie")}>Catégorie</Label>
+        <ChoixCategorie id={id("categorie")} categories={categories} />
+      </div>
+      <div className="space-y-1.5">
+        <Label htmlFor={id("objet")}>Objet</Label>
+        <Input id={id("objet")} name="objet" maxLength={200} required />
+      </div>
+      <div className="space-y-1.5">
+        <Label htmlFor={id("canal")}>Canal</Label>
+        <NativeSelect id={id("canal")} name="canal" defaultValue="email" className="w-full">
+          {CANAUX.map((c) => (
+            <NativeSelectOption key={c} value={c}>
+              {LIBELLES_CANAL[c]}
+            </NativeSelectOption>
+          ))}
+        </NativeSelect>
+      </div>
+      <div className="space-y-1.5">
+        <Label htmlFor={id("detail")}>Détail (facultatif)</Label>
+        <Textarea id={id("detail")} name="detail" rows={3} maxLength={4000} />
+      </div>
+      <div className="grid gap-4 sm:grid-cols-2">
+        <div className="space-y-1.5">
+          <Label htmlFor={id("recue")}>Reçue le</Label>
+          <Input id={id("recue")} name="recueLe" type="date" aria-describedby={id("recue-aide")} />
+          <p id={id("recue-aide")} className="text-muted-foreground text-xs">
+            Vide : aujourd&apos;hui.
+          </p>
+        </div>
+        <div className="space-y-1.5">
+          <Label htmlFor={id("echeance")}>Échéance</Label>
+          <Input
+            id={id("echeance")}
+            name="echeance"
+            type="date"
+            aria-describedby={id("echeance-aide")}
+          />
+          <p id={id("echeance-aide")} className="text-muted-foreground text-xs">
+            Vide : selon le délai de la catégorie, en jours ouvrables.
+          </p>
+        </div>
+      </div>
+    </>
   );
 }

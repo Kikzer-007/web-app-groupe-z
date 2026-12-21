@@ -31,11 +31,14 @@ test("un courtier ajoute une activité et une tâche sur une fiche, puis la trai
     .getByRole("navigation", { name: "Sections de la fiche" })
     .getByRole("link", { name: "Activité" })
     .click();
-  await page.getByLabel("Type d'activité").selectOption("appel");
-  await page.getByLabel("Visibilité").selectOption("courtage");
-  await page.getByLabel("Titre de l'activité").fill("Appel de suivi (e2e)");
-  await page.getByLabel("Contenu").fill("Le client rappelle la semaine prochaine.");
-  await page.getByRole("button", { name: "Ajouter l'activité" }).click();
+  // L'ajout s'ouvre dans la fenêtre « Nouvelle activité ».
+  await page.getByRole("button", { name: "Noter une activité" }).click();
+  const fenetreActivite = page.getByRole("dialog", { name: "Nouvelle activité" });
+  await fenetreActivite.getByLabel("Type d'activité").selectOption("appel");
+  await fenetreActivite.getByLabel("Visibilité").selectOption("courtage");
+  await fenetreActivite.getByLabel("Titre de l'activité").fill("Appel de suivi (e2e)");
+  await fenetreActivite.getByLabel("Contenu").fill("Le client rappelle la semaine prochaine.");
+  await fenetreActivite.getByRole("button", { name: "Ajouter l'activité" }).click();
   await expect(page.getByRole("status")).toHaveText("Activité ajoutée.");
   const activites = page.getByRole("list", { name: "Activités" });
   await expect(activites).toContainText("Appel de suivi (e2e)");
@@ -43,13 +46,18 @@ test("un courtier ajoute une activité et une tâche sur une fiche, puis la trai
   await accessible(page);
 
   // Tâche échue, priorité haute, depuis l'onglet Tâches.
+  // Fenêtre guidée : titre, puis responsable et échéance, le reste sous « Plus d'options ».
   await page.getByRole("link", { name: "Tâches", exact: true }).click();
-  await page.getByLabel("Titre de la tâche").fill("Relancer la police (e2e)");
-  await page.getByLabel("Échéance", { exact: true }).fill("2020-01-01");
-  await page.getByLabel("Priorité", { exact: true }).selectOption("haute");
-  await page.getByLabel("Entité", { exact: true }).selectOption("courtage");
-  await page.getByRole("button", { name: "Créer la tâche" }).click();
-  await expect(page.getByRole("status")).toHaveText("Tâche créée.");
+  await page.getByRole("button", { name: "Nouvelle tâche", exact: true }).click();
+  const fenetre = page.getByRole("dialog");
+  await fenetre.getByLabel("Titre de la tâche").fill("Relancer la police (e2e)");
+  await fenetre.getByRole("button", { name: "Continuer" }).click();
+  await fenetre.getByLabel("Échéance", { exact: true }).fill("2020-01-01");
+  await fenetre.getByText("Plus d'options").click();
+  await fenetre.getByLabel("Priorité", { exact: true }).selectOption("haute");
+  await fenetre.getByLabel("Entité", { exact: true }).selectOption("courtage");
+  await fenetre.getByRole("button", { name: "Créer la tâche" }).click();
+  await expect(page.getByRole("status")).toHaveText("« Relancer la police (e2e) » créée.");
   const tachesClient = page.getByRole("list", { name: "Tâches du client" });
   await expect(tachesClient).toContainText("Relancer la police (e2e)");
   await expect(tachesClient).toContainText("Échue");
@@ -62,18 +70,24 @@ test("un courtier ajoute une activité et une tâche sur une fiche, puis la trai
   await expect(aFaire.getByRole("listitem").first()).toContainText("Relancer la police (e2e)");
   await expect(aFaire.getByRole("listitem").first()).toContainText(nom);
 
-  await page.getByLabel("Titre de la tâche").fill("Préparer le dossier (e2e)");
-  await page.getByRole("button", { name: "Créer la tâche" }).click();
-  await expect(page.getByRole("status")).toHaveText("Tâche créée.");
+  await page.getByRole("button", { name: "Nouvelle tâche", exact: true }).click();
+  await page.getByRole("dialog").getByLabel("Titre de la tâche").fill("Préparer le dossier (e2e)");
+  await page.getByRole("dialog").getByRole("button", { name: "Continuer" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Créer la tâche" }).click();
+  await expect(page.getByRole("status")).toHaveText("« Préparer le dossier (e2e) » créée.");
   await expect(aFaire).toContainText("Préparer le dossier (e2e)");
 
+  // Une action visible par ligne (« Terminer ») ; les autres dans le menu « ⋯ ».
+  await page
+    .locator("summary", { hasText: "Autres actions pour la tâche Préparer le dossier (e2e)" })
+    .click();
   await page.getByRole("button", { name: "Commencer la tâche Préparer le dossier (e2e)" }).click();
-  await expect(page.getByRole("status")).toHaveText("Tâche mise à jour.");
+  await expect(page.getByRole("status")).toHaveText("« Préparer le dossier (e2e) » en cours.");
   await expect(
     aFaire.getByRole("listitem").filter({ hasText: "Préparer le dossier (e2e)" }),
   ).toContainText("En cours");
   await page.getByRole("button", { name: "Terminer la tâche Préparer le dossier (e2e)" }).click();
-  await expect(page.getByRole("status")).toHaveText("Tâche mise à jour.");
+  await expect(page.getByRole("status")).toHaveText("« Préparer le dossier (e2e) » terminée.");
   await expect(aFaire).not.toContainText("Préparer le dossier (e2e)");
   await expect(page.getByRole("list", { name: "Tâches terminées ou annulées" })).toContainText(
     "Préparer le dossier (e2e)",

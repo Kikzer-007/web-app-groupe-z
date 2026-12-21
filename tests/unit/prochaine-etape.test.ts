@@ -46,6 +46,10 @@ describe("prochaine étape de la fiche client", () => {
   });
   it("puis un contact pour une société, pas pour une personne", () => {
     expect(prochaineEtape({ ...base, nbContacts: 0 })?.titre).toBe("Ajouter un contact");
+    // Le lien ouvre directement la fenêtre « Nouveau contact ».
+    expect(prochaineEtape({ ...base, nbContacts: 0 })?.action?.href).toBe(
+      "/clients/c1?onglet=apercu&ajouter=contact#contacts",
+    );
     expect(prochaineEtape({ ...base, nbContacts: 0, type: "personne" })).toBeNull();
     expect(prochaineEtape({ ...base, nbContacts: 0, peutGererContacts: false })).toBeNull();
   });

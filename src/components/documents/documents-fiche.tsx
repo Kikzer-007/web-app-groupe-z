@@ -1,8 +1,18 @@
 import Link from "next/link";
 import type { ConsentementStatut, EntiteCode } from "@/generated/prisma/enums";
 import { Badge } from "@/components/ui/badge";
-import { Button, buttonVariants } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Trash2, Upload } from "lucide-react";
+import { buttonVariants } from "@/components/ui/button";
+import {
+  Card,
+  CardAction,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import { Confirmation } from "@/components/ui/confirmation";
+import { Fenetre } from "@/components/ui/fenetre";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
@@ -31,10 +41,10 @@ type ConsentementRattachable = {
 };
 
 /**
- * Onglet Documents : dépôt (fichier, catégorie, sensibilité, visibilité,
- * rattachement d'un scan de consentement), liste des documents visibles
+ * Onglet Documents : dépôt dans une fenêtre (fichier, catégorie, sensibilité,
+ * visibilité, rattachement d'un scan de consentement), liste des documents visibles
  * (RLS : entité et sensibilité), téléchargement, aperçu en ligne des PDF et
- * images dans un cadre de même origine, suppression logique.
+ * images dans un cadre de même origine, suppression logique confirmée.
  */
 export function DocumentsFiche({
   clientId,
@@ -69,6 +79,112 @@ export function DocumentsFiche({
             Vous ne voyez que les documents de vos entités et des sensibilités que vous pouvez lire.
             Chaque téléchargement est journalisé.
           </CardDescription>
+          {peutDeposer ? (
+            <CardAction>
+              <Fenetre
+                declencheur={{
+                  libelle: "Déposer un document",
+                  icone: <Upload aria-hidden="true" />,
+                  variante: "default",
+                }}
+                titre="Déposer un document"
+                description={`${TAILLE_MAX_MO} Mo au plus. Formats : ${EXTENSIONS_AUTORISEES.join(", ")}.`}
+                action={actions.deposer}
+                cache={<input type="hidden" name="clientId" value={clientId} />}
+                libelleValider="Déposer le document"
+                libelleEnCours="Dépôt en cours…"
+                large
+              >
+                <div className="space-y-1">
+                  <Label htmlFor="document-fichier">Fichier</Label>
+                  <Input
+                    id="document-fichier"
+                    name="fichier"
+                    type="file"
+                    required
+                    accept={EXTENSIONS_AUTORISEES.map((e) => `.${e}`).join(",")}
+                  />
+                </div>
+                <div className="grid gap-4 md:grid-cols-2">
+                  <div className="space-y-1">
+                    <Label htmlFor="document-categorie">Catégorie</Label>
+                    <NativeSelect
+                      id="document-categorie"
+                      name="categorie"
+                      className="w-full"
+                      defaultValue="correspondance"
+                    >
+                      {CATEGORIES_DOCUMENT.map((c) => (
+                        <NativeSelectOption key={c} value={c}>
+                          {LIBELLES_CATEGORIE_DOCUMENT[c]}
+                        </NativeSelectOption>
+                      ))}
+                    </NativeSelect>
+                  </div>
+                  <div className="space-y-1">
+                    <Label htmlFor="document-sensibilite">Sensibilité</Label>
+                    <NativeSelect
+                      id="document-sensibilite"
+                      name="sensibilite"
+                      className="w-full"
+                      defaultValue=""
+                      aria-describedby="document-sensibilite-aide"
+                    >
+                      <NativeSelectOption value="">Selon la catégorie</NativeSelectOption>
+                      {SENSIBILITES.map((s) => (
+                        <NativeSelectOption key={s} value={s}>
+                          {LIBELLES_SENSIBILITE[s]}
+                        </NativeSelectOption>
+                      ))}
+                    </NativeSelect>
+                    <p id="document-sensibilite-aide" className="text-muted-foreground text-xs">
+                      « Salaire », « Fiscal » ou « Santé » réserve le document aux collaborateurs
+                      qui détiennent la permission correspondante.
+                    </p>
+                  </div>
+                  <div className="space-y-1">
+                    <Label htmlFor="document-entite">Visibilité</Label>
+                    <NativeSelect
+                      id="document-entite"
+                      name="entite"
+                      className="w-full"
+                      defaultValue=""
+                    >
+                      <NativeSelectOption value="">Groupe (toutes les entités)</NativeSelectOption>
+                      {entites.map((e) => (
+                        <NativeSelectOption key={e} value={e}>
+                          {ENTITES_UI[e].libelle} seulement
+                        </NativeSelectOption>
+                      ))}
+                    </NativeSelect>
+                  </div>
+                  {consentements.length > 0 ? (
+                    <div className="space-y-1">
+                      <Label htmlFor="document-consentement">Scan d&apos;un consentement</Label>
+                      <NativeSelect
+                        id="document-consentement"
+                        name="consentementId"
+                        className="w-full"
+                        defaultValue=""
+                        aria-describedby="document-consentement-aide"
+                      >
+                        <NativeSelectOption value="">Aucun</NativeSelectOption>
+                        {consentements.map((c) => (
+                          <NativeSelectOption key={c.id} value={c.id}>
+                            {LIBELLES_CODE_CONSENTEMENT[c.texte.code]} v{c.texte.version} ·{" "}
+                            {LIBELLES_STATUT_CONSENTEMENT[c.statut]}
+                          </NativeSelectOption>
+                        ))}
+                      </NativeSelect>
+                      <p id="document-consentement-aide" className="text-muted-foreground text-xs">
+                        Catégorie « Consentement » obligatoire pour rattacher un scan.
+                      </p>
+                    </div>
+                  ) : null}
+                </div>
+              </Fenetre>
+            </CardAction>
+          ) : null}
         </CardHeader>
         <CardContent>
           {documents.length === 0 ? (
@@ -123,13 +239,26 @@ export function DocumentsFiche({
                       Télécharger
                     </a>
                     {peutSupprimer ? (
-                      <form action={actions.supprimer}>
-                        <input type="hidden" name="clientId" value={clientId} />
-                        <input type="hidden" name="documentId" value={d.id} />
-                        <Button type="submit" variant="ghost" size="sm" className="text-danger">
-                          Supprimer<span className="sr-only"> {d.nom}</span>
-                        </Button>
-                      </form>
+                      <Confirmation
+                        declencheur={{
+                          libelle: `Supprimer ${d.nom}`,
+                          icone: <Trash2 aria-hidden="true" />,
+                          variante: "ghost",
+                          iconeSeule: true,
+                          className: "text-danger",
+                        }}
+                        titre="Supprimer ce document ?"
+                        message={`« ${d.nom} » disparaîtra de la fiche pour tous les collaborateurs.`}
+                        action={actions.supprimer}
+                        cache={
+                          <>
+                            <input type="hidden" name="clientId" value={clientId} />
+                            <input type="hidden" name="documentId" value={d.id} />
+                          </>
+                        }
+                        libelleConfirmer="Supprimer le document"
+                        libelleEnCours="Suppression…"
+                      />
                     ) : null}
                   </div>
                 </li>
@@ -155,105 +284,6 @@ export function DocumentsFiche({
               title={`Aperçu de ${enApercu.nom}`}
               className="border-border h-[70vh] w-full rounded-md border bg-white"
             />
-          </CardContent>
-        </Card>
-      ) : null}
-
-      {peutDeposer ? (
-        <Card>
-          <CardHeader>
-            <CardTitle>Déposer un document</CardTitle>
-            <CardDescription>
-              {TAILLE_MAX_MO} Mo au plus. Formats : {EXTENSIONS_AUTORISEES.join(", ")}. La
-              sensibilité « Salaire », « Fiscal » ou « Santé » réserve le document aux
-              collaborateurs qui détiennent la permission correspondante.
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <form
-              action={actions.deposer}
-              className="grid gap-3 md:grid-cols-2"
-              aria-label="Nouveau document"
-            >
-              <input type="hidden" name="clientId" value={clientId} />
-              <div className="space-y-1 md:col-span-2">
-                <Label htmlFor="document-fichier">Fichier</Label>
-                <Input
-                  id="document-fichier"
-                  name="fichier"
-                  type="file"
-                  required
-                  accept={EXTENSIONS_AUTORISEES.map((e) => `.${e}`).join(",")}
-                />
-              </div>
-              <div className="space-y-1">
-                <Label htmlFor="document-categorie">Catégorie</Label>
-                <NativeSelect
-                  id="document-categorie"
-                  name="categorie"
-                  className="w-full"
-                  defaultValue="correspondance"
-                >
-                  {CATEGORIES_DOCUMENT.map((c) => (
-                    <NativeSelectOption key={c} value={c}>
-                      {LIBELLES_CATEGORIE_DOCUMENT[c]}
-                    </NativeSelectOption>
-                  ))}
-                </NativeSelect>
-              </div>
-              <div className="space-y-1">
-                <Label htmlFor="document-sensibilite">Sensibilité</Label>
-                <NativeSelect
-                  id="document-sensibilite"
-                  name="sensibilite"
-                  className="w-full"
-                  defaultValue=""
-                >
-                  <NativeSelectOption value="">Selon la catégorie</NativeSelectOption>
-                  {SENSIBILITES.map((s) => (
-                    <NativeSelectOption key={s} value={s}>
-                      {LIBELLES_SENSIBILITE[s]}
-                    </NativeSelectOption>
-                  ))}
-                </NativeSelect>
-              </div>
-              <div className="space-y-1">
-                <Label htmlFor="document-entite">Visibilité</Label>
-                <NativeSelect id="document-entite" name="entite" className="w-full" defaultValue="">
-                  <NativeSelectOption value="">Groupe (toutes les entités)</NativeSelectOption>
-                  {entites.map((e) => (
-                    <NativeSelectOption key={e} value={e}>
-                      {ENTITES_UI[e].libelle} seulement
-                    </NativeSelectOption>
-                  ))}
-                </NativeSelect>
-              </div>
-              {consentements.length > 0 ? (
-                <div className="space-y-1">
-                  <Label htmlFor="document-consentement">Scan d&apos;un consentement</Label>
-                  <NativeSelect
-                    id="document-consentement"
-                    name="consentementId"
-                    className="w-full"
-                    defaultValue=""
-                  >
-                    <NativeSelectOption value="">Aucun</NativeSelectOption>
-                    {consentements.map((c) => (
-                      <NativeSelectOption key={c.id} value={c.id}>
-                        {LIBELLES_CODE_CONSENTEMENT[c.texte.code]} v{c.texte.version} ·{" "}
-                        {LIBELLES_STATUT_CONSENTEMENT[c.statut]}
-                      </NativeSelectOption>
-                    ))}
-                  </NativeSelect>
-                  <p className="text-muted-foreground text-xs">
-                    Catégorie « Consentement » obligatoire pour rattacher un scan.
-                  </p>
-                </div>
-              ) : null}
-              <div className="md:col-span-2">
-                <Button type="submit">Déposer le document</Button>
-              </div>
-            </form>
           </CardContent>
         </Card>
       ) : null}

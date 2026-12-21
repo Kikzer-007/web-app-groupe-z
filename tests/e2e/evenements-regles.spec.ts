@@ -45,14 +45,17 @@ test("un fiduciaire signale une entrée de salarié : règles déclenchées visi
   await expect(page.getByRole("heading", { level: 2, name: "Événements" })).toBeVisible();
   await accessible(page);
 
-  await page.getByLabel("Type d'événement", { exact: true }).selectOption("salarie_entree");
-  await page.getByRole("button", { name: "Choisir" }).click();
-  await expect(page.getByText("sera automatisé par la synchronisation Abacus")).toBeVisible();
-  await page.getByLabel("Nom du salarié").fill("Anna Exemple (e2e)");
-  await page.getByLabel("Date d'entrée").fill("2026-11-20");
-  await page.getByLabel("Effectif après l'entrée").fill("1");
+  // Fenêtre guidée : le type d'abord, puis les champs de ce type.
+  await page.getByRole("button", { name: "Signaler un événement" }).click();
+  const fenetre = page.getByRole("dialog", { name: /Signaler un événement/ });
+  await fenetre.getByLabel("Type d'événement", { exact: true }).selectOption("salarie_entree");
+  await fenetre.getByRole("button", { name: "Continuer" }).click();
+  await expect(fenetre.getByText("sera automatisé par la synchronisation Abacus")).toBeVisible();
+  await fenetre.getByLabel("Nom du salarié").fill("Anna Exemple (e2e)");
+  await fenetre.getByLabel("Date d'entrée").fill("2026-11-20");
+  await fenetre.getByLabel("Effectif après l'entrée").fill("1");
   await accessible(page);
-  await page.getByRole("button", { name: "Signaler l'événement" }).click();
+  await fenetre.getByRole("button", { name: "Signaler l'événement" }).click();
   await expect(page.getByRole("status")).toHaveText(/Événement enregistré : \d règles déclenchées/);
   const liste = page.getByRole("list", { name: "Événements du client" });
   await expect(liste).toContainText("Entrée de Anna Exemple (e2e) le 20.11.2026");
@@ -81,11 +84,17 @@ test("une saisie invalide est refusée avec le champ en cause", async ({ page })
   const client = await clientConsentant();
   await seConnecter(page, "fiduciaire@groupe-z.test");
   await attendreAccueil(page, "Fabien");
+  // `type` dans l'adresse : la fenêtre s'ouvre avec ce type choisi.
   await page.goto(`/clients/${client.id}?onglet=evenements&type=actif_immobilise`);
-  await page.getByLabel("Libellé de l'actif").fill("Machine (e2e)");
-  await page.getByLabel("Valeur (CHF)").fill("0");
-  await page.getByLabel("Date d'acquisition").fill("2026-11-01");
-  await page.getByRole("button", { name: "Signaler l'événement" }).click();
+  const fenetre = page.getByRole("dialog", { name: /Signaler un événement/ });
+  await expect(fenetre.getByLabel("Type d'événement", { exact: true })).toHaveValue(
+    "actif_immobilise",
+  );
+  await fenetre.getByRole("button", { name: "Continuer" }).click();
+  await fenetre.getByLabel("Libellé de l'actif").fill("Machine (e2e)");
+  await fenetre.getByLabel("Valeur (CHF)").fill("0");
+  await fenetre.getByLabel("Date d'acquisition").fill("2026-11-01");
+  await fenetre.getByRole("button", { name: "Signaler l'événement" }).click();
   // Le premier `alert` de la page est l'annonceur de route de Next : on cible le message.
   await expect(page.getByRole("alert").filter({ hasText: "valeur" })).toBeVisible();
 });
@@ -116,11 +125,15 @@ test("la direction règle un seuil, désactive puis réactive une règle, export
   await page.getByRole("button", { name: "Enregistrer les paramètres" }).click();
   await expect(page.getByRole("alert").filter({ hasText: "seuilValeur" })).toBeVisible();
 
+  // ADM-26 : la désactivation demande une confirmation qui en dit l'impact.
   await page.getByRole("button", { name: "Désactiver la règle" }).click();
-  await expect(page.getByRole("status")).toHaveText("Règle désactivée.");
+  const confirmation = page.getByRole("alertdialog", { name: "Désactiver la règle ?" });
+  await expect(confirmation).toContainText("30 derniers jours");
+  await confirmation.getByRole("button", { name: "Désactiver la règle" }).click();
+  await expect(page.getByRole("status")).toHaveText(/^Règle désactivée/);
   await expect(page.getByRole("heading", { level: 1 })).toContainText("Inactive");
   await page.getByRole("button", { name: "Activer la règle" }).click();
-  await expect(page.getByRole("status")).toHaveText("Règle activée.");
+  await expect(page.getByRole("status")).toHaveText(/^Règle activée/);
   await page.getByLabel("Valeur minimale de l'actif (CHF)").fill("5000");
   await page.getByRole("button", { name: "Enregistrer les paramètres" }).click();
   await expect(page.getByRole("status")).toHaveText("Paramètres enregistrés.");

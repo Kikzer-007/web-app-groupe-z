@@ -1,7 +1,11 @@
 import Link from "next/link";
+import { Ban, Plus } from "lucide-react";
 import { annulerProcessusAction, lancerProcessusAction } from "@/app/(app)/mandats/[id]/actions";
 import { Badge } from "@/components/ui/badge";
+import { FenetreLibre } from "@/components/mandats/fenetre-libre";
+import { BoutonEnvoi } from "@/components/ui/bouton-envoi";
 import { Button } from "@/components/ui/button";
+import { Confirmation } from "@/components/ui/confirmation";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
@@ -139,13 +143,25 @@ export function ProcessusMandat({
                   </TableCell>
                   <TableCell className="text-right">
                     {peutLancer && p.statut === "en_cours" ? (
-                      <form action={annulerProcessusAction}>
-                        <input type="hidden" name="mandatId" value={mandatId} />
-                        <input type="hidden" name="processusId" value={p.id} />
-                        <Button type="submit" size="sm" variant="outline">
-                          Annuler<span className="sr-only"> {p.modele.libelle}</span>
-                        </Button>
-                      </form>
+                      <Confirmation
+                        declencheur={{
+                          libelle: `Annuler le processus ${p.modele.libelle}`,
+                          icone: <Ban aria-hidden="true" />,
+                          variante: "ghost",
+                          iconeSeule: true,
+                        }}
+                        titre={`Annuler « ${p.modele.libelle} » ?`}
+                        message={`Les tâches encore ouvertes de ce processus (${libellePeriode(p.periode)}) seront annulées ; les tâches terminées restent.`}
+                        action={annulerProcessusAction}
+                        cache={
+                          <>
+                            <input type="hidden" name="mandatId" value={mandatId} />
+                            <input type="hidden" name="processusId" value={p.id} />
+                          </>
+                        }
+                        libelleConfirmer="Annuler le processus"
+                        libelleEnCours="Annulation…"
+                      />
                     ) : null}
                   </TableCell>
                 </TableRow>
@@ -155,10 +171,14 @@ export function ProcessusMandat({
         )}
 
         {peutLancer ? (
-          <section aria-labelledby="titre-lancer" className="border-border space-y-3 border-t pt-4">
-            <h3 id="titre-lancer" className="font-semibold">
-              Lancer un processus
-            </h3>
+          <FenetreLibre
+            key={`${choix?.id ?? "aucun"}-${apercu?.ok ? apercu.periode : ""}`}
+            declencheur={{ libelle: "Lancer un processus", icone: <Plus aria-hidden="true" /> }}
+            titre="Lancer un processus"
+            description="Choisissez le modèle et la période, vérifiez les tâches prévues, puis lancez."
+            ouvrirAuChargement={Boolean(choix || apercu)}
+            large
+          >
             {modeles.length === 0 ? (
               <p className="text-muted-foreground text-sm">
                 Aucun modèle actif pour cette entité. La direction les tient dans Modèles de
@@ -209,7 +229,7 @@ export function ProcessusMandat({
                     </NativeSelect>
                   </div>
                 ) : null}
-                <Button type="submit" variant="outline" size="sm">
+                <Button type="submit" variant={choix ? "outline" : "default"}>
                   {choix ? "Voir les tâches prévues" : "Choisir la période"}
                 </Button>
               </form>
@@ -268,20 +288,18 @@ export function ProcessusMandat({
                     {apercu.ignorees.map((e) => e.titre).join(", ")}.
                   </p>
                 ) : null}
-                <form action={lancerProcessusAction} className="flex flex-wrap gap-3">
+                <form action={lancerProcessusAction} className="flex flex-wrap justify-end gap-3">
                   <input type="hidden" name="mandatId" value={mandatId} />
                   <input type="hidden" name="modeleId" value={apercu.modeleId} />
                   <input type="hidden" name="periode" value={apercu.periode} />
-                  <Button type="submit" size="sm">
-                    Lancer le processus
-                  </Button>
-                  <Button asChild size="sm" variant="ghost">
+                  <BoutonEnvoi libelleEnCours="Lancement…">Lancer le processus</BoutonEnvoi>
+                  <Button asChild variant="ghost">
                     <Link href={`${ici}#processus`}>Abandonner</Link>
                   </Button>
                 </form>
               </div>
             ) : null}
-          </section>
+          </FenetreLibre>
         ) : null}
       </CardContent>
     </Card>

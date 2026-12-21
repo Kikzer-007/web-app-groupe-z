@@ -1,9 +1,7 @@
-import Link from "next/link";
 import type { TypeEvenement } from "@/generated/prisma/enums";
-import { Button } from "@/components/ui/button";
+import { FenetreEvenement } from "@/components/clients/fenetre-evenement";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { Textarea } from "@/components/ui/textarea";
 import {
   LIBELLES_SOURCE_EVENEMENT,
@@ -13,9 +11,9 @@ import {
 import { CHAMPS_SAISIE, type ChampSaisie } from "@/lib/regles/saisie";
 
 /**
- * « Signaler un événement » sur la fiche, sans JavaScript : le type se choisit
- * par un formulaire GET (paramètre `type`), puis les champs de ce type sont
- * rendus côté serveur et envoyés à la Server Action.
+ * « Signaler un événement » sur la fiche (refonte UX) : un bouton ouvre une
+ * fenêtre guidée, le type d'abord, puis les champs de ce type (rendus ici,
+ * côté serveur, pour chaque type saisissable) envoyés à la Server Action.
  */
 export function FormulaireEvenement({
   action,
@@ -35,41 +33,14 @@ export function FormulaireEvenement({
       </p>
     );
   }
-  const source = type ? SOURCE_ATTENDUE_PAR_TYPE[type] : null;
-  return (
-    <div className="border-border space-y-4 rounded-lg border p-3">
-      <form
-        method="get"
-        action={`/clients/${clientId}`}
-        className="flex flex-wrap items-end gap-3"
-        aria-label="Choix du type d'événement"
-      >
-        <input type="hidden" name="onglet" value="evenements" />
-        <div className="space-y-1">
-          <Label htmlFor="evenement-type">Type d&apos;événement</Label>
-          <NativeSelect id="evenement-type" name="type" defaultValue={type ?? ""}>
-            <NativeSelectOption value="">Choisir…</NativeSelectOption>
-            {types.map((t) => (
-              <NativeSelectOption key={t} value={t}>
-                {LIBELLES_TYPE_EVENEMENT[t]}
-              </NativeSelectOption>
-            ))}
-          </NativeSelect>
-        </div>
-        <Button type="submit" variant="outline">
-          Choisir
-        </Button>
-      </form>
-      {type ? (
-        <form
-          action={action}
-          className="grid gap-3 md:grid-cols-2"
-          aria-label="Signaler un événement"
-        >
-          <input type="hidden" name="clientId" value={clientId} />
-          <input type="hidden" name="type" value={type} />
-          <p className="text-sm md:col-span-2">
-            <span className="font-medium">{LIBELLES_TYPE_EVENEMENT[type]}</span>
+  const champs = Object.fromEntries(
+    types.map((t) => {
+      const source = SOURCE_ATTENDUE_PAR_TYPE[t];
+      return [
+        t,
+        <div key={t} className="space-y-4">
+          <p className="text-sm">
+            <span className="font-medium">{LIBELLES_TYPE_EVENEMENT[t]}</span>
             {source && source !== "webapp" ? (
               <span className="text-muted-foreground">
                 {" "}
@@ -78,21 +49,23 @@ export function FormulaireEvenement({
               </span>
             ) : null}
           </p>
-          {CHAMPS_SAISIE[type].map((champ) => (
-            <Champ key={champ.nom} champ={champ} />
-          ))}
-          <div className="flex flex-wrap gap-3 md:col-span-2">
-            <Button type="submit">Signaler l&apos;événement</Button>
-            <Link
-              href={`/clients/${clientId}?onglet=evenements`}
-              className="text-muted-foreground self-center text-sm underline"
-            >
-              Annuler
-            </Link>
+          <div className="grid gap-4 md:grid-cols-2">
+            {CHAMPS_SAISIE[t].map((champ) => (
+              <Champ key={champ.nom} champ={champ} />
+            ))}
           </div>
-        </form>
-      ) : null}
-    </div>
+        </div>,
+      ];
+    }),
+  );
+  return (
+    <FenetreEvenement
+      action={action}
+      clientId={clientId}
+      options={types.map((t) => ({ valeur: t, libelle: LIBELLES_TYPE_EVENEMENT[t] }))}
+      champs={champs}
+      typeInitial={type}
+    />
   );
 }
 

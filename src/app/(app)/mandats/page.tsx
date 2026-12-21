@@ -18,6 +18,7 @@ import {
 } from "@/components/ui/table";
 import type { StatutMandat } from "@/generated/prisma/enums";
 import { Exporter } from "@/components/ui/exporter";
+import { lireRetours, Retours } from "@/components/administration/retours";
 import { exiger } from "@/lib/authz";
 import { OngletsMandats } from "@/components/mandats/onglets-mandats";
 import { formaterDate, nomCollaborateur } from "@/lib/format";
@@ -36,7 +37,12 @@ import {
   LIBELLES_STATUT_MANDAT,
   MOIS,
 } from "@/lib/mandats/regles";
-import { chargerPortefeuille, collaborateursEntite } from "@/lib/mandats/service";
+import {
+  chargerPortefeuille,
+  collaborateursEntite,
+  prestationsEntite,
+} from "@/lib/mandats/service";
+import { NouveauMandat } from "@/components/mandats/nouveau-mandat";
 import { chargerAlertesMandats, lire } from "@/lib/finances/service";
 import { cn } from "@/lib/utils";
 
@@ -100,7 +106,9 @@ function Liste({
  */
 export default async function PagePortefeuille({ searchParams }: Props) {
   const { db, utilisateur } = await exiger("mandat.consulter", "/mandats");
-  const filtres = lireFiltres(await searchParams);
+  const recherche = await searchParams;
+  const filtres = lireFiltres(recherche);
+  const { erreur } = lireRetours(recherche);
   const entite = await db.entite.findUniqueOrThrow({
     where: { code: "fiduciaire" },
     select: { id: true },
@@ -126,6 +134,22 @@ export default async function PagePortefeuille({ searchParams }: Props) {
       }),
       db.canton.findMany({ orderBy: { code: "asc" }, select: { code: true, libelle: true } }),
     ]);
+  // MAN-01 / MAN-57 : création depuis le portefeuille, parmi les clients visibles
+  // sans mandat fiduciaire en cours (la base refuse de toute façon un second mandat).
+  const peutCreer = utilisateur.permissions.includes("mandat.creer");
+  const creation = peutCreer
+    ? await Promise.all([
+        db.client.findMany({
+          where: {
+            statut: { not: "efface" },
+            mandats: { none: { entiteId: entite.id, statut: { not: "termine" } } },
+          },
+          orderBy: { nom: "asc" },
+          select: { id: true, nom: true, numeroGroupe: true },
+        }),
+        prestationsEntite(db, entite.id),
+      ])
+    : null;
   // FMS lot 3, étape 3.4 : seuil de budget franchi cette année (RLS : responsable, direction).
   const alertes = await lire(utilisateur, (tx) =>
     chargerAlertesMandats(
@@ -192,15 +216,24 @@ export default async function PagePortefeuille({ searchParams }: Props) {
             <h1 id="titre" className="text-3xl">
               Mandats
             </h1>
-            <p className="text-muted-foreground mt-1 text-sm">
-              Les mandats fiduciaires. Un mandat se crée depuis l&apos;onglet Fiduciaire de la fiche
-              client.
-            </p>
+            <p className="text-muted-foreground mt-1 text-sm">Les mandats fiduciaires.</p>
           </div>
         </div>
-        <Exporter route="/api/mandats/export" parametres={new URLSearchParams(exporter)} />
+        <div className="flex flex-wrap items-center gap-2">
+          <Exporter route="/api/mandats/export" parametres={new URLSearchParams(exporter)} />
+          {creation ? (
+            <NouveauMandat
+              clients={creation[0]}
+              collaborateurs={collaborateurs}
+              prestations={creation[1]}
+              utilisateurId={utilisateur.id}
+              ouvrirAuChargement={recherche["nouveau"] === "1"}
+            />
+          ) : null}
+        </div>
       </div>
       <OngletsMandats courant="portefeuille" />
+      <Retours erreur={erreur} />
 
       <form
         method="get"
@@ -245,7 +278,7 @@ export default async function PagePortefeuille({ searchParams }: Props) {
               </NativeSelectOption>
             ))}
           </NativeSelect>
-          <Button type="submit" size="lg">
+          <Button type="submit" size="lg" variant="outline">
             Filtrer
           </Button>
         </div>
@@ -338,7 +371,9 @@ export default async function PagePortefeuille({ searchParams }: Props) {
               <Label htmlFor="incomplets">À compléter seulement</Label>
             </div>
             <div className="flex gap-2">
-              <Button type="submit">Appliquer</Button>
+              <Button type="submit" variant="outline">
+                Appliquer
+              </Button>
               <Link
                 href={filtres.vue === "tous" ? "/mandats?vue=tous" : "/mandats"}
                 className={buttonVariants({ variant: "ghost" })}

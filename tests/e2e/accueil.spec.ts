@@ -32,14 +32,21 @@ test("un courtier retrouve sur l'accueil ses tâches échues en premier, ses der
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(secondNom);
 
   // Deux tâches : l'échue passe devant celle sans échéance.
-  await page.goto("/taches");
-  await page.getByLabel("Titre de la tâche").fill("Tâche sans échéance (accueil)");
-  await page.getByRole("button", { name: "Créer la tâche" }).click();
-  await expect(page.getByRole("status")).toHaveText("Tâche créée.");
-  await page.getByLabel("Titre de la tâche").fill("Tâche échue (accueil)");
-  await page.getByLabel("Échéance", { exact: true }).fill("2020-01-01");
-  await page.getByRole("button", { name: "Créer la tâche" }).click();
-  await expect(page.getByRole("status")).toHaveText("Tâche créée.");
+  // « Créer une tâche » (accueil) ouvre directement la fenêtre de création.
+  await page.getByRole("link", { name: "Accueil", exact: true }).click();
+  await page.getByRole("link", { name: /Créer une tâche/ }).click();
+  await expect(page).toHaveURL(/\/taches\?nouvelle=1/);
+  const fenetre = page.getByRole("dialog");
+  await fenetre.getByLabel("Titre de la tâche").fill("Tâche sans échéance (accueil)");
+  await fenetre.getByRole("button", { name: "Continuer" }).click();
+  await fenetre.getByRole("button", { name: "Créer la tâche" }).click();
+  await expect(page.getByRole("status")).toHaveText("« Tâche sans échéance (accueil) » créée.");
+  await page.getByRole("button", { name: "Nouvelle tâche", exact: true }).click();
+  await fenetre.getByLabel("Titre de la tâche").fill("Tâche échue (accueil)");
+  await fenetre.getByRole("button", { name: "Continuer" }).click();
+  await fenetre.getByLabel("Échéance", { exact: true }).fill("2020-01-01");
+  await fenetre.getByRole("button", { name: "Créer la tâche" }).click();
+  await expect(page.getByRole("status")).toHaveText("« Tâche échue (accueil) » créée.");
 
   await page.getByRole("link", { name: "Accueil", exact: true }).click();
   await expect(page).toHaveURL(/\/$/);
@@ -69,7 +76,7 @@ test("un courtier retrouve sur l'accueil ses tâches échues en premier, ses der
     .getByRole("button", { name: /^Terminer/ })
     .click();
   await expect(page).toHaveURL(/^[^?]*\/\?message=/);
-  await expect(page.getByRole("status")).toHaveText("Tâche mise à jour.");
+  await expect(page.getByRole("status")).toHaveText("« Tâche échue (accueil) » terminée.");
   await expect(page.getByText("1 tâche ouverte.")).toBeVisible();
 
   // Recherche rapide : vers la liste filtrée.

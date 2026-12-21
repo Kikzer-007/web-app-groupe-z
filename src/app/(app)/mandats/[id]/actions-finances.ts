@@ -68,14 +68,30 @@ async function executer<T extends z.ZodType<{ mandatId: string; annee?: number; 
 export async function enregistrerLigneBudgetAction(formData: FormData): Promise<void> {
   await executer(formData, schemaLigneBudget, async (tx, s) => {
     await enregistrerLigneBudget(tx, s);
-    return s.id ? "Ligne de budget modifiée." : "Ligne de budget ajoutée.";
+    const libelle = s.prestationId
+      ? ((
+          await tx.prestation.findUnique({
+            where: { id: s.prestationId },
+            select: { libelle: true },
+          })
+        )?.libelle ?? "Prestation")
+      : "Tout le mandat";
+    return s.id
+      ? `Ligne « ${libelle} » du budget ${s.annee} modifiée.`
+      : `Ligne « ${libelle} » ajoutée au budget ${s.annee}.`;
   });
 }
 
 export async function supprimerLigneBudgetAction(formData: FormData): Promise<void> {
   await executer(formData, schemaSuppressionBudget, async (tx, s) => {
+    const ligne = await tx.budgetMandat.findFirst({
+      where: { id: s.id, mandatId: s.mandatId },
+      select: { annee: true, prestation: { select: { libelle: true } } },
+    });
     await supprimerLigneBudget(tx, s.id, s.mandatId);
-    return "Ligne de budget supprimée.";
+    return ligne
+      ? `Ligne « ${ligne.prestation?.libelle ?? "Tout le mandat"} » supprimée du budget ${ligne.annee}.`
+      : "Ligne de budget supprimée.";
   });
 }
 

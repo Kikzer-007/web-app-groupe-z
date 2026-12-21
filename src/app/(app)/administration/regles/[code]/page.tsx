@@ -2,9 +2,12 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { z } from "zod";
+import { Power, PowerOff } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { BoutonEnvoi } from "@/components/ui/bouton-envoi";
+import { Confirmation } from "@/components/ui/confirmation";
 import { FormulaireParametres } from "@/components/regles/formulaire-parametres";
+import { PastilleEtat } from "@/components/regles/tableau-regles";
 import { ENTITES_UI } from "@/lib/auth/libelles";
 import { Exporter } from "@/components/ui/exporter";
 import { exiger } from "@/lib/authz";
@@ -48,6 +51,12 @@ export default async function PageRegle({ params, searchParams }: Props) {
     notFound();
   }
   const { regle, declenchements } = charge;
+  // Impact d'une désactivation (ADM-26) : déclenchements visibles des 30 derniers jours.
+  const depuis = new Date();
+  depuis.setUTCDate(depuis.getUTCDate() - 30);
+  const declenchements30Jours = await db.declenchementRegle.count({
+    where: { regleId: regle.id, createdAt: { gte: depuis } },
+  });
   const peutGerer = utilisateur.permissions.includes("regle.gerer");
   const peutAdministrer = utilisateur.permissions.includes("utilisateur.gerer");
   return (
@@ -87,14 +96,11 @@ export default async function PageRegle({ params, searchParams }: Props) {
         <div>
           <h1 id="titre" className="flex flex-wrap items-center gap-2 text-3xl">
             {regle.libelle}
-            <Badge variant={regle.active ? "default" : "secondary"}>
-              {regle.active ? "Active" : "Inactive"}
-            </Badge>
+            <PastilleEtat active={regle.active} />
           </h1>
           <p className="text-muted-foreground mt-1 text-sm">{regle.description}</p>
           <p className="text-muted-foreground mt-1 text-xs">
-            Code <code>{regle.code}</code> · événement{" "}
-            {LIBELLES_TYPE_EVENEMENT[regle.typeEvenement]} ·{" "}
+            Événement {LIBELLES_TYPE_EVENEMENT[regle.typeEvenement].toLowerCase()} ·{" "}
             {ENTITES_UI[regle.entiteSource.code].libelle} →{" "}
             {ENTITES_UI[regle.entiteCible.code].libelle} · action{" "}
             {LIBELLES_ACTION_REGLE[regle.action].toLowerCase()}
@@ -102,15 +108,56 @@ export default async function PageRegle({ params, searchParams }: Props) {
               ? ` · modifiée le ${formaterDateHeure(regle.updatedAt)} par ${regle.modifieePar.prenom} ${regle.modifieePar.nom}`
               : ""}
           </p>
+          {/* ADM-21 : le code technique reste accessible, sans encombrer l'en-tête. */}
+          <details className="text-muted-foreground mt-1 text-xs">
+            <summary className="cursor-pointer">Détails techniques</summary>
+            <p className="mt-1">
+              Code de la règle : <code>{regle.code}</code>
+            </p>
+          </details>
         </div>
         {peutGerer ? (
-          <form action={activerRegleAction}>
-            <input type="hidden" name="code" value={regle.code} />
-            <input type="hidden" name="active" value={regle.active ? "0" : "1"} />
-            <Button type="submit" variant={regle.active ? "outline" : "default"}>
-              {regle.active ? "Désactiver la règle" : "Activer la règle"}
-            </Button>
-          </form>
+          regle.active ? (
+            <Confirmation
+              declencheur={{
+                libelle: "Désactiver la règle",
+                icone: <PowerOff aria-hidden="true" />,
+                variante: "outline",
+              }}
+              titre="Désactiver la règle ?"
+              message={
+                <>
+                  <p>
+                    Plus aucune tâche, alerte ou opportunité ne sera créée par « {regle.libelle} »
+                    tant qu&apos;elle reste désactivée.
+                  </p>
+                  <p className="mt-2">
+                    {declenchements30Jours === 0
+                      ? "Elle ne s'est pas déclenchée ces 30 derniers jours."
+                      : `Elle s'est déclenchée ${declenchements30Jours} fois ces 30 derniers jours.`}
+                  </p>
+                </>
+              }
+              action={activerRegleAction}
+              cache={
+                <>
+                  <input type="hidden" name="code" value={regle.code} />
+                  <input type="hidden" name="active" value="0" />
+                </>
+              }
+              libelleConfirmer="Désactiver la règle"
+              libelleEnCours="Désactivation…"
+            />
+          ) : (
+            <form action={activerRegleAction}>
+              <input type="hidden" name="code" value={regle.code} />
+              <input type="hidden" name="active" value="1" />
+              <BoutonEnvoi libelleEnCours="Activation…">
+                <Power aria-hidden="true" />
+                Activer la règle
+              </BoutonEnvoi>
+            </form>
+          )
         ) : null}
       </div>
 

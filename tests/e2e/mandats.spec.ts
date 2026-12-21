@@ -34,45 +34,68 @@ test("une fiduciaire crée un mandat, l'active et règle prestations et équipe"
   await page.getByRole("link", { name: "Créer un mandat" }).click();
 
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Nouveau mandat fiduciaire");
-  await expect(page.getByLabel("Responsable du mandat")).toHaveValue(/.+/);
-  await page.getByLabel("Tenue de comptabilité").check();
-  await page.getByLabel("Bouclement annuel").check();
+  // La fenêtre guidée s'ouvre d'elle-même, le client déjà choisi : responsable, prestations, récapitulatif.
+  const creation = page.getByRole("dialog", { name: /^Nouveau mandat/ });
+  await expect(creation.getByLabel("Responsable du mandat")).toHaveValue(/.+/);
+  await creation.getByRole("button", { name: "Continuer" }).click();
+  await creation.getByLabel("Tenue de comptabilité").check();
+  await creation.getByLabel("Bouclement annuel").check();
+  await creation.getByRole("button", { name: "Continuer" }).click();
+  await expect(creation).toContainText("Tenue de comptabilité, Bouclement annuel");
   await sansViolation(page);
-  await page.getByRole("button", { name: "Créer le mandat" }).click();
+  await creation.getByRole("button", { name: "Créer le mandat" }).click();
 
   await expect(page.getByRole("status")).toHaveText("Mandat créé, en préparation.");
   await expect(page.getByRole("heading", { level: 1 })).toContainText(/Mandat M-\d{6}/);
   await expect(page.getByRole("heading", { level: 1 })).toContainText("En préparation");
   await expect(page.getByText("Tenue de comptabilité, Bouclement annuel")).toBeVisible();
+  await expect(page.getByText("Prochaine étape : activer le mandat")).toBeVisible();
   await sansViolation(page);
 
-  // Volet TVA incohérent : refusé avec un message clair.
-  await page.getByLabel("Assujetti").selectOption("non");
-  await page.getByLabel("Méthode").selectOption("tdfn");
-  await page.getByRole("button", { name: "Enregistrer", exact: true }).click();
-  await expect(page.getByRole("main").getByRole("alert")).toHaveText(
-    "Le volet TVA ne se remplit que pour un client assujetti.",
-  );
-  await page.getByLabel("Assujetti").selectOption("oui");
-  await page.getByLabel("Méthode").selectOption("tdfn");
-  await page.getByLabel("Début de l'exercice").selectOption({ label: "juillet" });
-  await page.getByRole("button", { name: "Enregistrer", exact: true }).click();
-  await expect(page.getByRole("status")).toHaveText("Enregistré.");
+  // Modification dans une fenêtre ; le volet TVA se ferme pour un client non assujetti.
+  await page.getByRole("button", { name: "Modifier", exact: true }).click();
+  const modification = page.getByRole("dialog", { name: "Modifier le mandat" });
+  await modification.getByLabel("Assujetti").selectOption("non");
+  await expect(modification.getByLabel("Méthode")).toBeDisabled();
+  await modification.getByLabel("Assujetti").selectOption("oui");
+  await modification.getByLabel("Méthode").selectOption("tdfn");
+  await modification.getByLabel("Début de l'exercice").selectOption({ label: "juillet" });
+  await sansViolation(page);
+  await modification.getByRole("button", { name: "Enregistrer", exact: true }).click();
+  await expect(page.getByRole("status")).toHaveText("Informations du mandat enregistrées.");
   await expect(page.getByText("juillet à juin")).toBeVisible();
 
-  await page.getByRole("form", { name: "Activer" }).getByLabel("Début").fill("2027-01-01");
-  await page.getByRole("button", { name: "Activer" }).click();
-  await expect(page.getByRole("status")).toHaveText("Statut changé.");
+  // Activation depuis le bandeau « Prochaine étape », confirmée avec la date de début.
+  await page.getByRole("button", { name: "Activer le mandat" }).click();
+  const activation = page.getByRole("alertdialog", { name: "Activer le mandat ?" });
+  await activation.getByLabel("Début du mandat").fill("2027-01-01");
+  await activation.getByRole("button", { name: "Activer le mandat" }).click();
+  await expect(page.getByRole("status")).toHaveText("Mandat activé.");
   await expect(page.getByRole("heading", { level: 1 })).toContainText("Actif");
+
+  // Terminer se confirme et annonce que c'est définitif (on n'y va pas).
+  await page.getByRole("button", { name: "Terminer", exact: true }).click();
+  const fin = page.getByRole("alertdialog", { name: "Terminer le mandat ?" });
+  await expect(fin).toContainText("C'est définitif");
+  await expect(fin.getByLabel("Pourquoi terminer ce mandat ?")).toBeVisible();
+  await fin.getByRole("button", { name: "Ne rien faire" }).click();
+  await expect(fin).toBeHidden();
 
   // Prestations : les salaires restent au client.
   await page.getByRole("link", { name: /^Prestations/ }).click();
-  const ajout = page.getByRole("form", { name: "Ajouter une prestation" });
-  await ajout.getByLabel("Ajouter une prestation").selectOption({ label: "Gestion des salaires" });
+  await page.getByRole("button", { name: "Ajouter une prestation" }).click();
+  const ajout = page.getByRole("dialog", { name: "Ajouter une prestation" });
+  await expect(ajout.getByLabel("Prestation", { exact: true })).toHaveValue("");
+  await ajout
+    .getByLabel("Prestation", { exact: true })
+    .selectOption({ label: "Gestion des salaires" });
   await ajout.getByLabel("Réalisée par").selectOption("client");
-  await ajout.getByRole("button", { name: "Ajouter" }).click();
-  await expect(page.getByRole("status")).toHaveText("Enregistré.");
-  await expect(page.getByLabel("Réalisée par : Gestion des salaires")).toHaveValue("client");
+  await ajout.getByRole("button", { name: "Ajouter la prestation" }).click();
+  await expect(page.getByRole("status")).toHaveText("Prestation « Gestion des salaires » ajoutée.");
+  const prestations = page.getByRole("table", { name: "Prestations du mandat" });
+  await expect(prestations.getByRole("row", { name: /Gestion des salaires/ })).toContainText(
+    "Le client",
+  );
   await sansViolation(page);
 
   // Équipe : un collaborateur rejoint le mandat ; le responsable ne se retire pas.
@@ -82,14 +105,24 @@ test("une fiduciaire crée un mandat, l'active et règle prestations et équipe"
   await expect(
     equipe.getByRole("row", { name: /Fabien Fiduciaire/ }).getByRole("button"),
   ).toHaveCount(0);
-  const nouveauMembre = page.getByRole("form", { name: "Ajouter un membre" });
-  await nouveauMembre.getByLabel("Ajouter un membre").selectOption({ label: "Beyeler Lucas" });
-  await nouveauMembre.getByRole("button", { name: "Ajouter" }).click();
-  await expect(page.getByRole("status")).toHaveText("Enregistré.");
+  await page.getByRole("button", { name: "Ajouter un membre" }).click();
+  const nouveauMembre = page.getByRole("dialog", { name: "Ajouter un membre" });
+  const personne = nouveauMembre.getByRole("combobox", { name: "Collaborateur" });
+  await expect(personne).toHaveValue("");
+  await expect(nouveauMembre.getByRole("radio", { name: "Collaborateur" })).toBeChecked();
+  await personne.selectOption({ label: "Beyeler Lucas" });
+  await nouveauMembre.getByRole("button", { name: "Ajouter à l'équipe" }).click();
+  await expect(page.getByRole("status")).toHaveText(
+    "Lucas Beyeler rejoint l'équipe (collaborateur).",
+  );
   await expect(equipe.getByRole("row", { name: /Lucas Beyeler/ })).toContainText("Collaborateur");
   await sansViolation(page);
 
-  await page.getByRole("link", { name: "Historique" }).click();
+  // L'historique est en bas de l'aperçu.
+  await page
+    .getByRole("navigation", { name: "Sections du mandat" })
+    .getByRole("link", { name: "Aperçu" })
+    .click();
   const historique = page.getByRole("table", { name: "Historique du mandat" });
   await expect(historique).toContainText("Mandat : création");
   await expect(historique).toContainText("Équipe : ajout");
@@ -104,6 +137,24 @@ test("une fiduciaire crée un mandat, l'active et règle prestations et équipe"
       "Affectations : Fabien Fiduciaire (conseiller principal), Lucas Beyeler (conseiller)",
     ),
   ).toBeVisible();
+});
+
+test("« Nouveau mandat » part du portefeuille, client à choisir", async ({ page }) => {
+  await seConnecter(page, "fiduciaire@groupe-z.test");
+  await attendreAccueil(page, "Fabien");
+  // Sans client, l'ancienne adresse ouvre la fenêtre du portefeuille à l'étape « Client ».
+  await page.goto("/mandats/nouveau");
+  await expect(page).toHaveURL(/\/mandats\?nouveau=1/);
+  const creation = page.getByRole("dialog", { name: /^Nouveau mandat/ });
+  await expect(creation).toContainText("Étape 1 sur 4");
+  await expect(creation.getByLabel("Client", { exact: true })).toHaveValue("");
+  // « Continuer » refuse d'avancer sans client.
+  await creation.getByRole("button", { name: "Continuer" }).click();
+  await expect(creation).toContainText("Étape 1 sur 4");
+  await sansViolation(page);
+  await creation.getByRole("button", { name: "Annuler" }).click();
+  await expect(creation).toBeHidden();
+  await expect(page.getByRole("button", { name: "Nouveau mandat" })).toBeVisible();
 });
 
 test("un courtier ne voit pas les mandats ; une adresse directe est refusée", async ({ page }) => {

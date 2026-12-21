@@ -28,6 +28,8 @@ import { journaliserLecture } from "@/lib/audit";
 import { ENTITES_UI } from "@/lib/auth/libelles";
 import { exiger, permissionEntite } from "@/lib/authz";
 import { chargerFiche, chargerHistorique } from "@/lib/clients/fiche";
+import { rechercherClients } from "@/lib/clients/liste";
+import { schemaParametresListe } from "@/lib/clients/recherche";
 import { schemaOnglet } from "@/lib/clients/schema-fiche";
 import { chargerTextesEnVigueur } from "@/lib/consentements/service";
 import { chargerConsentementsSansScan, chargerDocumentsClient } from "@/lib/documents/service";
@@ -69,11 +71,10 @@ import {
 import { changerStatutTacheAction, creerTacheAction } from "../../taches/actions";
 import { enregistrerAccesClientAction, supprimerAccesClientAction } from "./acces/actions";
 import {
-  changerRoleContactAction,
   creerContactAction,
   definirPrincipalAction,
   lierContactAction,
-  modifierContactAction,
+  modifierContactFicheAction,
   retirerContactAction,
 } from "./contacts/actions";
 
@@ -84,6 +85,10 @@ const schemaRecherche = z.object({
   erreur: z.string().max(200).optional(),
   ouvert: z.string().optional(),
   contact: z.string().trim().max(100).optional().catch(undefined),
+  /** Recherche de l'autre client dans la fenêtre « Lier un client ». */
+  lien: z.string().trim().max(120).optional().catch(undefined),
+  /** `contact` : ouvre la fenêtre « Nouveau contact » (bandeau « Prochaine étape »). */
+  ajouter: z.enum(["contact"]).optional().catch(undefined),
   apercu: z.uuid().optional().catch(undefined),
   type: z.enum(TYPES_EVENEMENT).optional().catch(undefined),
 });
@@ -228,6 +233,18 @@ export default async function PageClient({ params, searchParams }: Props) {
               client={client}
               peutModifier={peutModifier}
               entitesUtilisateur={utilisateur.entites}
+              rechercheLien={recherche.lien || undefined}
+              clientsTrouves={
+                recherche.lien && peutModifier
+                  ? (
+                      await rechercherClients(
+                        contexte,
+                        schemaParametresListe.parse({ q: recherche.lien }),
+                        8,
+                      )
+                    ).lignes
+                  : []
+              }
               actions={{
                 ajouterLien: ajouterLienAction,
                 supprimerLien: supprimerLienAction,
@@ -247,11 +264,11 @@ export default async function PageClient({ params, searchParams }: Props) {
                   ? await rechercherContacts(db, client.id, recherche.contact)
                   : []
               }
+              ouvrirAjout={recherche.ajouter === "contact" && peutGererContacts}
               actions={{
                 creer: creerContactAction,
                 lier: lierContactAction,
-                modifier: modifierContactAction,
-                changerRole: changerRoleContactAction,
+                modifier: modifierContactFicheAction,
                 definirPrincipal: definirPrincipalAction,
                 retirer: retirerContactAction,
               }}
