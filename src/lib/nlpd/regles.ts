@@ -111,6 +111,8 @@ export const TABLES_EFFACEES = [
   "demande_piece",
   "element_validation",
   "ordre_externe",
+  // Demandes clients (FMS lot 5, étape 5.2) : effacées avec le client.
+  "demande_client",
   // Dossier permanent (14.12.2026).
   "donnees_entreprise",
   "affiliation_sociale",
@@ -155,6 +157,7 @@ export const LIBELLES_TABLE: Readonly<Record<TableEffacee, string>> = {
   declenchement_regle: "Déclenchements de règles",
   opportunite: "Opportunités",
   echeance: "Échéances",
+  demande_client: "Demandes du client",
   relance: "Relances",
   demande_piece: "Demandes de pièces",
   element_validation: "Éléments de validation",

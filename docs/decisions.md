@@ -899,3 +899,34 @@ Réponses du 15.12.2026 aux questions sur la saisie des prestations réelles (L1
 - **Seed** :
   - les anomalies du contrôle « à corriger » d'exemple et sa tâche de correction ;
   - deux tâches contrôlées et terminées les mois passés, avec des anomalies corrigées et acceptées.
+
+## 22.12.2026 — FMS lot 5, étape 5.2 : demandes clients
+
+- **Module `demandes`** (« Demandes clients »), activable, avec trois permissions :
+  - `demande.saisir` : tous les rôles métier ;
+  - `demande.consulter_tout` et `demande.parametrer` : la direction.
+- **Catégories** (`categorie_demande`), par entité, chacune avec un délai de réponse en jours ouvrables. Cinq exemples par entité : pièce à fournir (5 j), question (3 j), attestation (5 j), changement d'adresse ou de données (2 j), autre (5 j).
+  - La migration les crée pour les entités déjà là. Le seed les recrée (upsert) pour une base neuve ou vidée.
+  - La direction les tient sur une page Administration, aussi au menu Gestion. Une catégorie utilisée ne s'efface pas : elle se désactive.
+  - La saisie ne propose que les catégories des entités de l'utilisateur. L'entité de la demande suit sa catégorie.
+- **Demandes** (`demande_client`) : client, entité, mandat facultatif, catégorie, objet, détail, canal, reçue le, responsable, priorité, échéance, statut, répondue le, réponse, tâche liée.
+  - L'échéance par défaut vaut « reçue le » plus le délai de la catégorie, en jours ouvrables. Elle est modifiable, jamais avant la réception.
+  - La base tient la date de réponse : posée au statut « répondue », effacée sinon.
+  - La base refuse aussi un changement de client, une catégorie inactive, un responsable inactif et une tâche liée d'un autre client.
+  - Le mandat ouvert du client dans l'entité se rattache seul, comme pour les tâches.
+- **Qui voit quoi**, en base (RLS) :
+  - le responsable et l'auteur voient toujours leur demande ;
+  - dans ses entités, chacun voit les demandes des clients de son périmètre ;
+  - `demande.consulter_tout` voit tout.
+
+  Pour écrire, il faut `demande.saisir` et voir la demande. L'administrateur lit les demandes pour l'effacement nLPD, sans aucun écran de demandes.
+
+- **Écrans** :
+  - **Demandes** (menu Mon travail) : « Mes demandes » et « Toutes », les ouvertes par échéance, donc les retards en tête ; filtres état, catégorie, retard. La saisie tient en une ligne : n° client (« 123 » suffit), catégorie, objet, canal. Le reste est prérempli, avec un dépli « Détail et dates ».
+  - **Fiche de la demande** : suivi (statut, échéance, responsable, réponse donnée) et « Créer la tâche ». La tâche reprend le client, l'entité, le mandat, le responsable et l'échéance ; une demande « nouvelle » passe « en cours » (principe 4).
+  - **Onglet Demandes** sur la fiche client (groupe Activité) et sur la fiche mandat, avec la même saisie, client connu.
+  - **Accueil** : la carte « Mes demandes en retard » n'apparaît que s'il y en a. Pas de tâche ni d'e-mail.
+- **Export** CSV et Excel de la liste affichée (`demande.saisir`), journalisé et plafonné.
+- **nLPD** : les demandes entrent dans l'export du client et s'effacent avec lui.
+- **Seed** : sept demandes fictives sur les derniers clients (le bout en bout efface le premier) : chaque catégorie, chaque statut, deux en retard (fiduciaire et courtage), une avec sa tâche liée.
+- **Pas fait, comme prévu** : la réception des e-mails (D13). La tuile « demandes en retard de l'équipe » du Cockpit viendra à l'étape 5.5.

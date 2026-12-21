@@ -15,6 +15,7 @@ import {
   Users,
   Workflow,
   Bug,
+  Inbox,
   ListChecks,
 } from "lucide-react";
 import type { ReactNode } from "react";
@@ -118,6 +119,16 @@ export default async function PageAdministration() {
                 icone: <Bug />,
                 titre: "Causes d'anomalie",
                 texte: "Référentiel des anomalies relevées par les contrôles.",
+              },
+            ]
+          : []),
+        ...(utilisateur.permissions.includes("demande.parametrer")
+          ? [
+              {
+                href: "/administration/categories-demande",
+                icone: <Inbox />,
+                titre: "Catégories de demandes",
+                texte: "Catégories des demandes clients et délais de réponse, par entité.",
               },
             ]
           : []),

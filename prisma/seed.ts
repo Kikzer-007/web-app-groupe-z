@@ -1622,6 +1622,173 @@ export async function chargerAnomaliesFictives() {
 }
 
 /**
+ * Demandes clients fictives (FMS lot 5, étape 5.2) : chaque catégorie, chaque
+ * statut, dont deux en retard (fiduciaire et courtage) et une avec sa tâche
+ * liée. Objets inventés ; idempotent.
+ */
+export async function chargerDemandesFictives() {
+  // Catégories par défaut de chaque entité (la migration les crée si les
+  // entités existent déjà ; une base neuve ou vidée les reçoit ici).
+  const defaut = [
+    ["Pièce à fournir", 5, 1],
+    ["Question", 3, 2],
+    ["Attestation", 5, 3],
+    ["Changement d'adresse ou de données", 2, 4],
+    ["Autre", 5, 99],
+  ] as const;
+  for (const entite of await prisma.entite.findMany({ select: { id: true } })) {
+    for (const [libelle, delaiJours, ordre] of defaut) {
+      await prisma.categorieDemande.upsert({
+        where: { entiteId_libelle: { entiteId: entite.id, libelle } },
+        create: { entiteId: entite.id, libelle, delaiJours, ordre },
+        update: {},
+      });
+    }
+  }
+  if (await prisma.demandeClient.count()) return;
+  const [fiduciaire, courtier, backoffice] = await Promise.all(
+    ["fiduciaire", "courtier", "backoffice"].map((n) =>
+      prisma.utilisateur.findUnique({ where: { email: `${n}@groupe-z.test` } }),
+    ),
+  );
+  if (!fiduciaire || !courtier || !backoffice) return;
+  const categories = await prisma.categorieDemande.findMany({
+    select: { id: true, libelle: true, entite: { select: { code: true } } },
+  });
+  const categorie = (entite: EntiteCode, debut: string) =>
+    categories.find((c) => c.entite.code === entite && c.libelle.startsWith(debut))!;
+  // Clients fictifs des derniers numéros : le test nLPD de bout en bout efface le premier.
+  const clients = await prisma.client.findMany({
+    where: { numeroGroupe: { startsWith: "Z-" }, statut: { not: "efface" } },
+    orderBy: { numeroGroupe: "desc" },
+    take: 6,
+    select: { id: true },
+  });
+  if (clients.length < 6 || categories.length === 0) return;
+  const jour = (decalage: number) => {
+    const d = new Date();
+    d.setUTCHours(0, 0, 0, 0);
+    d.setUTCDate(d.getUTCDate() + decalage);
+    return d;
+  };
+  const demandes = [
+    {
+      client: 0,
+      entite: "fiduciaire" as const,
+      cat: "Attestation",
+      objet: "Attestation de salaire pour la banque (exemple)",
+      canal: "email" as const,
+      recue: -12,
+      echeance: -5,
+      statut: "en_cours" as const,
+      responsable: fiduciaire.id,
+    },
+    {
+      client: 1,
+      entite: "courtage" as const,
+      cat: "Question",
+      objet: "Couverture du vélo électrique en ménage (exemple)",
+      canal: "telephone" as const,
+      recue: -8,
+      echeance: -3,
+      statut: "nouvelle" as const,
+      responsable: courtier.id,
+    },
+    {
+      client: 2,
+      entite: "fiduciaire" as const,
+      cat: "Pièce",
+      objet: "Envoi du certificat de salaire 2025 (exemple)",
+      canal: "courrier" as const,
+      recue: -2,
+      echeance: 3,
+      statut: "attente_client" as const,
+      responsable: fiduciaire.id,
+    },
+    {
+      client: 3,
+      entite: "fiduciaire" as const,
+      cat: "Changement",
+      objet: "Nouvelle adresse de la société (exemple)",
+      canal: "guichet" as const,
+      recue: -1,
+      echeance: 1,
+      statut: "nouvelle" as const,
+      responsable: backoffice.id,
+    },
+    {
+      client: 4,
+      entite: "fiduciaire" as const,
+      cat: "Question",
+      objet: "Déductibilité des frais de formation (exemple)",
+      canal: "email" as const,
+      recue: -20,
+      echeance: -17,
+      statut: "repondue" as const,
+      responsable: fiduciaire.id,
+      reponse: "Déductibles en frais professionnels, réponse envoyée par e-mail (exemple).",
+    },
+    {
+      client: 5,
+      entite: "courtage" as const,
+      cat: "Autre",
+      objet: "Demande de rappel sans suite (exemple)",
+      canal: "portail" as const,
+      recue: -30,
+      echeance: -25,
+      statut: "classee" as const,
+      responsable: courtier.id,
+    },
+    {
+      client: 2,
+      entite: "fiduciaire" as const,
+      cat: "Pièce",
+      objet: "Relevés bancaires du quatrième trimestre (exemple)",
+      canal: "email" as const,
+      recue: -1,
+      echeance: 4,
+      statut: "en_cours" as const,
+      responsable: fiduciaire.id,
+      tache: true,
+    },
+  ];
+  for (const d of demandes) {
+    const c = categorie(d.entite, d.cat);
+    const client = clients[d.client]!;
+    const cree = await prisma.demandeClient.create({
+      data: {
+        clientId: client.id,
+        entiteId: (await prisma.entite.findUniqueOrThrow({ where: { code: d.entite } })).id,
+        categorieId: c.id,
+        objet: d.objet,
+        canal: d.canal,
+        recueLe: jour(d.recue),
+        echeance: jour(d.echeance),
+        statut: d.statut,
+        responsableId: d.responsable,
+        creeParId: d.responsable,
+        reponse: d.reponse ?? null,
+      },
+    });
+    if (d.tache) {
+      const tache = await prisma.tache.create({
+        data: {
+          titre: d.objet,
+          description: `Demande du client (${c.libelle}).`,
+          clientId: client.id,
+          entiteId: cree.entiteId,
+          mandatId: cree.mandatId,
+          responsableId: d.responsable,
+          creeParId: d.responsable,
+          echeance: jour(d.echeance),
+        },
+      });
+      await prisma.demandeClient.update({ where: { id: cree.id }, data: { tacheId: tache.id } });
+    }
+  }
+}
+
+/**
  * Budgets fictifs (FMS lot 3, étape 3.0) : l'année en cours pour les mandats
  * fiduciaires non terminés, et l'année précédente pour le premier (reprise
  * d'une année sur l'autre). Heures et honoraires inventés ; idempotent.
@@ -1999,6 +2166,7 @@ export async function seed() {
   await chargerModelesProcessusFictifs(entites);
   await chargerQualiteFictive(entites);
   await chargerAnomaliesFictives();
+  await chargerDemandesFictives();
   await chargerContactsFictifs();
   await chargerCorrespondanceFictive(entites);
   return jeu;

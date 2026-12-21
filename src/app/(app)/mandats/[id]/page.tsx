@@ -8,6 +8,7 @@ import { CompletudeMandat } from "@/components/mandats/completude-mandat";
 import { ParcoursMandat } from "@/components/mandats/parcours-mandat";
 import { PastilleModule } from "@/components/ui/module";
 import Link from "next/link";
+import { DemandesFiche } from "@/components/demandes/demandes-fiche";
 import { notFound } from "next/navigation";
 import { z } from "zod";
 import { lireRetours, Retours } from "@/components/administration/retours";
@@ -93,13 +94,22 @@ import {
 
 export const metadata: Metadata = { title: "Mandat" };
 
-const ONGLETS = ["apercu", "prestations", "equipe", "suivi", "finances", "historique"] as const;
+const ONGLETS = [
+  "apercu",
+  "prestations",
+  "equipe",
+  "suivi",
+  "demandes",
+  "finances",
+  "historique",
+] as const;
 type Onglet = (typeof ONGLETS)[number];
 const LIBELLES_ONGLET: Record<Onglet, string> = {
   apercu: "Aperçu",
   prestations: "Prestations",
   equipe: "Équipe",
   suivi: "Tâches et échéances",
+  demandes: "Demandes",
   finances: "Finances",
   historique: "Historique",
 };
@@ -298,7 +308,11 @@ export default async function PageMandat({ params, searchParams }: Props) {
           ).map((p) => p.prestation),
         }))
       : null;
-  const onglets = ONGLETS.filter((o) => o !== "finances" || voitFinances);
+  const onglets = ONGLETS.filter(
+    (o) =>
+      (o !== "finances" || voitFinances) &&
+      (o !== "demandes" || utilisateur.permissions.includes("demande.saisir")),
+  );
 
   return (
     <section aria-labelledby="titre" className="mx-auto max-w-6xl space-y-6">
@@ -453,6 +467,14 @@ export default async function PageMandat({ params, searchParams }: Props) {
           Les finances de ce mandat sont réservées à son responsable, à la direction et au
           back-office.
         </p>
+      ) : null}
+      {onglet === "demandes" ? (
+        <DemandesFiche
+          cible={{ mandatId: mandat.id }}
+          clientId={mandat.client.id}
+          retour={`/mandats/${mandat.id}?onglet=demandes`}
+          utilisateur={utilisateur}
+        />
       ) : null}
       {onglet === "historique" ? <Historique lignes={historique} /> : null}
     </section>

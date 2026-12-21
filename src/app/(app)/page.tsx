@@ -27,6 +27,8 @@ import { chargerMesRecommandations } from "@/lib/opportunites/service";
 import { aujourdhuiUtc, trierTaches } from "@/lib/taches/regles";
 import { chargerMesTaches } from "@/lib/taches/service";
 import { CarteMaCapacite } from "@/components/cockpit/carte-ma-capacite";
+import { CarteDemandesEnRetard } from "@/components/demandes/carte-demandes-retard";
+import { chargerMesDemandesEnRetard } from "@/lib/demandes/service";
 import { CarteDepassements } from "@/components/finances/carte-depassements";
 import { chargerMaCapacite } from "@/lib/capacite/service";
 import { CarteMesMandats } from "@/components/mandats/carte-mes-mandats";
@@ -68,7 +70,9 @@ export default async function Accueil({ searchParams }: Props) {
   const peutTemps = utilisateur.permissions.includes("temps.saisir");
 
   const anneeEnCours = new Date().getUTCFullYear();
-  const [derniers, taches, recommandations, mesMandats, depassements, maCapacite] =
+  // FMS lot 5, étape 5.2 : mes demandes en retard (RLS ; module fermé : aucune).
+  const peutDemandes = utilisateur.permissions.includes("demande.saisir");
+  const [derniers, taches, recommandations, mesMandats, depassements, maCapacite, demandesRetard] =
     await Promise.all([
       peutLire ? chargerDerniersClients(db, utilisateur.id) : Promise.resolve([]),
       peutTaches
@@ -84,6 +88,9 @@ export default async function Accueil({ searchParams }: Props) {
       peutTemps
         ? lire(utilisateur, (tx) => chargerMaCapacite(tx, utilisateur.id, aujourdhuiUtc()))
         : Promise.resolve(null),
+      peutDemandes
+        ? lire(utilisateur, (tx) => chargerMesDemandesEnRetard(tx, utilisateur.id, aujourdhuiUtc()))
+        : Promise.resolve([]),
     ]);
   const aujourdhui = aujourdhuiUtc();
   const resume = resumerTaches(taches, aujourdhui);
@@ -247,6 +254,7 @@ export default async function Accueil({ searchParams }: Props) {
           ) : null}
         </div>
         <div className="space-y-6">
+          <CarteDemandesEnRetard demandes={demandesRetard} />
           {maCapacite ? <CarteMaCapacite capacite={maCapacite} /> : null}
           <CarteDepassements depassements={depassements} annee={anneeEnCours} />
           {peutMandats ? <CarteMesMandats mandats={mesMandats} /> : null}

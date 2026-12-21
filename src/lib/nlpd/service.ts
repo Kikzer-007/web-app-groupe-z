@@ -150,6 +150,23 @@ export async function chargerDossierClient(db: Lecteur, clientId: string) {
         },
         orderBy: { date: "asc" },
       },
+      // Demandes clients (FMS lot 5, étape 5.2).
+      demandesClient: {
+        select: {
+          objet: true,
+          detail: true,
+          canal: true,
+          statut: true,
+          recueLe: true,
+          echeance: true,
+          reponduLe: true,
+          reponse: true,
+          categorie: { select: { libelle: true } },
+          entite: { select: { code: true } },
+          responsable: { select: { prenom: true, nom: true } },
+        },
+        orderBy: { recueLe: "asc" },
+      },
       demandesPiece: {
         include: {
           entite: { select: { code: true } },
@@ -276,6 +293,7 @@ export function comptagesDossier(dossier: DossierClient): Comptages {
     declenchement_regle: dossier.declenchements.length,
     opportunite: dossier.opportunites.length,
     echeance: dossier.echeances.length,
+    demande_client: dossier.demandesClient.length,
     relance: dossier.echeances.reduce((n, e) => n + e.relances.length, 0),
     demande_piece: dossier.demandesPiece.length,
     element_validation: dossier.elementsValidation.length,
@@ -494,6 +512,9 @@ export async function executerEffacement(
           where: { tache: { clientId: dossier.id } },
           data: { tacheId: null, mandatId: null, commentaire: null, clientEfface: true },
         })
+      ).count;
+      tables["demande_client"] = (
+        await tx.demandeClient.deleteMany({ where: { clientId: dossier.id } })
       ).count;
       tables["activite"] = (
         await tx.activite.deleteMany({ where: { clientId: dossier.id } })

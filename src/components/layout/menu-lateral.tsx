@@ -16,6 +16,8 @@ import {
   ListTree,
   ListChecks,
   ShieldCheck,
+  Inbox,
+  Tags,
   KeyRound,
   PiggyBank,
   Route,
@@ -60,6 +62,8 @@ const ICONES = {
   finances: PiggyBank,
   listes_controle: ListChecks,
   qualite: ShieldCheck,
+  demandes: Inbox,
+  categories_demande: Tags,
   acces: KeyRound,
 } as const;
 
@@ -93,6 +97,8 @@ const MODULE: Record<ElementMenu["icone"], string> = {
   finances: "gestion",
   listes_controle: "gestion",
   qualite: "gestion",
+  demandes: "taches",
+  categories_demande: "gestion",
   acces: "gestion",
 };
 

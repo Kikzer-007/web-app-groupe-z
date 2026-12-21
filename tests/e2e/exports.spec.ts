@@ -70,6 +70,7 @@ test("chaque export refuse un rôle sans la permission", async ({ page }) => {
     ["/api/taches/export", 200],
     ["/api/echeances/export", 200],
     ["/api/pipeline/export", 200],
+    ["/api/demandes/export", 200],
     ["/api/processus/export", 200],
     ["/api/clients/export", 403],
     ["/api/mandats/export", 403],
