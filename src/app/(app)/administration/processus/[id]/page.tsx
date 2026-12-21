@@ -39,6 +39,19 @@ export default async function PageModeleProcessus({ params, searchParams }: Prop
     orderBy: { libelle: "asc" },
   });
   const choix = prestations.map((p) => ({ ...p, entite: modele.entite.code }));
+  // FMS lot 5, étape 5.0 : listes de contrôle actives (RLS : rien si le module Qualité est fermé).
+  const [qualite] = await db.$queryRaw<{ ouvert: boolean }[]>`
+    SELECT app_module_ouvert('qualite') AS ouvert`;
+  const checklists = qualite?.ouvert
+    ? await db.checklistModele.findMany({
+        where: {
+          actif: true,
+          OR: [{ prestationId: null }, { prestation: { entiteId: modele.entite.id } }],
+        },
+        orderBy: { libelle: "asc" },
+        select: { id: true, libelle: true },
+      })
+    : null;
   const etapes = etapesDuModele(modele);
   const fins = deroule(etapes);
   const total = Math.max(0, ...fins.values());
@@ -106,6 +119,7 @@ export default async function PageModeleProcessus({ params, searchParams }: Prop
                       {e.prestation ? (
                         <Badge variant="outline">Si {e.prestation.libelle}</Badge>
                       ) : null}
+                      {e.controleRequis ? <Badge variant="secondary">Contrôle requis</Badge> : null}
                     </div>
                     {prealables.length > 0 ? (
                       <p className="text-muted-foreground mt-1 text-sm">
@@ -119,10 +133,15 @@ export default async function PageModeleProcessus({ params, searchParams }: Prop
                       <div className="mt-3 space-y-3">
                         <FormEtape
                           modeleId={modele.id}
-                          etape={etapes.find((x) => x.id === e.id)}
+                          etape={{
+                            ...etapes.find((x) => x.id === e.id)!,
+                            controleRequis: e.controleRequis,
+                            checklistId: e.checklistId,
+                          }}
                           autres={modele.etapes.filter((x) => x.id !== e.id)}
                           prestations={choix}
                           ordreSuivant={ordreSuivant}
+                          checklists={checklists ?? undefined}
                         />
                         <form action={supprimerEtapeAction}>
                           <input type="hidden" name="modeleId" value={modele.id} />
@@ -144,6 +163,7 @@ export default async function PageModeleProcessus({ params, searchParams }: Prop
             autres={modele.etapes}
             prestations={choix}
             ordreSuivant={ordreSuivant}
+            checklists={checklists ?? undefined}
           />
         </CardContent>
       </Card>

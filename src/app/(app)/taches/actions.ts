@@ -14,6 +14,13 @@ import {
   schemaSuppressionCommentaire,
   schemaTache,
 } from "@/lib/taches/regles";
+import { z } from "zod";
+import { lireReponses, schemaControle, schemaControleRequis } from "@/lib/qualite/regles";
+import {
+  changerControleRequis,
+  demanderControle,
+  enregistrerControle,
+} from "@/lib/qualite/service";
 import {
   ajouterDependance,
   changerStatutTache,
@@ -30,6 +37,8 @@ import {
  * d'une fiche : permission `tache.gerer`, validation zod, écriture sous RLS,
  * retour sur la page d'origine (`retour`, chemin relatif validé) avec un message.
  */
+
+const schemaTacheSeule = z.object({ tacheId: z.uuid() });
 
 function retourVers(chemin: string, cle: "message" | "erreur", texte: string): never {
   const separateur = chemin.includes("?") ? "&" : "?";
@@ -140,5 +149,36 @@ export async function supprimerCommentaireAction(formData: FormData): Promise<vo
     schemaSuppressionCommentaire,
     (u, s) => modifierCommentaire(u, s.commentaireId, null),
     "Commentaire effacé.",
+  );
+}
+
+// --- Contrôle à quatre yeux (FMS lot 5, étape 5.0) ----------------------------------------
+
+export async function enregistrerControleAction(formData: FormData): Promise<void> {
+  const champs = Object.fromEntries(formData);
+  const reponses = lireReponses(champs);
+  await executer(
+    formData,
+    schemaControle,
+    (utilisateur, saisie) => enregistrerControle(utilisateur, { ...saisie, reponses }),
+    "Contrôle enregistré.",
+  );
+}
+
+export async function demanderControleAction(formData: FormData): Promise<void> {
+  await executer(
+    formData,
+    schemaTacheSeule,
+    (utilisateur, saisie) => demanderControle(utilisateur, saisie.tacheId),
+    "Contrôle demandé.",
+  );
+}
+
+export async function changerControleRequisAction(formData: FormData): Promise<void> {
+  await executer(
+    formData,
+    schemaControleRequis,
+    changerControleRequis,
+    "Contrôle requis mis à jour.",
   );
 }

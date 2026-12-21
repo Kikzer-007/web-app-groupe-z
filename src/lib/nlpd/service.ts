@@ -84,6 +84,21 @@ export async function chargerDossierClient(db: Lecteur, clientId: string) {
             },
             orderBy: { createdAt: "asc" },
           },
+          // Contrôles qualité (FMS lot 5, étape 5.0).
+          controles: {
+            select: {
+              resultat: true,
+              commentaire: true,
+              checklistLibelle: true,
+              createdAt: true,
+              controleur: { select: { prenom: true, nom: true } },
+              points: {
+                select: { libelle: true, reponse: true },
+                orderBy: { ordre: "asc" },
+              },
+            },
+            orderBy: { createdAt: "asc" },
+          },
         },
         orderBy: { createdAt: "asc" },
       },
@@ -237,6 +252,7 @@ export function comptagesDossier(dossier: DossierClient): Comptages {
     activite: dossier.activites.length,
     tache_commentaire: dossier.taches.reduce((n, t) => n + t.commentaires.length, 0),
     tache: dossier.taches.length,
+    controle: dossier.taches.reduce((n, t) => n + t.controles.length, 0),
     consentement: dossier.consentements.length,
     client_lien: dossier.liensSource.length + dossier.liensCible.length,
     identifiant_externe: dossier.identifiantsExternes.length,
@@ -448,6 +464,14 @@ export async function executerEffacement(
             cleImport: null,
             clientEfface: true,
           },
+        })
+      ).count;
+      // Contrôles qualité (FMS lot 5) : gardés pour les statistiques, détachés
+      // de la tâche et du mandat, sans commentaire.
+      tables["controle"] = (
+        await tx.controle.updateMany({
+          where: { tache: { clientId: dossier.id } },
+          data: { tacheId: null, mandatId: null, commentaire: null, clientEfface: true },
         })
       ).count;
       tables["activite"] = (

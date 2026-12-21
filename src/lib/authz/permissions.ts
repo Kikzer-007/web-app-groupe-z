@@ -57,6 +57,9 @@ export type Permission =
   | "capacite.consulter"
   | "capacite.exporter"
   | "jour_ferie.gerer"
+  | "qualite.consulter"
+  | "qualite.parametrer"
+  | "qualite.exporter"
   | "document.lire"
   | "document.ecrire"
   | "document.supprimer"
@@ -280,6 +283,10 @@ export const ROLES_DE_DEPART: Readonly<Record<CodeRoleDepart, readonly Permissio
     "capacite.consulter",
     "capacite.exporter",
     "jour_ferie.gerer",
+    // FMS lot 5, étape 5.0 : qualité, contrôle à quatre yeux.
+    "qualite.consulter",
+    "qualite.parametrer",
+    "qualite.exporter",
   ],
   administrateur: [
     "utilisateur.lire",

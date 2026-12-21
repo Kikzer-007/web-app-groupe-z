@@ -14,6 +14,7 @@ import {
   Contact,
   FolderCheck,
   ListTree,
+  ListChecks,
   KeyRound,
   PiggyBank,
   Route,
@@ -56,6 +57,7 @@ const ICONES = {
   collaborateurs: Contact,
   mandats: Briefcase,
   finances: PiggyBank,
+  listes_controle: ListChecks,
   acces: KeyRound,
 } as const;
 
@@ -87,6 +89,7 @@ const MODULE: Record<ElementMenu["icone"], string> = {
   cockpit: "gestion",
   processus: "gestion",
   finances: "gestion",
+  listes_controle: "gestion",
   acces: "gestion",
 };
 

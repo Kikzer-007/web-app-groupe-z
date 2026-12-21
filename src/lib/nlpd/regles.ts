@@ -133,6 +133,8 @@ export const TABLES_EFFACEES = [
   // Heures saisies (FMS lot 2, étape 2.5) : détachées du client, gardées sans
   // commentaire pour le temps de travail des collaborateurs.
   "saisie_temps",
+  // Contrôles qualité (FMS lot 5, étape 5.0) : détachés, sans commentaire.
+  "controle",
   // Contacts (FMS lot 1, étape 1.7) : les liens, et les contacts qui ne sont
   // plus liés à personne.
   "contact_client",
@@ -167,6 +169,7 @@ export const LIBELLES_TABLE: Readonly<Record<TableEffacee, string>> = {
   alerte_budget: "Dépassements de budget",
   honoraire: "Honoraires facturés (détachés du client, sans numéro de facture)",
   saisie_temps: "Heures saisies (détachées du client, sans commentaire)",
+  controle: "Contrôles qualité (détachés du client, sans commentaire)",
   contact_client: "Liens avec les contacts",
   contact: "Contacts sans autre client",
 };

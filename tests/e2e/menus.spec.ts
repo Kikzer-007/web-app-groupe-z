@@ -113,6 +113,7 @@ test("la direction voit les trois entités, le journal, les règles et les pièc
     "Référentiels",
     "Jours fériés",
     "Modèles de processus",
+    "Listes de contrôle",
     "Finances internes",
   ]);
 });

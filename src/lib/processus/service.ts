@@ -174,6 +174,8 @@ export async function enregistrerEtape(
         delaiJours: saisie.delaiJours,
         dureePrevueMinutes: saisie.dureePrevue ?? null,
         prestationId: saisie.prestationId ?? null,
+        controleRequis: saisie.controleRequis ?? false,
+        checklistId: saisie.controleRequis ? (saisie.checklistId ?? null) : null,
       };
       let etapeId = saisie.etapeId;
       if (etapeId) {

@@ -242,8 +242,12 @@ describe("écrans d'administration des accès", () => {
         budget_mandat: ["finances"],
         honoraire: ["finances"],
         alerte_budget: ["finances"],
+        // Qualité (FMS lot 5, étape 5.0).
+        checklist_modele: ["qualite"],
+        checklist_point: ["qualite"],
+        controle: ["qualite"],
       });
-      expect(Object.keys(modules)).toHaveLength(36);
+      expect(Object.keys(modules)).toHaveLength(39);
       // Le socle reste lisible : clients, journal, administration.
       expect(modules).not.toHaveProperty("client");
       expect(modules).not.toHaveProperty("journal_audit");

@@ -815,3 +815,50 @@ Réponses du 15.12.2026 aux questions sur la saisie des prestations réelles (L1
   - nLPD : aucune fonction de calcul du lot ne rend le type ou le motif d'une absence.
 - **Temps de réponse** (§ 5.2) : mesurés sur la base de développement, avec une année d'heures ajoutée puis retirée. Le Cockpit sur un an répond en 226 ms ; la capacité et la disponibilité de tout le monde en moins de 80 ms. Aucun index ajouté ; à remesurer avec le volume du pilote.
 - **Tables sans politique liée au module** : `jour_ferie` et `seuil_charge` restent lisibles module fermé. Ce sont des référentiels sans donnée personnelle ; les calculs qui s'en servent, eux, sont fermés avec le module.
+
+## 22.12.2026 — FMS lot 5 : plan validé (qualité, demandes clients, CRM)
+
+- **Plan du lot 5 validé** (`docs/plans/fms-lot-5.md`). Réponses L5-1 à L5-8 du 22.12.2026 :
+  - le contrôle à quatre yeux bloque seulement les tâches marquées « contrôle requis » ; la clôture du mandat n'est pas bloquée ;
+  - contrôle possible par un membre du mandat au rôle contrôleur ou responsable, une personne au niveau « Peut contrôler » sur la prestation, ou la direction ; jamais l'auteur ;
+  - un contrôle « à corriger » renvoie la tâche en cours et crée une tâche de correction pour son responsable ;
+  - les demandes clients sont un suivi à part, pour tout le groupe, avec une tâche liée seulement si du travail suit ;
+  - offres chiffrées par lignes, avec un PDF simple ; pour la fiduciaire, l'offre acceptée crée un mandat en préparation ;
+  - le numéro de groupe d'un prospect est attribué seulement à la conversion ; ceux déjà donnés restent réservés ;
+  - un prospect sans suite est effacé 24 mois après sa dernière activité ;
+  - ordre : qualité (5.0, 5.1), demandes (5.2), CRM (5.3 à 5.5), puis la recette (5.6).
+
+## 22.12.2026 — FMS lot 5, étape 5.0 : contrôle à quatre yeux
+
+- **Module Qualité** et ses permissions `qualite.consulter`, `qualite.parametrer` et `qualite.exporter`, données à la direction.
+- **Listes de contrôle** : tables `checklist_modele` et `checklist_point`.
+  - Une liste se rattache à une prestation, ou vaut pour toutes ; chaque point est obligatoire ou facultatif.
+  - Page **Listes de contrôle** (menu Gestion, `qualite.parametrer`).
+  - Les points sont copiés dans chaque contrôle : modifier une liste ne change pas les contrôles déjà faits.
+- **« Contrôle requis »** (L5-1) :
+  - posé sur une étape de processus, avec sa liste ; la tâche générée en hérite, par la base ;
+  - posé sur une tâche à la main par le responsable du mandat, s'il ne fait pas la tâche, ou par la direction ;
+  - la base refuse de terminer une telle tâche tant que son dernier contrôle n'est pas « validé » ;
+  - module Qualité fermé : plus de contrôle possible, donc plus de blocage.
+- **Quatre yeux, en base** (L5-2) : `app_peut_controler`.
+  - Peuvent contrôler : un membre du mandat au rôle contrôleur ou responsable, une personne au niveau « Peut contrôler » (rang 4 ou plus) sur la prestation de l'étape ou du mandat, ou la direction (`qualite.consulter`).
+  - Ne peuvent jamais contrôler : le responsable de la tâche, ni quelqu'un qui y a saisi des heures. Ajout au plan : sans cette règle, il suffisait de réassigner la tâche pour contrôler son propre travail.
+- **Écriture d'un contrôle** : une seule voie, `app_enregistrer_controle`, sans écriture directe.
+  - Chaque point de la liste reçoit une réponse : conforme, non conforme ou sans objet.
+  - Un point obligatoire non conforme interdit de valider.
+  - « À corriger » demande un point non conforme ou un commentaire. Il remet la tâche « en cours » et efface la demande de contrôle.
+- **Fiche d'une tâche**, encart Contrôle :
+  - l'état ;
+  - « Demander le contrôle » pour le responsable ;
+  - le formulaire du contrôleur ;
+  - l'historique, avec les points ;
+  - le réglage du « contrôle requis ».
+
+  Le bouton « Terminer » reste grisé avec sa raison, et le refus de la base s'affiche comme un message.
+
+- **nLPD** : l'export du client contient les contrôles de ses tâches. À l'effacement, un contrôle reste pour les statistiques, sans tâche, mandat ni commentaire.
+- **Reporté à l'étape 5.1**, comme prévu au plan : la tâche de correction (L5-3), les anomalies, la page Qualité et les exports. Aussi reportée : l'aide à l'affectation pour proposer un contrôleur.
+- **Seed** :
+  - deux listes d'exemple (bouclement, décompte TVA) ;
+  - une étape « contrôle requis » dans deux modèles ;
+  - deux tâches du compte fiduciaire, l'une en attente de contrôle, l'autre renvoyée « à corriger ».

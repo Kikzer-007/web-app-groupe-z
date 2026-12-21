@@ -1330,6 +1330,161 @@ export async function chargerModelesProcessusFictifs(entites: Map<EntiteCode, st
 }
 
 /**
+ * Qualité fictive (FMS lot 5, étape 5.0) : deux listes de contrôle, une étape
+ * « contrôle requis » dans deux modèles d'exemple, et deux tâches d'un mandat
+ * fiduciaire tenues par le compte fiduciaire : l'une en attente de contrôle,
+ * l'autre renvoyée « à corriger » par la direction. Inventé ; idempotent.
+ */
+const LISTES_CONTROLE_FICTIVES = [
+  {
+    libelle: "Bouclement annuel (exemple)",
+    prestation: "bouclement",
+    points: [
+      ["Le bilan d'ouverture correspond au bilan de clôture précédent", true],
+      ["Les comptes bancaires concordent avec les relevés au 31 décembre", true],
+      ["Les débiteurs et créanciers sont justifiés par une liste", true],
+      ["Les amortissements suivent le plan de l'année précédente", true],
+      ["L'annexe est complète", false],
+    ],
+  },
+  {
+    libelle: "Décompte TVA (exemple)",
+    prestation: "comptabilite",
+    points: [
+      ["Le chiffre d'affaires concorde avec la comptabilité", true],
+      ["L'impôt préalable est justifié par des factures conformes", true],
+      ["Les taux appliqués sont ceux de la période", true],
+      ["Les corrections des périodes précédentes sont reprises", false],
+    ],
+  },
+] as const;
+
+export async function chargerQualiteFictive(entites: Map<EntiteCode, string>) {
+  const entiteId = entites.get("fiduciaire")!;
+  const prestations = new Map(
+    (
+      await prisma.prestation.findMany({ where: { entiteId }, select: { id: true, code: true } })
+    ).map((p) => [p.code, p.id]),
+  );
+  const listes = new Map<string, string>();
+  for (const l of LISTES_CONTROLE_FICTIVES) {
+    const existante = await prisma.checklistModele.findFirst({
+      where: { libelle: l.libelle },
+      select: { id: true },
+    });
+    const liste =
+      existante ??
+      (await prisma.checklistModele.create({
+        data: {
+          libelle: l.libelle,
+          prestationId: prestations.get(l.prestation) ?? null,
+          points: {
+            create: l.points.map(([libelle, obligatoire], i) => ({
+              ordre: i + 1,
+              libelle,
+              obligatoire,
+            })),
+          },
+        },
+        select: { id: true },
+      }));
+    listes.set(l.libelle, liste.id);
+  }
+  const bouclement = listes.get("Bouclement annuel (exemple)")!;
+  const tva = listes.get("Décompte TVA (exemple)")!;
+  await prisma.modeleEtape.updateMany({
+    where: {
+      titre: "Établir les comptes annuels",
+      modele: { libelle: "Bouclement annuel (exemple)" },
+    },
+    data: { controleRequis: true, checklistId: bouclement },
+  });
+  await prisma.modeleEtape.updateMany({
+    where: {
+      titre: "Établir le décompte TVA",
+      modele: { libelle: "Décompte TVA trimestriel (exemple)" },
+    },
+    data: { controleRequis: true, checklistId: tva },
+  });
+
+  const [fiduciaire, direction] = await Promise.all([
+    prisma.utilisateur.findUnique({ where: { email: "fiduciaire@groupe-z.test" } }),
+    prisma.utilisateur.findUnique({ where: { email: "direction@groupe-z.test" } }),
+  ]);
+  if (!fiduciaire || !direction) return;
+  if (await prisma.tache.count({ where: { titre: "Comptes annuels à établir (exemple)" } })) {
+    return;
+  }
+  const mandat = await prisma.mandat.findFirst({
+    where: { entiteId, statut: "actif", client: { numeroGroupe: { startsWith: "Z-" } } },
+    // Le dernier : le premier client est effacé par le test nLPD de bout en bout.
+    orderBy: { numero: "desc" },
+    select: { id: true, clientId: true },
+  });
+  if (!mandat) return;
+  const dans = (jours: number) => {
+    const d = new Date();
+    d.setUTCHours(0, 0, 0, 0);
+    d.setUTCDate(d.getUTCDate() + jours);
+    return d;
+  };
+  const commun = {
+    clientId: mandat.clientId,
+    entiteId,
+    mandatId: mandat.id,
+    responsableId: fiduciaire.id,
+    creeParId: fiduciaire.id,
+    controleRequis: true,
+  };
+  await prisma.tache.create({
+    data: {
+      ...commun,
+      titre: "Comptes annuels à établir (exemple)",
+      statut: "en_cours",
+      echeance: dans(6),
+      dureePrevueMinutes: 240,
+      checklistId: bouclement,
+      controleDemandeLe: new Date(),
+    },
+  });
+  const aCorriger = await prisma.tache.create({
+    data: {
+      ...commun,
+      titre: "Décompte TVA à revoir (exemple)",
+      statut: "en_cours",
+      echeance: dans(3),
+      dureePrevueMinutes: 60,
+      checklistId: tva,
+    },
+    select: { id: true },
+  });
+  const points = await prisma.checklistPoint.findMany({
+    where: { checklistId: tva },
+    orderBy: { ordre: "asc" },
+  });
+  await prisma.controle.create({
+    data: {
+      tacheId: aCorriger.id,
+      mandatId: mandat.id,
+      entiteId,
+      checklistId: tva,
+      checklistLibelle: "Décompte TVA (exemple)",
+      controleurId: direction.id,
+      resultat: "a_corriger",
+      commentaire: "L'impôt préalable de mars n'est pas justifié (exemple).",
+      points: {
+        create: points.map((p) => ({
+          ordre: p.ordre,
+          libelle: p.libelle,
+          obligatoire: p.obligatoire,
+          reponse: p.ordre === 2 ? "non_conforme" : "conforme",
+        })),
+      },
+    },
+  });
+}
+
+/**
  * Budgets fictifs (FMS lot 3, étape 3.0) : l'année en cours pour les mandats
  * fiduciaires non terminés, et l'année précédente pour le premier (reprise
  * d'une année sur l'autre). Heures et honoraires inventés ; idempotent.
@@ -1705,6 +1860,7 @@ export async function seed() {
   await chargerTempsFictifs();
   await chargerCapaciteFictive();
   await chargerModelesProcessusFictifs(entites);
+  await chargerQualiteFictive(entites);
   await chargerContactsFictifs();
   await chargerCorrespondanceFictive(entites);
   return jeu;

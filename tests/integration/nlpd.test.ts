@@ -293,6 +293,16 @@ describe("nLPD", () => {
     expect(
       (await commenterTache(courtier, { tacheId: rappel.id, texte: "Marie rappelle lundi." })).ok,
     ).toBe(true);
+    // Contrôle qualité (FMS lot 5, étape 5.0) : détaché à l'effacement, sans commentaire.
+    await migrator.controle.create({
+      data: {
+        tacheId: rappel.id,
+        entiteId: rappel.entiteId,
+        controleurId: direction.id,
+        resultat: "a_corriger",
+        commentaire: "Le numéro de Marie est faux.",
+      },
+    });
     const recent = await deposerDocument(
       fiduciaire,
       { clientId, categorie: "salaire", sensibilite: "salaire", entite: "fiduciaire" },
@@ -709,6 +719,7 @@ describe("nLPD", () => {
         alerte_budget: 1,
         honoraire: 1,
         saisie_temps: 1,
+        controle: 1,
         evenement_metier: 1,
         declenchement_regle: 1,
         opportunite: 1,
@@ -729,6 +740,10 @@ describe("nLPD", () => {
       clientEfface: true,
     });
     expect(detache!.montant.toString()).toBe("1500");
+    // Le contrôle reste pour les statistiques, sans tâche ni commentaire.
+    expect(await migrator.controle.findMany({ where: { clientEfface: true } })).toMatchObject([
+      { tacheId: null, mandatId: null, commentaire: null, resultat: "a_corriger" },
+    ]);
 
     // Journal : les événements restent, les contenus sont remplacés par leur empreinte.
     const journal = await migrator.journalAudit.findMany({ where: { clientId } });

@@ -71,6 +71,12 @@ export const MODULES = {
     ordre: 25,
     systeme: false,
   },
+  qualite: {
+    libelle: "Qualité",
+    description: "Listes de contrôle, contrôles à quatre yeux, anomalies",
+    ordre: 22,
+    systeme: false,
+  },
   finances: {
     libelle: "Finances internes",
     description: "Budgets, honoraires et rentabilité des mandats",
@@ -268,6 +274,17 @@ export const CATALOGUE_PERMISSIONS: Readonly<
     sensible: true,
   }),
   "jour_ferie.gerer": p("cockpit", "modifier", "Tenir les jours fériés"),
+  "qualite.consulter": p(
+    "qualite",
+    "consulter",
+    "Voir et faire les contrôles de toutes les tâches du périmètre",
+  ),
+  "qualite.parametrer": p(
+    "qualite",
+    "modifier",
+    "Tenir les listes de contrôle et marquer une tâche « contrôle requis »",
+  ),
+  "qualite.exporter": p("qualite", "exporter", "Exporter les contrôles (CSV, Excel)"),
   "honoraire.saisir": p(
     "finances",
     "creer",

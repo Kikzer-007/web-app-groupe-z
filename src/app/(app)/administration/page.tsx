@@ -14,6 +14,7 @@ import {
   Settings,
   Users,
   Workflow,
+  ListChecks,
 } from "lucide-react";
 import type { ReactNode } from "react";
 import { EnTeteModule, PastilleModule, couleursModule } from "@/components/ui/module";
@@ -30,6 +31,7 @@ export default async function PageAdministration() {
   const peutGererRubriques = utilisateur.permissions.includes("rubrique.gerer");
   const peutGererRoles = utilisateur.permissions.includes("role.gerer");
   const peutGererFeries = utilisateur.permissions.includes("jour_ferie.gerer");
+  const peutGererListes = utilisateur.permissions.includes("qualite.parametrer");
   const peutGererReferentiels = utilisateur.permissions.includes("referentiel.gerer");
   const [total, enAttente] = await Promise.all([
     db.utilisateur.count(),
@@ -99,6 +101,16 @@ export default async function PageAdministration() {
                 titre: "Jours fériés",
                 texte:
                   "Jours fériés fédéraux et vaudois, déduits de la capacité des collaborateurs.",
+              },
+            ]
+          : []),
+        ...(peutGererListes
+          ? [
+              {
+                href: "/administration/listes-controle",
+                icone: <ListChecks />,
+                titre: "Listes de contrôle",
+                texte: "Points vérifiés avant de terminer une tâche « contrôle requis ».",
               },
             ]
           : []),

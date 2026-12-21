@@ -166,6 +166,8 @@ export type EtapeFormulaire = {
   dureePrevueMinutes: number | null;
   prestationId: string | null;
   dependDe: readonly string[];
+  controleRequis?: boolean;
+  checklistId?: string | null;
 };
 
 const ROLES: readonly RoleMembreMandat[] = [
@@ -181,9 +183,12 @@ export function FormEtape({
   autres,
   prestations,
   ordreSuivant,
+  checklists,
 }: {
   modeleId: string;
   etape?: EtapeFormulaire;
+  /** Listes de contrôle actives ; absent si le module Qualité est fermé. */
+  checklists?: readonly { id: string; libelle: string }[];
   /** Les autres étapes du modèle, candidates comme dépendances. */
   autres: readonly { id: string; ordre: number; titre: string }[];
   prestations: readonly PrestationChoix[];
@@ -290,6 +295,39 @@ export function FormEtape({
           … est réalisée par nous sur le mandat.
         </p>
       </div>
+      {checklists ? (
+        <fieldset className="grid gap-3 sm:col-span-6 sm:grid-cols-6">
+          <legend className="sr-only">Contrôle</legend>
+          <div className="flex items-center gap-2 sm:col-span-2 sm:pt-7">
+            <Checkbox
+              id={`${p}-controle`}
+              name="controleRequis"
+              defaultChecked={etape?.controleRequis ?? false}
+            />
+            <Label htmlFor={`${p}-controle`}>Contrôle à quatre yeux requis</Label>
+          </div>
+          <div className="space-y-1.5 sm:col-span-4">
+            <Label htmlFor={`${p}-checklist`}>Liste de contrôle</Label>
+            <NativeSelect
+              id={`${p}-checklist`}
+              name="checklistId"
+              defaultValue={etape?.checklistId ?? ""}
+              className="w-full"
+              aria-describedby={`${p}-checklist-aide`}
+            >
+              <NativeSelectOption value="">Sans liste (commentaire seul)</NativeSelectOption>
+              {checklists.map((c) => (
+                <NativeSelectOption key={c.id} value={c.id}>
+                  {c.libelle}
+                </NativeSelectOption>
+              ))}
+            </NativeSelect>
+            <p id={`${p}-checklist-aide`} className="text-muted-foreground text-xs">
+              La tâche ne se termine qu&apos;après un contrôle validé par une autre personne.
+            </p>
+          </div>
+        </fieldset>
+      ) : null}
       {autres.length > 0 ? (
         <fieldset className="sm:col-span-6">
           <legend className="mb-1.5 text-sm font-medium">Commence après</legend>

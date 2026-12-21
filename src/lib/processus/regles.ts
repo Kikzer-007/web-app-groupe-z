@@ -368,6 +368,11 @@ export const schemaEtape = z.object({
       .optional(),
   ),
   prestationId: z.preprocess(vide, z.uuid().optional()),
+  /** FMS lot 5, étape 5.0 : la tâche générée demande un contrôle à quatre yeux. */
+  controleRequis: z
+    .preprocess((v) => v === "on" || v === "1" || v === true, z.boolean())
+    .optional(),
+  checklistId: z.preprocess(vide, z.uuid().optional()),
   /** Étapes dont celle-ci dépend (cases cochées). */
   dependDe: z.preprocess(
     (v) => (v === undefined ? [] : Array.isArray(v) ? v : [v]),

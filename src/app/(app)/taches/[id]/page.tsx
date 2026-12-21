@@ -17,6 +17,8 @@ import { Textarea } from "@/components/ui/textarea";
 import type { TacheStatut } from "@/generated/prisma/enums";
 import { ENTITES_UI } from "@/lib/auth/libelles";
 import { Propositions } from "@/components/affectation/propositions";
+import { EncartControle } from "@/components/qualite/encart-controle";
+import { chargerControleTache, peutChangerControleRequis } from "@/lib/qualite/service";
 import { PROPOSITIONS_MAX } from "@/lib/affectation/regles";
 import { contexteTache, proposerAffectation } from "@/lib/affectation/service";
 import { exiger } from "@/lib/authz";
@@ -44,7 +46,10 @@ import {
 import { chargerTempsTache, lire as lireTemps } from "@/lib/temps/service";
 import {
   ajouterDependanceAction,
+  changerControleRequisAction,
   changerStatutTacheAction,
+  demanderControleAction,
+  enregistrerControleAction,
   commenterTacheAction,
   modifierCommentaireAction,
   modifierTacheAction,
@@ -163,6 +168,26 @@ export default async function PageTache({ params, searchParams }: Props) {
         };
       });
 
+  // FMS lot 5, étape 5.0 : contrôle à quatre yeux (droits et blocage vérifiés en base).
+  const qualite = await transactionPour(utilisateur.contexte, async (tx) => {
+    const [controle, peutChanger] = await Promise.all([
+      chargerControleTache(tx, tache),
+      close ? false : peutChangerControleRequis(tx, tache, utilisateur),
+    ]);
+    const listes = peutChanger
+      ? await tx.checklistModele.findMany({
+          where: { actif: true },
+          orderBy: { libelle: "asc" },
+          select: { id: true, libelle: true },
+        })
+      : [];
+    return {
+      controle,
+      reglage: peutChanger ? { listes, checklistId: tache.checklistId } : undefined,
+    };
+  });
+  const terminaisonBloquee = qualite.controle !== null && qualite.controle.etat !== "valide";
+
   const maintenant = new Date();
   const aujourdhui = aujourdhuiUtc(maintenant);
   const echue = estEchue(tache, aujourdhui);
@@ -220,12 +245,22 @@ export default async function PageTache({ params, searchParams }: Props) {
                   variant={
                     vers === "terminee" ? "default" : vers === "annulee" ? "ghost" : "outline"
                   }
+                  disabled={vers === "terminee" && terminaisonBloquee}
+                  aria-describedby={
+                    vers === "terminee" && terminaisonBloquee ? "terminaison-bloquee" : undefined
+                  }
                 >
                   {libelleTransition(tache.statut, vers)}
                 </Button>
               </form>
             ))}
           </div>
+        ) : null}
+        {terminaisonBloquee && !close ? (
+          <p id="terminaison-bloquee" className="bg-muted rounded-lg px-3 py-2 text-sm">
+            Contrôle à quatre yeux requis : la tâche se termine après un contrôle validé par une
+            autre personne.
+          </p>
         ) : null}
         {tache.statut === "en_attente" ? (
           <p className="bg-muted rounded-lg px-3 py-2 text-sm">
@@ -513,6 +548,19 @@ export default async function PageTache({ params, searchParams }: Props) {
         </div>
 
         <div className="space-y-6 self-start">
+          <EncartControle
+            tacheId={tache.id}
+            chemin={chemin}
+            controle={qualite.controle}
+            estResponsable={tache.responsableId === utilisateur.id}
+            close={close}
+            reglage={qualite.reglage}
+            actions={{
+              enregistrer: enregistrerControleAction,
+              demander: demanderControleAction,
+              changer: changerControleRequisAction,
+            }}
+          />
           <Card>
             <CardHeader>
               <CardTitle className="flex items-center gap-2">

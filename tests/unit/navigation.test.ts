@@ -69,6 +69,7 @@ describe("construireMenu", () => {
       "Référentiels",
       "Jours fériés",
       "Modèles de processus",
+      "Listes de contrôle",
       "Finances internes",
     ]);
   });

@@ -34,6 +34,7 @@ export type ElementMenu = {
     | "collaborateurs"
     | "mandats"
     | "finances"
+    | "listes_controle"
     | "acces";
 };
 
@@ -145,6 +146,14 @@ export function construireMenu(acteur: Acteur): SectionMenu[] {
       href: "/administration/processus",
       libelle: "Modèles de processus",
       icone: "processus",
+    });
+  }
+  if (decider(acteur, "qualite.parametrer").ok) {
+    // FMS lot 5, étape 5.0 : listes de contrôle (direction).
+    gestion.push({
+      href: "/administration/listes-controle",
+      libelle: "Listes de contrôle",
+      icone: "listes_controle",
     });
   }
   if (
