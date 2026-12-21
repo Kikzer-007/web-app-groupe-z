@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { z } from "zod";
 import { Badge } from "@/components/ui/badge";
-import { Gauge, Grid3x3, Users } from "lucide-react";
+import { Gauge, LayoutDashboard, Grid3x3, Users } from "lucide-react";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { ChiffreCle, EnTeteModule, couleursModule } from "@/components/ui/module";
 import { initiales } from "@/lib/format";
@@ -115,6 +115,16 @@ export default async function PageCollaborateurs({ searchParams }: Props) {
               >
                 <Gauge aria-hidden="true" />
                 Capacité
+              </Link>
+            ) : null}
+            {peutVoirCapacite && !utilisateur.permissions.includes("cockpit.consulter") ? (
+              // FMS lot 4, étape 4.2 : le responsable d'équipe n'a pas le Cockpit au menu (L4-3).
+              <Link
+                href="/cockpit"
+                className={buttonVariants({ variant: "outline", className: "bg-white" })}
+              >
+                <LayoutDashboard aria-hidden="true" />
+                Cockpit de l&apos;équipe
               </Link>
             ) : null}
           </>

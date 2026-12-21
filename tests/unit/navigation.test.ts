@@ -62,6 +62,7 @@ describe("construireMenu", () => {
       "Courtage",
       "Fiduciaire",
       "Informatique",
+      "Cockpit",
       "Journal d'audit",
       "Règles d'automatisation",
       "Pièces du dossier permanent",

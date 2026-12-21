@@ -28,6 +28,7 @@ export type ElementMenu = {
     | "referentiels"
     | "jours_feries"
     | "capacite"
+    | "cockpit"
     | "processus"
     | "avancement"
     | "collaborateurs"
@@ -97,6 +98,10 @@ export function construireMenu(acteur: Acteur): SectionMenu[] {
   }
 
   const gestion: ElementMenu[] = [];
+  if (decider(acteur, "cockpit.consulter").ok) {
+    // FMS lot 4, étape 4.2 : la direction arrive sur l'accueil, le Cockpit est au menu (L4-8).
+    gestion.push({ href: "/cockpit", libelle: "Cockpit", icone: "cockpit" });
+  }
   if (decider(acteur, "audit.lire_tout").ok) {
     gestion.push({ href: "/journal", libelle: "Journal d'audit", icone: "journal" });
   }
