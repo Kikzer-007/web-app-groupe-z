@@ -54,6 +54,17 @@ export function transitionAutorisee(de: OpportuniteStatut, vers: OpportuniteStat
   return TRANSITIONS[de].includes(vers);
 }
 
+/**
+ * Transitions d'une carte : l'opportunité d'un prospect ne se signe pas,
+ * on ouvre d'abord le client (FMS lot 5, étape 5.3 ; principe 5).
+ */
+export function transitionsCarte(carte: {
+  statut: OpportuniteStatut;
+  titulaire: { prospectId: string | null };
+}): readonly OpportuniteStatut[] {
+  return TRANSITIONS[carte.statut].filter((s) => !(carte.titulaire.prospectId && s === "signee"));
+}
+
 export const STATUTS_OUVERTS: readonly OpportuniteStatut[] = [
   "detectee",
   "proposee",
@@ -152,7 +163,8 @@ export type CarteOpportunite = {
   montantEstime: number | null;
   ageJours: number;
   echeanceSuivi: string | null;
-  client: { id: string; nom: string; numeroGroupe: string };
+  /** Le client, ou le prospect (étape 5.3) : nom, lien, n° de groupe s'il y en a un. */
+  titulaire: { nom: string; href: string; numero: string | null; prospectId: string | null };
   responsable: string;
   regle: string | null;
   recommandePar: string | null;

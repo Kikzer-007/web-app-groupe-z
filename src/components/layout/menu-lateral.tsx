@@ -32,6 +32,7 @@ import {
   Umbrella,
   Users,
   Workflow,
+  Target,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { ElementMenu, SectionMenu } from "./navigation";
@@ -48,6 +49,7 @@ const ICONES = {
   journal: ScrollText,
   regles: Workflow,
   pipeline: KanbanSquare,
+  prospects: Target,
   echeances: CalendarDays,
   validation: ClipboardCheck,
   rubriques: FolderCheck,
@@ -79,6 +81,7 @@ const MODULE: Record<ElementMenu["icone"], string> = {
   taches: "taches",
   temps: "taches",
   pipeline: "pipeline",
+  prospects: "pipeline",
   echeances: "echeances",
   validation: "mandats",
   collaborateurs: "equipe",

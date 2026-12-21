@@ -252,8 +252,10 @@ describe("écrans d'administration des accès", () => {
         // Demandes clients (FMS lot 5, étape 5.2).
         categorie_demande: ["demandes"],
         demande_client: ["demandes"],
+        origine_prospect: ["prospects"],
+        prospect: ["prospects"],
       });
-      expect(Object.keys(modules)).toHaveLength(43);
+      expect(Object.keys(modules)).toHaveLength(45);
       // Le socle reste lisible : clients, journal, administration.
       expect(modules).not.toHaveProperty("client");
       expect(modules).not.toHaveProperty("journal_audit");

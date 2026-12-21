@@ -5,6 +5,9 @@ import { redirect } from "next/navigation";
 import { avecAutorisation } from "@/lib/authz";
 import { schemaDuree, schemaEffacement, schemaNumeroGroupe } from "@/lib/nlpd/regles";
 import { executerEffacement, modifierDuree, rechercherClientParNumero } from "@/lib/nlpd/service";
+import { z } from "zod";
+import { schemaMotif } from "@/lib/nlpd/regles";
+import { effacerProspect } from "@/lib/prospects/service";
 
 /**
  * Server Actions nLPD (administrateur) : recherche d'un client par numéro
@@ -68,4 +71,30 @@ export async function modifierDureeAction(formData: FormData): Promise<void> {
   );
   revalidatePath("/administration/conservation");
   redirect(`/administration/conservation?message=${encodeURIComponent("Durée enregistrée.")}`);
+}
+
+const schemaEffacementProspect = z.object({
+  prospectId: z.uuid(),
+  motif: schemaMotif,
+  confirmation: z.literal("on", { message: "Cochez la case de confirmation" }),
+});
+
+/** Effacement d'un prospect (FMS lot 5, étape 5.3) : fiche, opportunités, contenu du journal. */
+export async function effacerProspectAction(formData: FormData): Promise<void> {
+  const lu = schemaEffacementProspect.safeParse(Object.fromEntries(formData));
+  if (!lu.success) {
+    redirect(
+      `/administration/nlpd?erreur=${encodeURIComponent(lu.error.issues[0]?.message ?? "Saisie invalide.")}`,
+    );
+  }
+  const resultat = await avecAutorisation(
+    "nlpd.effacer",
+    ({ utilisateur }) => effacerProspect(utilisateur, lu.data.prospectId),
+    "/administration/nlpd",
+  );
+  revalidatePath("/administration/nlpd");
+  if (!resultat.ok) {
+    redirect(`/administration/nlpd?erreur=${encodeURIComponent(resultat.erreur)}`);
+  }
+  redirect(`/administration/nlpd?message=${encodeURIComponent("Prospect effacé.")}`);
 }

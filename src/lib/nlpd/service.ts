@@ -150,6 +150,17 @@ export async function chargerDossierClient(db: Lecteur, clientId: string) {
         },
         orderBy: { date: "asc" },
       },
+      // Prospect dont le client est issu (FMS lot 5, étape 5.3).
+      prospectConverti: {
+        select: {
+          id: true,
+          createdAt: true,
+          convertiLe: true,
+          recommandePar: true,
+          notes: true,
+          origine: { select: { libelle: true } },
+        },
+      },
       // Demandes clients (FMS lot 5, étape 5.2).
       demandesClient: {
         select: {
@@ -294,6 +305,7 @@ export function comptagesDossier(dossier: DossierClient): Comptages {
     opportunite: dossier.opportunites.length,
     echeance: dossier.echeances.length,
     demande_client: dossier.demandesClient.length,
+    prospect: dossier.prospectConverti ? 1 : 0,
     relance: dossier.echeances.reduce((n, e) => n + e.relances.length, 0),
     demande_piece: dossier.demandesPiece.length,
     element_validation: dossier.elementsValidation.length,
@@ -513,6 +525,12 @@ export async function executerEffacement(
           data: { tacheId: null, mandatId: null, commentaire: null, clientEfface: true },
         })
       ).count;
+      // Le prospect dont il est issu suit le client (plan § 9) : effacé, journal compris.
+      tables["prospect"] = 0;
+      if (dossier.prospectConverti) {
+        await tx.$queryRaw`SELECT app_effacer_prospect(${dossier.prospectConverti.id}) AS lignes`;
+        tables["prospect"] = 1;
+      }
       tables["demande_client"] = (
         await tx.demandeClient.deleteMany({ where: { clientId: dossier.id } })
       ).count;

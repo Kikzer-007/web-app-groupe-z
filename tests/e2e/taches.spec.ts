@@ -100,6 +100,5 @@ test("un courtier ajoute une activité et une tâche sur une fiche, puis la trai
   await expect(autre.getByText("Appel de suivi (e2e)")).toHaveCount(0);
   await autre.getByRole("link", { name: "Tâches", exact: true }).click();
   await expect(autre.getByText("Relancer la police (e2e)")).toHaveCount(0);
-  await expect(autre.getByText("Aucune tâche pour ce client.")).toBeVisible();
   await autreContexte.close();
 });

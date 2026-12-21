@@ -83,6 +83,12 @@ export const MODULES = {
     ordre: 23,
     systeme: false,
   },
+  prospects: {
+    libelle: "Prospects et offres",
+    description: "Prospects séparés des clients, conversion à la signature",
+    ordre: 24,
+    systeme: false,
+  },
   finances: {
     libelle: "Finances internes",
     description: "Budgets, honoraires et rentabilité des mandats",
@@ -292,6 +298,7 @@ export const CATALOGUE_PERMISSIONS: Readonly<
   ),
   "qualite.exporter": p("qualite", "exporter", "Exporter les contrôles (CSV, Excel)"),
   "demande.saisir": p("demandes", "creer", "Saisir et suivre les demandes de ses clients"),
+  "prospect.gerer": p("prospects", "creer", "Suivre les prospects de ses entités"),
   "demande.consulter_tout": p("demandes", "consulter", "Voir toutes les demandes de ses entités"),
   "demande.parametrer": p(
     "demandes",

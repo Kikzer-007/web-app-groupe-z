@@ -13,8 +13,9 @@ import { chargerPipeline } from "@/lib/opportunites/service";
 const COLONNES: Colonne<CarteOpportunite>[] = [
   { libelle: "Opportunité", valeur: (o) => o.titre, largeur: 36 },
   { libelle: "Statut", valeur: (o) => LIBELLES_STATUT_OPPORTUNITE[o.statut] },
-  { libelle: "N° client", valeur: (o) => o.client.numeroGroupe },
-  { libelle: "Client", valeur: (o) => o.client.nom, largeur: 30 },
+  { libelle: "N° client", valeur: (o) => o.titulaire.numero ?? "" },
+  { libelle: "Client ou prospect", valeur: (o) => o.titulaire.nom, largeur: 30 },
+  { libelle: "Prospect", valeur: (o) => (o.titulaire.prospectId ? "Oui" : "Non") },
   { libelle: "Entité", valeur: (o) => ENTITES_UI[o.entite].libelle },
   { libelle: "Service", valeur: (o) => o.serviceLibelle, largeur: 24 },
   { libelle: "Origine", valeur: (o) => LIBELLES_ORIGINE[o.origine], largeur: 18 },

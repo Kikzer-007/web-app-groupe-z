@@ -74,6 +74,8 @@ const communs = {
     ),
   consentement: z.literal(true, "Le consentement au traitement des données doit être recueilli"),
   motifDoublon: optionnel(texteCourt(500)),
+  /** Conversion d'un prospect (FMS lot 5, étape 5.3). */
+  prospectId: z.preprocess((v) => (v === "" ? undefined : v), z.uuid().optional()),
 };
 
 const personne = z.object({
@@ -102,8 +104,8 @@ export type SaisieOuverture = z.infer<typeof schemaOuverture>;
 
 /** Modification de l'identité et des coordonnées : sans services ni consentement. */
 export const schemaModification = z.discriminatedUnion("type", [
-  personne.omit({ entites: true, consentement: true }),
-  societe.omit({ entites: true, consentement: true }),
+  personne.omit({ entites: true, consentement: true, prospectId: true }),
+  societe.omit({ entites: true, consentement: true, prospectId: true }),
 ]);
 export type SaisieModification = z.infer<typeof schemaModification>;
 export type ErreursOuverture = Partial<Record<string, string>>;
@@ -143,6 +145,7 @@ export function lireFormulaireOuverture(formData: FormData): unknown {
     entites,
     consentement: champ("consentement") === "on",
     motifDoublon: champ("motifDoublon"),
+    prospectId: champ("prospectId"),
   };
 }
 

@@ -41,7 +41,13 @@ const systeme: ContexteAcces = { type: "systeme", libelle: "test-roles" };
  */
 const ANNUAIRE = ["collaborateur.consulter", "competence.consulter"];
 const EXPORTS_METIER = ["tache.exporter", "echeance.exporter", "opportunite.exporter"];
-const METIER = [...ANNUAIRE, "contact.gerer", ...EXPORTS_METIER, "demande.saisir"];
+const METIER = [
+  ...ANNUAIRE,
+  "contact.gerer",
+  ...EXPORTS_METIER,
+  "demande.saisir",
+  "prospect.gerer",
+];
 const MANDATS_FIDUCIAIRE = ["mandat.consulter", "mandat.creer", "mandat.modifier"];
 const AJOUTEES_DEPUIS: Partial<Record<CodeRoleDepart, readonly string[]>> = {
   courtier: METIER,

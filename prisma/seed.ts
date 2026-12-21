@@ -549,6 +549,15 @@ export async function chargerDonneesFictives(
     await attribuerRoleUnique(ligne.id, roles.get(c.role));
     utilisateurs.set(ligne.email, ligne.id);
   }
+  // Un client effacé le reste (déclencheur de l'étape 5.3) ; le client fictif
+  // que le test nLPD de bout en bout efface est rétabli ici, puis l'upsert le
+  // remet tel que le jeu le décrit (statut à nouveau déduit des services).
+  const numeros = jeu.clients.map((c) => c.numeroGroupe);
+  await prisma.$transaction([
+    prisma.$executeRawUnsafe("ALTER TABLE client DISABLE TRIGGER client_statut_deduit"),
+    prisma.$executeRaw`UPDATE client SET statut = 'prospect' WHERE statut = 'efface' AND numero_groupe = ANY(${numeros})`,
+    prisma.$executeRawUnsafe("ALTER TABLE client ENABLE TRIGGER client_statut_deduit"),
+  ]);
   const clients = new Map<string, string>();
   for (const c of jeu.clients) {
     const { numeroGroupe, ...champs } = c;
@@ -562,7 +571,7 @@ export async function chargerDonneesFictives(
   }
   // La séquence des numéros groupe reprend après les données fictives.
   await prisma.$executeRawUnsafe(
-    `SELECT setval('client_numero_groupe_seq', coalesce((SELECT max(substring(numero_groupe FROM '^Z-(\\d+)$')::bigint) FROM client), 0) + 1, false)`,
+    `SELECT setval('client_numero_groupe_seq', coalesce((SELECT max(n) FROM (SELECT substring(numero_groupe FROM '^Z-(\\d+)$')::bigint AS n FROM client UNION ALL SELECT substring(numero_reserve FROM '^Z-(\\d+)$')::bigint FROM prospect) numeros), 0) + 1, false)`,
   );
   for (const ce of jeu.clientEntites) {
     await prisma.clientEntite.upsert({
@@ -1626,6 +1635,178 @@ export async function chargerAnomaliesFictives() {
  * statut, dont deux en retard (fiduciaire et courtage) et une avec sa tâche
  * liée. Objets inventés ; idempotent.
  */
+/**
+ * Prospects fictifs (FMS lot 5, étape 5.3) : six prospects d'origines
+ * différentes, dont un converti, deux opportunités ; puis la reprise des
+ * fiches « prospect » existantes (L5-6), idempotente.
+ */
+export async function chargerProspectsFictifs() {
+  const [courtier, fiduciaire, informaticien] = await Promise.all(
+    ["courtier", "fiduciaire", "informaticien"].map((n) =>
+      prisma.utilisateur.findUnique({ where: { email: `${n}@groupe-z.test` } }),
+    ),
+  );
+  const entites = new Map(
+    (await prisma.entite.findMany({ select: { id: true, code: true } })).map((e) => [e.code, e.id]),
+  );
+  const origines = new Map(
+    (await prisma.origineProspect.findMany({ select: { id: true, code: true } })).map((o) => [
+      o.code,
+      o.id,
+    ]),
+  );
+  if (!courtier || !fiduciaire || !informaticien || origines.size === 0) return;
+  const jour = (decalage: number) => {
+    const d = new Date();
+    d.setUTCHours(0, 0, 0, 0);
+    d.setUTCDate(d.getUTCDate() + decalage);
+    return d;
+  };
+  const fiches = [
+    {
+      type: "societe" as const,
+      raisonSociale: "Boulangerie du Lac Sàrl",
+      contact: "Nadia Perrin",
+      email: "contact@boulangerie-du-lac.test",
+      localite: "Morges",
+      entite: "fiduciaire" as const,
+      origine: "recommandation",
+      recommandePar: "Client fictif Z-000012",
+      responsableId: fiduciaire.id,
+      prochaineAction: "Envoyer l'offre de tenue comptable",
+      prochaineActionLe: jour(-3),
+      statut: "en_contact" as const,
+      opportunite: {
+        service: "comptabilite",
+        titre: "Tenue comptable",
+        montant: 4800,
+        statut: "offre_en_cours" as const,
+      },
+    },
+    {
+      type: "personne" as const,
+      prenom: "Julien",
+      nomFamille: "Morand",
+      email: "julien.morand@exemple.test",
+      localite: "Nyon",
+      entite: "courtage" as const,
+      origine: "salon",
+      responsableId: courtier.id,
+      prochaineAction: "Rappeler après le salon",
+      prochaineActionLe: jour(4),
+      statut: "nouveau" as const,
+    },
+    {
+      type: "societe" as const,
+      raisonSociale: "Atelier Vanel SA",
+      contact: "Marc Vanel",
+      telephone: "+41 21 000 00 41",
+      localite: "Renens",
+      entite: "informatique" as const,
+      origine: "site_web",
+      responsableId: informaticien.id,
+      prochaineAction: "Audit du parc informatique",
+      prochaineActionLe: jour(10),
+      statut: "en_contact" as const,
+      opportunite: {
+        service: "infogerance",
+        titre: "Infogérance du parc",
+        montant: 9600,
+        statut: "detectee" as const,
+      },
+    },
+    {
+      type: "personne" as const,
+      prenom: "Sophie",
+      nomFamille: "Brélaz",
+      email: "sophie.brelaz@exemple.test",
+      localite: "Vevey",
+      entite: "courtage" as const,
+      origine: "reseau",
+      responsableId: courtier.id,
+      statut: "sans_suite" as const,
+      motifSansSuite: "A renouvelé chez son assureur actuel",
+    },
+    {
+      type: "societe" as const,
+      raisonSociale: "Cabinet Delorme",
+      contact: "Anne Delorme",
+      localite: "Lausanne",
+      entite: "fiduciaire" as const,
+      origine: "appel_entrant",
+      responsableId: fiduciaire.id,
+      prochaineAction: "Premier rendez-vous",
+      prochaineActionLe: jour(0),
+      statut: "nouveau" as const,
+    },
+  ];
+  for (const f of fiches) {
+    const nom = f.raisonSociale ?? `${f.prenom} ${f.nomFamille}`;
+    if (await prisma.prospect.findFirst({ where: { nom }, select: { id: true } })) continue;
+    const { entite, origine, opportunite, ...champs } = f;
+    const prospect = await prisma.prospect.create({
+      data: {
+        ...champs,
+        nom: "",
+        entiteId: entites.get(entite)!,
+        origineId: origines.get(origine)!,
+        creeParId: f.responsableId,
+      },
+      select: { id: true },
+    });
+    if (opportunite) {
+      await prisma.opportunite.create({
+        data: {
+          prospectId: prospect.id,
+          entiteId: entites.get(entite)!,
+          service: opportunite.service,
+          titre: opportunite.titre,
+          statut: opportunite.statut,
+          origine: "manuelle",
+          responsableId: f.responsableId,
+          montantEstime: opportunite.montant,
+        },
+      });
+    }
+  }
+  // Le prospect converti : un client actif des derniers numéros (le test nLPD
+  // de bout en bout efface le premier).
+  const nomConverti = "Garage des Alpes SA";
+  if (!(await prisma.prospect.findFirst({ where: { nom: nomConverti }, select: { id: true } }))) {
+    const client = await prisma.client.findFirst({
+      where: {
+        statut: "actif",
+        type: "societe",
+        prospectConverti: null,
+        numeroGroupe: { not: "Z-000001" },
+        entites: { some: { entite: { code: "courtage" }, statut: "actif" } },
+      },
+      orderBy: { numeroGroupe: "desc" },
+      select: { id: true },
+    });
+    if (client) {
+      await prisma.prospect.create({
+        data: {
+          type: "societe",
+          raisonSociale: nomConverti,
+          nom: "",
+          contact: "Luc Favre",
+          entiteId: entites.get("courtage")!,
+          origineId: origines.get("vente_croisee")!,
+          responsableId: courtier.id,
+          creeParId: courtier.id,
+          statut: "converti",
+          clientId: client.id,
+          convertiLe: jour(-30),
+        },
+      });
+    }
+  }
+  // Reprise des fiches « prospect » sans rien d'un client (L5-6) : le seed les
+  // recrée à chaque passage, la reprise les rattache au même prospect.
+  await prisma.$queryRaw`SELECT app_reprendre_prospects()::text AS fait`;
+}
+
 export async function chargerDemandesFictives() {
   // Catégories par défaut de chaque entité (la migration les crée si les
   // entités existent déjà ; une base neuve ou vidée les reçoit ici).
@@ -1849,7 +2030,14 @@ export async function chargerHonorairesFictifs() {
       budgets: { where: { annee }, select: { montant: true, prestationId: true } },
     },
   });
-  let numero = 1;
+  // Les numéros reprennent après le dernier de l'année : un mandat recréé
+  // (client fictif effacé puis rétabli) ne réutilise pas un numéro pris.
+  const dernier = await prisma.honoraire.findFirst({
+    where: { numeroFacture: { startsWith: `FZ-${annee}-` } },
+    orderBy: { numeroFacture: "desc" },
+    select: { numeroFacture: true },
+  });
+  let numero = Number(dernier?.numeroFacture?.slice(-4) ?? 0) + 1;
   for (const [i, m] of mandats.entries()) {
     if (await prisma.honoraire.count({ where: { mandatId: m.id } })) {
       continue;
@@ -2169,6 +2357,7 @@ export async function seed() {
   await chargerDemandesFictives();
   await chargerContactsFictifs();
   await chargerCorrespondanceFictive(entites);
+  await chargerProspectsFictifs();
   return jeu;
 }
 
