@@ -220,6 +220,15 @@ describe("capacité", () => {
       charge: 0.5,
     });
     expect(taux(s!, { valideesSeules: false }).occupation).toBe(0.3);
+    // nLPD (plan § 9, recette du lot 4) : aucun calcul ne rend le type d'une absence.
+    const colonnes = await migrator.$queryRaw<{ fonction: string; colonne: string }[]>`
+      SELECT p.proname AS fonction, a AS colonne
+      FROM pg_proc p, unnest(p.proargnames) a
+      WHERE p.proname IN ('app_capacite', 'app_capacite_calcul', 'app_disponibilite',
+                          'app_indicateurs_cockpit')`;
+    expect(colonnes.length).toBeGreaterThan(0);
+    expect(colonnes.filter((c) => /type|motif/i.test(c.colonne))).toEqual([]);
+    expect(JSON.stringify(s)).not.toMatch(/formation/i);
   });
 
   it("qui voit qui : soi-même, le responsable d'équipe, la direction ; pas un collègue", async () => {

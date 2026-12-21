@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { Exporter } from "@/components/ui/exporter";
 import { FilAdministration, lireRetours, Retours } from "@/components/administration/retours";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -64,9 +65,16 @@ export default async function PageJoursFeries({ searchParams }: Props) {
     <section aria-labelledby="titre" className="space-y-6">
       <FilAdministration pages={[{ libelle: "Jours fériés" }]} />
       <div>
-        <h1 id="titre" className="text-3xl">
-          Jours fériés
-        </h1>
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <h1 id="titre" className="text-3xl">
+            Jours fériés
+          </h1>
+          <Exporter
+            route="/api/administration/jours-feries/export"
+            parametres={{ annee: String(annee) }}
+            description="Les jours fériés de l'année affichée. L'export est journalisé."
+          />
+        </div>
         <p className="text-muted-foreground mt-1 text-sm">
           Un jour férié retire une journée de la capacité de chaque collaborateur concerné. Sans
           canton, il vaut pour toutes les entités ; avec un canton, pour les entités qui y

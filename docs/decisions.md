@@ -805,3 +805,13 @@ Réponses du 15.12.2026 aux questions sur la saisie des prestations réelles (L1
   - matrice des compétences : un lien « Disponibles » par prestation ouvre « Qui est disponible pour … ? », avec une équipe à mettre en tête.
 
   « Proposer » ne fait que présélectionner la personne dans le formulaire ; l'utilisateur valide lui-même.
+
+## 22.12.2026 — FMS lot 4, étape 4.4 : recette du lot 4
+
+- **Recette** : `docs/recette/fms-lot-4.md`, quatorze critères, chacun avec sa preuve automatisée et sa vérification à la main.
+- **Export des jours fériés**, prévu au plan (§ 8) et resté à faire : `/api/administration/jours-feries/export` (`jour_ferie.gerer`, CSV ou Excel, journalisé), bouton « Exporter » sur la page, pour l'année affichée.
+- **Tests ajoutés** :
+  - les trois exports du lot (cockpit, capacité, jours fériés) dans « chaque export refuse un rôle sans la permission » ;
+  - nLPD : aucune fonction de calcul du lot ne rend le type ou le motif d'une absence.
+- **Temps de réponse** (§ 5.2) : mesurés sur la base de développement, avec une année d'heures ajoutée puis retirée. Le Cockpit sur un an répond en 226 ms ; la capacité et la disponibilité de tout le monde en moins de 80 ms. Aucun index ajouté ; à remesurer avec le volume du pilote.
+- **Tables sans politique liée au module** : `jour_ferie` et `seuil_charge` restent lisibles module fermé. Ce sont des référentiels sans donnée personnelle ; les calculs qui s'en servent, eux, sont fermés avec le module.

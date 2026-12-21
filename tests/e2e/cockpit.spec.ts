@@ -45,6 +45,12 @@ test("la direction tient les jours fériés", async ({ page }) => {
   await expect(messages(page)).toHaveText(/jour\(s\) férié\(s\) vaudois ajouté\(s\)/);
   await expect(page.getByRole("cell", { name: "Lundi du Jeûne fédéral" })).toBeVisible();
   await accessible(page);
+  // Export de l'année affichée (recette du lot 4, plan § 8).
+  const csv = await page.request.get(`/api/administration/jours-feries/export?annee=${annee}`);
+  expect(csv.status()).toBe(200);
+  const lignes = (await csv.text()).trimEnd().split("\r\n");
+  expect(lignes[0]).toContain("Libellé");
+  expect(lignes.some((l) => l.includes("Lundi du Jeûne fédéral"))).toBe(true);
 
   const ajout = page.getByRole("form", { name: "Ajouter un jour férié" });
   await ajout.getByLabel("Date").fill(`${annee}-12-31`);

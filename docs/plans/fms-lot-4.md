@@ -1,6 +1,6 @@
 # FMS, lot 4 — Cockpit : indicateurs, capacité, aide à l'affectation — plan
 
-Statut : **validé le 21.12.2026**, en cours (étapes 4.0 à 4.3 faites) ; questions L4-1 à L4-8 tranchées le 21.12.2026 (§ 13). La conception d'ensemble est dans `evolutions/fms-conception.md` (lot 4 dans la partie E, navigation en C.2, taux d'occupation en C.5). Le D1 s'applique : le cockpit et la capacité font partie du socle commun au groupe.
+Statut : **validé le 21.12.2026**, **terminé le 22.12.2026** (recette : `docs/recette/fms-lot-4.md`) ; questions L4-1 à L4-8 tranchées le 21.12.2026 (§ 13). La conception d'ensemble est dans `evolutions/fms-conception.md` (lot 4 dans la partie E, navigation en C.2, taux d'occupation en C.5). Le D1 s'applique : le cockpit et la capacité font partie du socle commun au groupe.
 
 **Réserve, comme au lot 3** : les indicateurs se nourrissent d'heures, d'absences et d'honoraires réels. Le lot est développé et testé sur des données fictives. Les cibles (taux d'occupation, seuils de charge) seront à revoir avec les premiers chiffres du pilote.
 
@@ -171,7 +171,7 @@ La page Capacité montre ainsi au moins une personne en surcharge, une en sous-o
 | 4.1   | `fms/l4-grille`      | Page Capacité (grille personnes × semaines, détail, seuils de charge, export) (**fait le 22.12.2026**)                              |
 | 4.2   | `fms/l4-cockpit`     | `app_indicateurs_cockpit`, page Cockpit, comparaison N-1, liens vers les listes filtrées, actions, exports (**fait le 22.12.2026**) |
 | 4.3   | `fms/l4-affectation` | Aide à l'affectation : équipe du mandat, réassignation de tâche, matrice des compétences (**fait le 22.12.2026**)                   |
-| 4.4   | `fms/l4-recette`     | Recette du lot 4                                                                                                                    |
+| 4.4   | `fms/l4-recette`     | Recette du lot 4 (**fait le 22.12.2026**)                                                                                           |
 
 Chaque étape est fusionnée seule, avec ses tests (unitaires, intégration, bout en bout) et sa mise à jour de `docs/decisions.md`.
 
