@@ -3,8 +3,13 @@ import { ENTITES_UI } from "@/lib/auth/libelles";
 import { lireFormat, PLAFOND_EXPORT, type Colonne } from "@/lib/export";
 import { repondreExport } from "@/lib/export/serveur";
 import { LIBELLES_MODE_FACTURATION, LIBELLES_STATUT_MANDAT } from "@/lib/mandats/regles";
-import { LIBELLES_ETAT_BUDGET, lireFiltresRentabilite } from "@/lib/finances/regles";
-import { chargerPortefeuille, lire, type LigneRentabilite } from "@/lib/finances/service";
+import { libelleEtat, lireFiltresRentabilite } from "@/lib/finances/regles";
+import {
+  chargerPortefeuille,
+  chargerSeuils,
+  lire,
+  type LigneRentabilite,
+} from "@/lib/finances/service";
 import { aujourdhuiUtc } from "@/lib/taches/regles";
 
 /**
@@ -16,7 +21,9 @@ import { aujourdhuiUtc } from "@/lib/taches/regles";
 export const GET = withAuthz("finances.exporter", async (request, { contexte, utilisateur }) => {
   const url = new URL(request.url);
   const filtres = lireFiltresRentabilite(url.searchParams, aujourdhuiUtc());
-  const lignes = await lire(utilisateur, (tx) => chargerPortefeuille(tx, filtres, PLAFOND_EXPORT));
+  const [lignes, seuils] = await lire(utilisateur, (tx) =>
+    Promise.all([chargerPortefeuille(tx, filtres, PLAFOND_EXPORT), chargerSeuils(tx)]),
+  );
   const h = (m: number | null) => (m === null ? null : m / 60);
   const colonnes: Colonne<LigneRentabilite>[] = [
     { libelle: "Année", type: "entier", valeur: () => filtres.annee },
@@ -64,7 +71,7 @@ export const GET = withAuthz("finances.exporter", async (request, { contexte, ut
           ? null
           : Math.round(l.indicateurs.realisation * 1000) / 10,
     },
-    { libelle: "Budget", valeur: (l) => LIBELLES_ETAT_BUDGET[l.indicateurs.etat] },
+    { libelle: "Budget", valeur: (l) => libelleEtat(l.indicateurs.etat, seuils) },
   ];
   return repondreExport({
     contexte,

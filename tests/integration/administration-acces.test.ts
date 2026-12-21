@@ -241,8 +241,9 @@ describe("écrans d'administration des accès", () => {
         // Finances internes (FMS lot 3, étape 3.0).
         budget_mandat: ["finances"],
         honoraire: ["finances"],
+        alerte_budget: ["finances"],
       });
-      expect(Object.keys(modules)).toHaveLength(35);
+      expect(Object.keys(modules)).toHaveLength(36);
       // Le socle reste lisible : clients, journal, administration.
       expect(modules).not.toHaveProperty("client");
       expect(modules).not.toHaveProperty("journal_audit");

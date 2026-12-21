@@ -1,7 +1,10 @@
 import type { Metadata } from "next";
 import { TrendingUp } from "lucide-react";
 import Link from "next/link";
+import { enregistrerSeuilsAction } from "@/app/(app)/finances/actions-seuils";
+import { lireRetours, Retours } from "@/components/administration/retours";
 import { OngletsFinances } from "@/components/finances/onglets-finances";
+import { Input } from "@/components/ui/input";
 import { chf, heures, PastilleEtat } from "@/components/finances/rentabilite";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -13,7 +16,7 @@ import { ENTITES_UI, ORDRE_ENTITES } from "@/lib/auth/libelles";
 import { exiger } from "@/lib/authz";
 import { PLAFOND_EXPORT } from "@/lib/export";
 import { indicateurs, lireFiltresRentabilite, pourcent } from "@/lib/finances/regles";
-import { chargerPortefeuille, lire } from "@/lib/finances/service";
+import { chargerPortefeuille, chargerReglageSeuils, lire } from "@/lib/finances/service";
 import { LIBELLES_MODE_FACTURATION } from "@/lib/mandats/regles";
 import { aujourdhuiUtc } from "@/lib/taches/regles";
 
@@ -32,7 +35,11 @@ export default async function PageRentabilite({ searchParams }: Props) {
   const recherche = await searchParams;
   const aujourdhui = aujourdhuiUtc();
   const filtres = lireFiltresRentabilite(recherche, aujourdhui);
-  const lignes = await lire(utilisateur, (tx) => chargerPortefeuille(tx, filtres, PLAFOND_EXPORT));
+  const { message, erreur } = lireRetours(recherche);
+  const [lignes, reglage] = await lire(utilisateur, (tx) =>
+    Promise.all([chargerPortefeuille(tx, filtres, PLAFOND_EXPORT), chargerReglageSeuils(tx)]),
+  );
+  const peutParametrer = utilisateur.permissions.includes("finances.parametrer");
   const somme = (f: (l: (typeof lignes)[number]) => number | null) =>
     lignes.reduce((t, l) => t + (f(l) ?? 0), 0);
   const total = {
@@ -72,6 +79,7 @@ export default async function PageRentabilite({ searchParams }: Props) {
         }
       />
       <OngletsFinances actif="rentabilite" permissions={utilisateur.permissions} />
+      <Retours message={message} erreur={erreur} />
 
       <form className="flex flex-wrap items-end gap-3" aria-label="Filtres de la rentabilité">
         <div className="space-y-1.5">
@@ -102,7 +110,9 @@ export default async function PageRentabilite({ searchParams }: Props) {
             value="1"
             defaultChecked={filtres.depassement === true}
           />
-          <Label htmlFor="filtre-depassement">À 80 % du budget ou plus</Label>
+          <Label htmlFor="filtre-depassement">
+            À {Math.round(reglage.avertissement * 100)} % du budget ou plus
+          </Label>
         </div>
         <Button type="submit" variant="outline">
           Afficher
@@ -207,7 +217,7 @@ export default async function PageRentabilite({ searchParams }: Props) {
                     </td>
                     <td className="px-3 py-2 text-right tabular-nums">{pourcent(i.realisation)}</td>
                     <td className="px-3 py-2">
-                      <PastilleEtat etat={i.etat} />
+                      <PastilleEtat etat={i.etat} seuils={reglage} />
                     </td>
                   </tr>
                 );
@@ -216,6 +226,64 @@ export default async function PageRentabilite({ searchParams }: Props) {
           </table>
         </div>
       )}
+      <section
+        id="seuils"
+        aria-labelledby="titre-seuils"
+        className="rounded-xl border bg-white p-4"
+      >
+        <h2 id="titre-seuils" className="font-medium">
+          Seuils de dépassement
+        </h2>
+        <p className="text-muted-foreground mt-1 text-sm">
+          Chaque matin, un mandat qui franchit un seuil (heures validées ou valeur du temps face au
+          budget de l&apos;année) reçoit sa pastille et, si la case est cochée, une tâche à son
+          responsable, une seule fois par année et par seuil.
+        </p>
+        {peutParametrer ? (
+          <form
+            action={enregistrerSeuilsAction}
+            className="mt-4 flex flex-wrap items-end gap-4"
+            aria-label="Seuils de dépassement"
+          >
+            {(
+              [
+                ["avertissement", "Avertissement (%)", reglage.avertissement, "tacheAvertissement"],
+                ["depassement", "Dépassement (%)", reglage.depassement, "tacheDepassement"],
+              ] as const
+            ).map(([code, libelle, valeur, tache]) => (
+              <div key={code} className="space-y-2">
+                <Label htmlFor={`seuil-${code}`}>{libelle}</Label>
+                <Input
+                  id={`seuil-${code}`}
+                  name={code}
+                  type="number"
+                  min={1}
+                  max={500}
+                  required
+                  defaultValue={Math.round(valeur * 100)}
+                  className="w-28"
+                />
+                <div className="flex items-center gap-2">
+                  <Checkbox
+                    id={`tache-${code}`}
+                    name={tache}
+                    defaultChecked={reglage.taches[code]}
+                  />
+                  <Label htmlFor={`tache-${code}`} className="font-normal">
+                    Créer une tâche
+                  </Label>
+                </div>
+              </div>
+            ))}
+            <Button type="submit">Enregistrer les seuils</Button>
+          </form>
+        ) : (
+          <p className="mt-2 text-sm">
+            Avertissement à {Math.round(reglage.avertissement * 100)} %, dépassement à{" "}
+            {Math.round(reglage.depassement * 100)} %.
+          </p>
+        )}
+      </section>
     </section>
   );
 }

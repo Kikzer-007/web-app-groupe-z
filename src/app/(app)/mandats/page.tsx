@@ -37,6 +37,7 @@ import {
   MOIS,
 } from "@/lib/mandats/regles";
 import { chargerPortefeuille, collaborateursEntite } from "@/lib/mandats/service";
+import { chargerAlertesMandats, lire } from "@/lib/finances/service";
 import { cn } from "@/lib/utils";
 
 export const metadata: Metadata = { title: "Mandats" };
@@ -125,6 +126,14 @@ export default async function PagePortefeuille({ searchParams }: Props) {
       }),
       db.canton.findMany({ orderBy: { code: "asc" }, select: { code: true, libelle: true } }),
     ]);
+  // FMS lot 3, étape 3.4 : seuil de budget franchi cette année (RLS : responsable, direction).
+  const alertes = await lire(utilisateur, (tx) =>
+    chargerAlertesMandats(
+      tx,
+      lignes.map((l) => l.id),
+      new Date().getUTCFullYear(),
+    ),
+  );
   const personnes = collaborateurs.map((c) => [c.id, `${c.nom} ${c.prenom}`] as const);
   const page = Math.min(filtres.page, pages);
   const url = (remplacer: Partial<Record<keyof FiltresPortefeuille, string | number>>) => {
@@ -409,6 +418,18 @@ export default async function PagePortefeuille({ searchParams }: Props) {
                       <Badge variant={VARIANTE_STATUT[m.statut]}>
                         {LIBELLES_STATUT_MANDAT[m.statut]}
                       </Badge>
+                      {alertes.get(m.id) === "depassement" ? (
+                        <Badge variant="destructive" className="ml-1">
+                          Budget dépassé
+                        </Badge>
+                      ) : alertes.get(m.id) === "avertissement" ? (
+                        <Badge
+                          variant="outline"
+                          className="ml-1 border-amber-400 bg-amber-50 text-amber-900"
+                        >
+                          Budget à surveiller
+                        </Badge>
+                      ) : null}
                       {manque.length > 0 ? (
                         <span className="mt-1 block text-xs text-(--module-taches)">
                           À compléter : {manque.map((i) => LIBELLES_A_COMPLETER[i]).join(", ")}

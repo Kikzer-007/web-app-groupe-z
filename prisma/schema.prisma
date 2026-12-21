@@ -742,19 +742,22 @@ model Tache {
   createdAt           DateTime    @default(now()) @map("created_at")
   updatedAt           DateTime    @updatedAt @map("updated_at")
 
-  client        Client?             @relation(fields: [clientId], references: [id], onDelete: Cascade)
-  entite        Entite?             @relation(fields: [entiteId], references: [id], onDelete: Restrict)
-  responsable   Utilisateur         @relation("TacheResponsable", fields: [responsableId], references: [id], onDelete: Restrict)
-  creePar       Utilisateur?        @relation("TacheCreePar", fields: [creeParId], references: [id], onDelete: Restrict)
-  declenchement DeclenchementRegle? @relation(fields: [declenchementId], references: [id], onDelete: SetNull)
-  relance       Relance?            @relation(fields: [relanceId], references: [id], onDelete: SetNull)
-  mandat        Mandat?             @relation(fields: [mandatId], references: [id], onDelete: SetNull)
-  processus     Processus?          @relation(fields: [processusId], references: [id], onDelete: SetNull)
-  etape         ModeleEtape?        @relation(fields: [etapeId], references: [id], onDelete: SetNull)
-  bloqueePar    TacheDependance[]   @relation("TacheBloquee")
-  debloque      TacheDependance[]   @relation("TacheBloquante")
-  commentaires  TacheCommentaire[]
-  saisiesTemps  SaisieTemps[]
+  client         Client?             @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  entite         Entite?             @relation(fields: [entiteId], references: [id], onDelete: Restrict)
+  responsable    Utilisateur         @relation("TacheResponsable", fields: [responsableId], references: [id], onDelete: Restrict)
+  creePar        Utilisateur?        @relation("TacheCreePar", fields: [creeParId], references: [id], onDelete: Restrict)
+  declenchement  DeclenchementRegle? @relation(fields: [declenchementId], references: [id], onDelete: SetNull)
+  relance        Relance?            @relation(fields: [relanceId], references: [id], onDelete: SetNull)
+  mandat         Mandat?             @relation(fields: [mandatId], references: [id], onDelete: SetNull)
+  processus      Processus?          @relation(fields: [processusId], references: [id], onDelete: SetNull)
+  etape          ModeleEtape?        @relation(fields: [etapeId], references: [id], onDelete: SetNull)
+  bloqueePar     TacheDependance[]   @relation("TacheBloquee")
+  debloque       TacheDependance[]   @relation("TacheBloquante")
+  commentaires   TacheCommentaire[]
+  saisiesTemps   SaisieTemps[]
+  /// Seuil de budget à l'origine de la tâche (FMS lot 3, étape 3.4).
+  alerteBudgetId String?             @unique @map("alerte_budget_id")
+  alerteBudget   AlerteBudget?       @relation(fields: [alerteBudgetId], references: [id], onDelete: SetNull)
 
   @@unique([processusId, etapeId])
   @@index([responsableId, statut, echeance])
@@ -2005,18 +2008,19 @@ model Mandat {
   createdAt            DateTime              @default(now()) @map("created_at")
   updatedAt            DateTime              @updatedAt @map("updated_at")
 
-  client       Client             @relation(fields: [clientId], references: [id], onDelete: Cascade)
-  entite       Entite             @relation(fields: [entiteId], references: [id], onDelete: Restrict)
-  creePar      Utilisateur?       @relation("MandatCreePar", fields: [creeParId], references: [id], onDelete: SetNull)
-  modifiePar   Utilisateur?       @relation("MandatModifiePar", fields: [modifieParId], references: [id], onDelete: SetNull)
-  prestations  MandatPrestation[]
-  membres      MandatMembre[]
-  taches       Tache[]
-  echeances    Echeance[]
-  processus    Processus[]
-  saisiesTemps SaisieTemps[]
-  budgets      BudgetMandat[]
-  honoraires   Honoraire[]
+  client        Client             @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  entite        Entite             @relation(fields: [entiteId], references: [id], onDelete: Restrict)
+  creePar       Utilisateur?       @relation("MandatCreePar", fields: [creeParId], references: [id], onDelete: SetNull)
+  modifiePar    Utilisateur?       @relation("MandatModifiePar", fields: [modifieParId], references: [id], onDelete: SetNull)
+  prestations   MandatPrestation[]
+  membres       MandatMembre[]
+  taches        Tache[]
+  echeances     Echeance[]
+  processus     Processus[]
+  saisiesTemps  SaisieTemps[]
+  budgets       BudgetMandat[]
+  honoraires    Honoraire[]
+  alertesBudget AlerteBudget[]
 
   @@index([clientId])
   @@index([entiteId, statut])
@@ -2384,4 +2388,37 @@ model Honoraire {
   @@index([dateFacture])
   @@index([entiteId, dateFacture])
   @@map("honoraire")
+}
+
+/// Seuil de consommation du budget (FMS lot 3, étape 3.4 ; L3-5) :
+/// « avertissement » (80 %) et « depassement » (100 %), réglés par la direction.
+model SeuilBudget {
+  code         String   @id
+  pourcent     Int
+  creerTache   Boolean  @default(true) @map("creer_tache")
+  /// Sans clé étrangère : les seuils survivent à la purge des comptes ; le journal garde l'auteur.
+  modifieParId String?  @map("modifie_par_id")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  @@map("seuil_budget")
+}
+
+/// Seuil franchi par un mandat pour une année (étape 3.4) : une seule ligne
+/// par mandat, année et seuil ; la tâche au responsable n'est donc créée
+/// qu'une fois. Écrit par le cron quotidien (contexte système).
+model AlerteBudget {
+  id         String   @id @default(uuid(7))
+  mandatId   String   @map("mandat_id")
+  annee      Int
+  seuil      String
+  mesure     String
+  part       Decimal  @db.Decimal(6, 3)
+  atteinteLe DateTime @default(now()) @map("atteinte_le")
+  mandat     Mandat   @relation(fields: [mandatId], references: [id], onDelete: Cascade)
+  /// Tâche créée au responsable : elle porte l'alerte comme origine.
+  tache      Tache?
+
+  @@unique([mandatId, annee, seuil])
+  @@index([annee])
+  @@map("alerte_budget")
 }

@@ -4,9 +4,10 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { formaterMontant } from "@/lib/format";
 import {
   heuresEnTexte,
-  LIBELLES_ETAT_BUDGET,
+  libelleEtat,
   pourcent,
   type EtatBudget,
+  type Seuils,
 } from "@/lib/finances/regles";
 import type { RentabiliteMandat as Rentabilite } from "@/lib/finances/service";
 import { cn } from "@/lib/utils";
@@ -15,7 +16,7 @@ export const chf = (v: number | null) => (v === null ? "—" : formaterMontant(v
 export const heures = (minutes: number | null) =>
   minutes === null ? "—" : `${heuresEnTexte(minutes)} h`;
 
-export function PastilleEtat({ etat }: { etat: EtatBudget }) {
+export function PastilleEtat({ etat, seuils }: { etat: EtatBudget; seuils?: Seuils }) {
   if (etat === "sans_budget") {
     return <span className="text-muted-foreground text-xs">Sans budget</span>;
   }
@@ -24,13 +25,21 @@ export function PastilleEtat({ etat }: { etat: EtatBudget }) {
       variant={etat === "depasse" ? "destructive" : "outline"}
       className={cn(etat === "avertissement" && "border-amber-400 bg-amber-50 text-amber-900")}
     >
-      {LIBELLES_ETAT_BUDGET[etat]}
+      {libelleEtat(etat, seuils)}
     </Badge>
   );
 }
 
 /** Jauge de consommation du budget, plafonnée à l'affichage. */
-function Jauge({ libelle, part }: { libelle: string; part: number | null }) {
+function Jauge({
+  libelle,
+  part,
+  seuils,
+}: {
+  libelle: string;
+  part: number | null;
+  seuils: Seuils;
+}) {
   if (part === null) return null;
   const largeur = Math.min(100, Math.round(part * 100));
   return (
@@ -50,7 +59,11 @@ function Jauge({ libelle, part }: { libelle: string; part: number | null }) {
         <div
           className={cn(
             "h-full rounded-full",
-            part >= 1 ? "bg-danger" : part >= 0.8 ? "bg-amber-500" : "bg-emerald-500",
+            part >= seuils.depassement
+              ? "bg-danger"
+              : part >= seuils.avertissement
+                ? "bg-amber-500"
+                : "bg-emerald-500",
           )}
           style={{ width: `${largeur}%` }}
         />
@@ -110,7 +123,7 @@ export function RentabiliteMandat({
             {avecCout ? " Coût interne au coût horaire complet de chaque collaborateur." : null}
           </CardDescription>
         </div>
-        <PastilleEtat etat={i.etat} />
+        <PastilleEtat etat={i.etat} seuils={rentabilite.seuils} />
       </CardHeader>
       <CardContent className="space-y-5 text-sm">
         <dl className="grid grid-cols-2 gap-3 lg:grid-cols-3">
@@ -123,8 +136,16 @@ export function RentabiliteMandat({
           ))}
         </dl>
         <div className="grid gap-3 sm:grid-cols-2">
-          <Jauge libelle="Budget en heures consommé" part={i.consommationHeures} />
-          <Jauge libelle="Budget en francs consommé" part={i.consommationMontant} />
+          <Jauge
+            libelle="Budget en heures consommé"
+            part={i.consommationHeures}
+            seuils={rentabilite.seuils}
+          />
+          <Jauge
+            libelle="Budget en francs consommé"
+            part={i.consommationMontant}
+            seuils={rentabilite.seuils}
+          />
         </div>
         {s.minutesSoumises > 0 || s.minutesSansTarif > 0 || (s.minutesSansCout ?? 0) > 0 ? (
           <ul className="space-y-1 text-xs">

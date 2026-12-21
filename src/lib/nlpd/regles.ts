@@ -125,6 +125,8 @@ export const TABLES_EFFACEES = [
   "processus",
   // Budgets des mandats (FMS lot 3, étape 3.0).
   "budget_mandat",
+  // Seuils de budget franchis (FMS lot 3, étape 3.4).
+  "alerte_budget",
   // Honoraires facturés (FMS lot 3, étape 3.1) : pièces comptables, détachés
   // du client (L3-7), gardés sans mandat, numéro ni remarque.
   "honoraire",
@@ -162,6 +164,7 @@ export const LIBELLES_TABLE: Readonly<Record<TableEffacee, string>> = {
   mandat_membre: "Équipes des mandats",
   processus: "Processus des mandats",
   budget_mandat: "Budgets des mandats",
+  alerte_budget: "Dépassements de budget",
   honoraire: "Honoraires facturés (détachés du client, sans numéro de facture)",
   saisie_temps: "Heures saisies (détachées du client, sans commentaire)",
   contact_client: "Liens avec les contacts",

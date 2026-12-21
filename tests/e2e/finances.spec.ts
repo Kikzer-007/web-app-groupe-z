@@ -147,3 +147,41 @@ test("le back-office saisit un honoraire ; la direction l'annule et l'exporte", 
   expect(exporte.status()).toBe(200);
   expect(await exporte.text()).toContain(numero);
 });
+
+test("le cron note les dépassements ; la direction règle les seuils", async ({ page, request }) => {
+  // Cron : refusé sans secret ; avec, il note les seuils franchis des budgets fictifs.
+  expect((await request.get("/api/cron/depassements")).status()).toBe(401);
+  const cron = await request.get("/api/cron/depassements", {
+    headers: { Authorization: `Bearer ${process.env["CRON_SECRET"] ?? ""}` },
+  });
+  expect(cron.status()).toBe(200);
+  const bilan = (await cron.json()) as { alertes: number; erreurs: string[] };
+  expect(bilan.erreurs).toEqual([]);
+  // Relancé : rien de nouveau.
+  const encore = await request.get("/api/cron/depassements", {
+    headers: { Authorization: `Bearer ${process.env["CRON_SECRET"] ?? ""}` },
+  });
+  expect(await encore.json()).toMatchObject({ alertes: 0, taches: 0 });
+
+  await seConnecter(page, "direction@groupe-z.test");
+  await attendreAccueil(page, "Dominique");
+  await page.goto("/mandats?vue=tous");
+  await expect(page.getByText(/^Budget (dépassé|à surveiller)$/).first()).toBeVisible();
+
+  await page.goto("/finances/rentabilite");
+  const seuils = page.getByRole("form", { name: "Seuils de dépassement" });
+  await seuils.getByLabel("Avertissement (%)").fill("100");
+  await seuils.getByRole("button", { name: "Enregistrer les seuils" }).click();
+  await expect(page.getByRole("main").getByRole("alert")).toHaveText(
+    "L'avertissement doit rester sous le dépassement.",
+  );
+  await seuils.getByLabel("Avertissement (%)").fill("75");
+  await seuils.getByRole("button", { name: "Enregistrer les seuils" }).click();
+  await expect(messages(page)).toHaveText("Seuils enregistrés.");
+  await expect(page.getByText("À 75 % du budget ou plus")).toBeVisible();
+  await accessible(page);
+  // Remis comme avant.
+  await seuils.getByLabel("Avertissement (%)").fill("80");
+  await seuils.getByRole("button", { name: "Enregistrer les seuils" }).click();
+  await expect(messages(page)).toHaveText("Seuils enregistrés.");
+});

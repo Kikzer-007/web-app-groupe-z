@@ -26,7 +26,9 @@ import { dbPour } from "@/lib/db";
 import { chargerMesRecommandations } from "@/lib/opportunites/service";
 import { aujourdhuiUtc, trierTaches } from "@/lib/taches/regles";
 import { chargerMesTaches } from "@/lib/taches/service";
+import { CarteDepassements } from "@/components/finances/carte-depassements";
 import { CarteMesMandats } from "@/components/mandats/carte-mes-mandats";
+import { chargerMesDepassements, lire } from "@/lib/finances/service";
 import { chargerMesMandats } from "@/lib/mandats/service";
 import { changerStatutTacheAction } from "./taches/actions";
 
@@ -61,11 +63,16 @@ export default async function Accueil({ searchParams }: Props) {
   const peutOpportunites = utilisateur.permissions.includes("opportunite.gerer");
   const peutMandats = utilisateur.permissions.includes("mandat.consulter");
 
-  const [derniers, taches, recommandations, mesMandats] = await Promise.all([
+  const anneeEnCours = new Date().getUTCFullYear();
+  const [derniers, taches, recommandations, mesMandats, depassements] = await Promise.all([
     peutLire ? chargerDerniersClients(db, utilisateur.id) : Promise.resolve([]),
     peutTaches ? chargerMesTaches(db, utilisateur.id).then((t) => t.miennes) : Promise.resolve([]),
     peutOpportunites ? chargerMesRecommandations(db, utilisateur.id) : Promise.resolve([]),
     peutMandats ? chargerMesMandats(db, utilisateur.id) : Promise.resolve([]),
+    // FMS lot 3, étape 3.4 : la RLS d'alerte_budget borne (responsable, module ouvert).
+    peutMandats
+      ? lire(utilisateur, (tx) => chargerMesDepassements(tx, utilisateur.id, anneeEnCours))
+      : Promise.resolve([]),
   ]);
   const aujourdhui = aujourdhuiUtc();
   const resume = resumerTaches(taches, aujourdhui);
@@ -229,6 +236,7 @@ export default async function Accueil({ searchParams }: Props) {
           ) : null}
         </div>
         <div className="space-y-6">
+          <CarteDepassements depassements={depassements} annee={anneeEnCours} />
           {peutMandats ? <CarteMesMandats mandats={mesMandats} /> : null}
           {peutLire ? (
             <Card>

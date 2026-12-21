@@ -51,6 +51,7 @@ export type Permission =
   | "rentabilite.consulter"
   | "finances.exporter"
   | "honoraire.saisir"
+  | "finances.parametrer"
   | "document.lire"
   | "document.ecrire"
   | "document.supprimer"
@@ -266,6 +267,8 @@ export const ROLES_DE_DEPART: Readonly<Record<CodeRoleDepart, readonly Permissio
     "finances.exporter",
     // Étape 3.1 : honoraires facturés (L3-2).
     "honoraire.saisir",
+    // Étape 3.4 : seuils de dépassement des budgets (L3-5).
+    "finances.parametrer",
   ],
   administrateur: [
     "utilisateur.lire",

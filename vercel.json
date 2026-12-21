@@ -17,6 +17,10 @@
     {
       "path": "/api/cron/processus",
       "schedule": "30 4 * * *"
+    },
+    {
+      "path": "/api/cron/depassements",
+      "schedule": "45 4 * * *"
     }
   ]
 }

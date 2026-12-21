@@ -300,8 +300,9 @@ export function lireFiltresHonoraires(
 // Rentabilité (étape 3.3 ; § 5.4). Les sommes viennent de la base
 // (app_rentabilite_mandats) ; ici, les rapports et les seuils.
 
-/** Seuils de consommation du budget (L3-5) ; administrables à l'étape 3.4. */
-export const SEUILS_BUDGET = { avertissement: 0.8, depassement: 1 } as const;
+/** Seuils de consommation du budget (L3-5), en fraction ; réglés en base (étape 3.4). */
+export type Seuils = { avertissement: number; depassement: number };
+export const SEUILS_BUDGET: Seuils = { avertissement: 0.8, depassement: 1 };
 
 export type SommesRentabilite = {
   minutesValidees: number;
@@ -333,6 +334,7 @@ const rapport = (a: number, b: number | null | undefined) => (b && b > 0 ? a / b
 export function indicateurs(
   s: SommesRentabilite,
   budget: { minutes: number | null; montant: number | null },
+  seuils: Seuils = SEUILS_BUDGET,
 ): Indicateurs {
   const consommationHeures = rapport(s.minutesValidees, budget.minutes);
   const consommationMontant = rapport(s.valeurTemps, budget.montant);
@@ -341,9 +343,9 @@ export function indicateurs(
   const etat: EtatBudget =
     consommationHeures === null && consommationMontant === null
       ? "sans_budget"
-      : plus >= SEUILS_BUDGET.depassement
+      : plus >= seuils.depassement
         ? "depasse"
-        : plus >= SEUILS_BUDGET.avertissement
+        : plus >= seuils.avertissement
           ? "avertissement"
           : "ok";
   return {
@@ -363,9 +365,60 @@ function round2(n: number): number {
 export const LIBELLES_ETAT_BUDGET: Readonly<Record<EtatBudget, string>> = {
   sans_budget: "Sans budget",
   ok: "Dans le budget",
-  avertissement: "80 % atteints",
+  avertissement: "Seuil d'avertissement",
   depasse: "Dépassé",
 };
+
+/** Libellé d'un état avec le seuil réglé : « 80 % atteints ». */
+export function libelleEtat(etat: EtatBudget, seuils: Seuils = SEUILS_BUDGET): string {
+  return etat === "avertissement"
+    ? `${Math.round(seuils.avertissement * 100)} % atteints`
+    : LIBELLES_ETAT_BUDGET[etat];
+}
+
+export type CodeSeuil = "avertissement" | "depassement";
+
+/**
+ * Seuils franchis (étape 3.4) : pour chacun, la mesure la plus consommée
+ * (heures ou francs) et sa part. Le dépassement implique l'avertissement.
+ */
+export function seuilsFranchis(
+  i: Pick<Indicateurs, "consommationHeures" | "consommationMontant">,
+  seuils: Seuils = SEUILS_BUDGET,
+): { seuil: CodeSeuil; mesure: "heures" | "montant"; part: number }[] {
+  const h = i.consommationHeures ?? -1;
+  const m = i.consommationMontant ?? -1;
+  const mesure = h >= m ? ("heures" as const) : ("montant" as const);
+  const part = Math.max(h, m);
+  if (part < 0) return [];
+  return (["avertissement", "depassement"] as const)
+    .filter((c) => part >= seuils[c])
+    .map((seuil) => ({ seuil, mesure, part }));
+}
+
+/** Titre de la tâche créée au responsable quand un seuil est franchi. */
+export function titreTacheDepassement(
+  mandatNumero: string,
+  annee: number,
+  seuil: CodeSeuil,
+  seuils: Seuils = SEUILS_BUDGET,
+): string {
+  return seuil === "depassement"
+    ? `Budget ${annee} dépassé : mandat ${mandatNumero}`
+    : `Budget ${annee} à ${Math.round(seuils.avertissement * 100)} % : mandat ${mandatNumero}`;
+}
+
+export const schemaSeuils = z
+  .object({
+    avertissement: z.coerce.number().int().min(1).max(500),
+    depassement: z.coerce.number().int().min(1).max(500),
+    tacheAvertissement: z.preprocess((v) => v === "on" || v === "true" || v === true, z.boolean()),
+    tacheDepassement: z.preprocess((v) => v === "on" || v === "true" || v === true, z.boolean()),
+  })
+  .refine((s) => s.avertissement < s.depassement, {
+    message: "L'avertissement doit rester sous le dépassement.",
+    path: ["avertissement"],
+  });
 
 /** « 82 % », ou « — ». */
 export function pourcent(v: number | null): string {
