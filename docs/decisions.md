@@ -930,3 +930,51 @@ Réponses du 15.12.2026 aux questions sur la saisie des prestations réelles (L1
 - **nLPD** : les demandes entrent dans l'export du client et s'effacent avec lui.
 - **Seed** : sept demandes fictives sur les derniers clients (le bout en bout efface le premier) : chaque catégorie, chaque statut, deux en retard (fiduciaire et courtage), une avec sa tâche liée.
 - **Pas fait, comme prévu** : la réception des e-mails (D13). La tuile « demandes en retard de l'équipe » du Cockpit viendra à l'étape 5.5.
+
+## 22.12.2026 — FMS lot 5, étape 5.3 : prospects
+
+- **Module `prospects`** (« Prospects et offres »), activable. Une permission, `prospect.gerer`, pour tous les rôles métier, comme le pipeline.
+- **Prospects** (`prospect`), séparés des clients : sans numéro de groupe ni consentement (principe 5).
+  - Données minimales : type, nom (calculé par la base), contact, e-mail, téléphone, localité, entité intéressée, origine, recommandé par, responsable, prochaine action et sa date, notes.
+  - Statut : nouveau, en contact, converti, sans suite (avec un motif).
+  - **Origines** (`origine_prospect`) : six au départ (recommandation, réseau, salon, site web, appel entrant, règle de vente croisée). Elles se lisent partout ; leur édition (`crm.parametrer`) vient à l'étape 5.4.
+  - La base calcule le nom, met l'e-mail en minuscules et pose le créateur. Elle refuse :
+    - un responsable inactif ou une origine inactive ;
+    - un « converti » sans client ;
+    - la sortie du statut « converti ».
+- **Qui voit quoi**, en base (RLS) :
+  - avec `prospect.gerer`, chacun voit les prospects de ses entités, ceux dont il est responsable, et ceux qui ont une opportunité dans ses entités ;
+  - l'administrateur les lit pour la nLPD seulement.
+- **Pipeline** : une opportunité porte un client **ou** un prospect (contrainte en base).
+  - La carte d'un prospect porte un badge « Prospect » et renvoie à sa fiche.
+  - Elle ne peut pas passer « signée » : la base le refuse, et le menu « Déplacer vers » propose à la place « Signée : ouvrir le client ».
+  - Export : colonnes « Client ou prospect » et « Prospect ».
+- **Conversion** à la signature : « Ouvrir le client » sur la fiche du prospect ouvre le formulaire d'ouverture prérempli (identité, coordonnées, entités et services des opportunités).
+  - Les doublons et le consentement se contrôlent comme pour toute ouverture.
+  - Dans la même transaction, le prospect devient « converti » et ses opportunités passent au client. On les signe ensuite sur le client, avec l'ajout du service.
+  - Un numéro réservé (voir reprise) est repris.
+- **Statut du client déduit des services**, par la base :
+  - actif dès qu'un service est actif ;
+  - inactif si tous sont terminés ;
+  - sinon « Sans service actif » (nouveau libellé de l'ancien statut « prospect », valeur gardée).
+  - Un client effacé le reste.
+- **Reprise (L5-6)** des fiches « prospect » existantes, par une fonction idempotente :
+  - Est reprise une fiche sans service actif ni terminé, et sans rien de ce qui fait un client : mandat, document, tâche, activité, contact, demande, identifiant externe, consentement signé, échéance, pièce, temps, opportunité signée.
+  - Elle devient un prospect qui **garde son numéro réservé**, puis la fiche client est retirée. Ses opportunités suivent.
+- **nLPD et conservation (L5-7)** :
+  - Administration → nLPD retrouve un prospect par son nom ou son e-mail : export JSON avec motif (journalisé) et effacement confirmé (`nlpd.effacer`). L'effacement retire la fiche, ses opportunités et le contenu de leur journal (remplacé par une empreinte).
+  - Le prospect converti s'efface avec son client et figure dans l'export du client.
+  - **Tâche de conservation** (`/api/cron/conservation`, chaque nuit) : elle efface les prospects non convertis sans activité depuis 24 mois. Toute modification et toute opportunité relancent ce délai.
+- **Écrans** :
+  - **Prospects** (menu Mon travail, après Pipeline) : « Mes prospects » et « Tous » ; filtres état, entité, origine. Colonnes : origine, responsable, ancienneté, prochaine action. Les retards d'abord.
+  - « Nouveau prospect » sur la liste et depuis le pipeline.
+  - **Fiche du prospect** : modification, « Nouvelle opportunité », « Sans suite » / « Reprendre le contact », « Ouvrir le client », date d'effacement prévue.
+- **Export** CSV et Excel de la liste affichée (`prospect.gerer`), journalisé et plafonné.
+- **Seed** : six prospects fictifs d'origines différentes (un en retard, un sans suite, un converti, deux avec une opportunité), puis la reprise. Deux ajustements du seed :
+  - il rétablit le client fictif que le test nLPD de bout en bout efface (un effacé le reste désormais en base) ;
+  - la numérotation des factures fictives reprend après le dernier numéro.
+- **Écarts au plan** :
+  - Un identifiant externe (Odoo, Abacus, Brokinsoft) empêche la reprise : la fiche reste client, pour garder la correspondance avec l'outil métier.
+  - Les liens d'une fiche reprise sont recopiés dans les notes du prospect (« Lien (dirigeant) avec … (Z-…) »), car un prospect n'a pas de liens.
+  - On ne signe pas une opportunité de prospect : on passe par l'ouverture du client.
+  - Les origines ne se modifient qu'à l'étape 5.4.

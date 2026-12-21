@@ -114,7 +114,7 @@ describe("opportunités et pipeline", () => {
       origine: "manuelle",
       serviceLibelle: "Prévoyance LPP",
       montantEstime: 1250.5,
-      client: { numeroGroupe: "Z-000001" },
+      titulaire: { numero: "Z-000001", prospectId: null },
       responsable: "courtier Test",
     });
     const autre = await chargerPipeline(dbPour(fiduciaire.contexte), fiduciaire, {});

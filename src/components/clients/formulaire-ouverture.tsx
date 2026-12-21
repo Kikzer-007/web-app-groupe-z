@@ -30,6 +30,14 @@ type Props = {
   texteConsentement: { titre: string; version: number } | null;
   /** Modification d'une fiche existante : identité et coordonnées seulement. */
   modification?: { clientId: string; valeurs: Record<string, string> };
+  /** Conversion d'un prospect (FMS lot 5, étape 5.3) : formulaire prérempli. */
+  prospect?: {
+    prospectId: string;
+    nom: string;
+    numeroReserve: string | null;
+    valeurs: Record<string, string>;
+    services: Partial<Record<EntiteCode, string[]>>;
+  };
 };
 
 type Valeurs = Record<string, string>;
@@ -84,13 +92,20 @@ export function FormulaireOuverture({
   entitesUtilisateur,
   texteConsentement,
   modification,
+  prospect,
 }: Props) {
   const [etat, soumettre, enCours] = useActionState(action, VIDE);
   const [valeurs, setValeurs] = useState<Valeurs>(
-    modification?.valeurs ?? { type: "societe", pays: "CH", langue: "fr" },
+    modification?.valeurs ?? prospect?.valeurs ?? { type: "societe", pays: "CH", langue: "fr" },
   );
-  const [entites, setEntites] = useState<EntiteCode[]>([...entitesUtilisateur]);
-  const [services, setServices] = useState<Record<string, string[]>>({});
+  const [entites, setEntites] = useState<EntiteCode[]>(
+    prospect
+      ? ORDRE_ENTITES.filter((e) => prospect.services[e] !== undefined)
+      : [...entitesUtilisateur],
+  );
+  const [services, setServices] = useState<Record<string, string[]>>(
+    prospect ? Object.fromEntries(Object.entries(prospect.services)) : {},
+  );
   const [consentement, setConsentement] = useState(false);
   const [doublons, setDoublons] = useState<CandidatDoublon[]>([]);
   const [verification, demarrerVerification] = useTransition();
@@ -209,6 +224,22 @@ export function FormulaireOuverture({
         >
           {etat.message}
         </p>
+      ) : null}
+      {prospect ? (
+        <>
+          <input type="hidden" name="prospectId" value={prospect.prospectId} />
+          <p
+            role="note"
+            className="rounded-lg border border-sky-200 bg-sky-50 px-3 py-2 text-sm text-sky-950"
+          >
+            Conversion du prospect <strong>{prospect.nom}</strong> : complétez la fiche. À
+            l&apos;ouverture, le prospect devient « converti » et ses opportunités passent au
+            client.
+            {prospect.numeroReserve
+              ? ` Le client reprend le numéro réservé ${prospect.numeroReserve}.`
+              : ""}
+          </p>
+        </>
       ) : null}
 
       <Card>

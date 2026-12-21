@@ -82,13 +82,14 @@ describe("journal d'audit", () => {
     const client = await migrator.client.findUniqueOrThrow({ where: { numeroGroupe: "Z-000010" } });
     await dbPour(ctxCourtier).client.update({
       where: { id: client.id },
-      data: { statut: "actif" },
+      data: { localite: "Bussigny" },
     });
     const e = await migrator.journalAudit.findFirstOrThrow({
       where: { ressource: "client", ressourceId: client.id, action: "modification" },
     });
-    expect((e.avant as { statut: string }).statut).toBe("prospect");
-    expect((e.apres as { statut: string }).statut).toBe("actif");
+    // Le statut se déduit des services (étape 5.3) : on modifie la localité.
+    expect((e.avant as { localite: string | null }).localite).toBe(client.localite);
+    expect((e.apres as { localite: string }).localite).toBe("Bussigny");
   });
 
   it("n'écrit rien pour une modification sans changement", async () => {

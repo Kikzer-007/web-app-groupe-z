@@ -22,6 +22,7 @@ export type ElementMenu = {
     | "journal"
     | "regles"
     | "pipeline"
+    | "prospects"
     | "echeances"
     | "validation"
     | "rubriques"
@@ -71,6 +72,10 @@ export function construireMenu(acteur: Acteur): SectionMenu[] {
   }
   if (decider(acteur, "opportunite.gerer").ok) {
     general.push({ href: "/pipeline", libelle: "Pipeline", icone: "pipeline" });
+  }
+  if (decider(acteur, "prospect.gerer").ok) {
+    // FMS lot 5, étape 5.3 : prospects, séparés des clients.
+    general.push({ href: "/prospects", libelle: "Prospects", icone: "prospects" });
   }
   if (decider(acteur, "echeance.gerer").ok) {
     general.push({ href: "/echeances", libelle: "Échéances", icone: "echeances" });

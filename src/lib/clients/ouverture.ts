@@ -14,6 +14,7 @@ import { signalerSocieteCreee } from "@/lib/regles/internes";
 import { normaliserEmail, normaliserTexte } from "./normaliser";
 import { SERVICES_PAR_ENTITE } from "./referentiels";
 import { champsClient, type SaisieModification, type SaisieOuverture } from "./schema-ouverture";
+import { messageProspect } from "@/lib/prospects/regles";
 
 /**
  * Ouverture d'un client : recherche des doublons (SQL sous RLS) et création
@@ -116,103 +117,117 @@ export async function ouvrirClient(
     };
   }
 
-  const resultat = await transactionPour(utilisateur.contexte, async (tx) => {
-    const [numero] = await tx.$queryRaw<
-      { numero: string }[]
-    >`SELECT app_prochain_numero_groupe() AS numero`;
-    if (!numero) {
-      throw new Error("Numéro groupe indisponible");
-    }
-    const entites = await tx.entite.findMany({ select: { id: true, code: true } });
-    const idEntite = new Map(entites.map((e) => [e.code, e.id]));
-    const texte = await tx.texteConsentement.findFirst({
-      where: { code: "traitement_donnees", actif: true },
-      orderBy: { version: "desc" },
-      select: { id: true, contenu: true },
-    });
+  let resultat: { ok: true; id: string; numeroGroupe: string };
+  try {
+    resultat = await transactionPour(utilisateur.contexte, async (tx) => {
+      // Un prospect converti reprend son numéro réservé s'il en a un (L5-6).
+      const [numero] = saisie.prospectId
+        ? await tx.$queryRaw<
+            { numero: string }[]
+          >`SELECT app_numero_ouverture(${saisie.prospectId}) AS numero`
+        : await tx.$queryRaw<{ numero: string }[]>`SELECT app_prochain_numero_groupe() AS numero`;
+      if (!numero) {
+        throw new Error("Numéro groupe indisponible");
+      }
+      const entites = await tx.entite.findMany({ select: { id: true, code: true } });
+      const idEntite = new Map(entites.map((e) => [e.code, e.id]));
+      const texte = await tx.texteConsentement.findFirst({
+        where: { code: "traitement_donnees", actif: true },
+        orderBy: { version: "desc" },
+        select: { id: true, contenu: true },
+      });
 
-    const client = await tx.client.create({
-      data: {
-        ...champsClient(saisie),
-        numeroGroupe: numero.numero,
-        statut: "prospect",
-        creeParId: utilisateur.id,
-        entites: {
-          create: saisie.entites.map((e) => ({
-            entiteId: idEntite.get(e.entite) ?? "",
-            statut: "souhaite",
-            services: e.services,
-          })),
-        },
-        affectations: {
-          create: saisie.entites
-            .filter((e) => utilisateur.entites.includes(e.entite))
-            .map((e) => ({
-              utilisateurId: utilisateur.id,
-              entiteId: idEntite.get(e.entite) ?? "",
-              role: "conseiller_principal",
-            })),
-        },
-        consentements: texte
-          ? {
-              create: {
-                texteId: texte.id,
-                statut: "a_signer",
-                empreinteTexte: EMPREINTE(texte.contenu),
-                enregistreParId: utilisateur.id,
-              },
-            }
-          : undefined,
-      },
-      select: { id: true, numeroGroupe: true },
-    });
-
-    const services = saisie.entites
-      .map((e) => {
-        const libelles = SERVICES_PAR_ENTITE[e.entite]
-          .filter((s) => e.services.includes(s.code))
-          .map((s) => s.libelle);
-        return `${e.entite} : ${libelles.length ? libelles.join(", ") : "à préciser"}`;
-      })
-      .join(" ; ");
-    // createMany : n'écrit pas la ligne en retour, l'historique reste alimenté même
-    // si son module est désactivé (lecture fermée en base, migration modules_lecture).
-    await tx.activite.createMany({
-      data: {
-        clientId: client.id,
-        type: "note",
-        titre: "Ouverture du client",
-        contenu: `Services souhaités — ${services}.${saisie.motifDoublon ? ` Création malgré des fiches semblables : ${saisie.motifDoublon}` : ""}`,
-        date: new Date(),
-        auteurId: utilisateur.id,
-      },
-    });
-
-    if (doublons.length > 0) {
-      await tx.journalAudit.create({
+      const client = await tx.client.create({
         data: {
-          acteurType: "utilisateur",
-          utilisateurId: utilisateur.id,
-          action: "creation",
-          ressource: "client_doublon_assume",
-          ressourceId: client.id,
-          clientId: client.id,
-          apres: {
-            motif: saisie.motifDoublon ?? "",
-            fiches: doublons.map((d) => ({
-              id: d.id,
-              numeroGroupe: d.numeroGroupe,
-              raisons: d.raisons,
+          ...champsClient(saisie),
+          numeroGroupe: numero.numero,
+          statut: "prospect",
+          creeParId: utilisateur.id,
+          entites: {
+            create: saisie.entites.map((e) => ({
+              entiteId: idEntite.get(e.entite) ?? "",
+              statut: "souhaite",
+              services: e.services,
             })),
           },
-          requeteId: utilisateur.contexte.requete?.requeteId,
-          ip: utilisateur.contexte.requete?.ip,
-          userAgent: utilisateur.contexte.requete?.userAgent,
+          affectations: {
+            create: saisie.entites
+              .filter((e) => utilisateur.entites.includes(e.entite))
+              .map((e) => ({
+                utilisateurId: utilisateur.id,
+                entiteId: idEntite.get(e.entite) ?? "",
+                role: "conseiller_principal",
+              })),
+          },
+          consentements: texte
+            ? {
+                create: {
+                  texteId: texte.id,
+                  statut: "a_signer",
+                  empreinteTexte: EMPREINTE(texte.contenu),
+                  enregistreParId: utilisateur.id,
+                },
+              }
+            : undefined,
+        },
+        select: { id: true, numeroGroupe: true },
+      });
+
+      const services = saisie.entites
+        .map((e) => {
+          const libelles = SERVICES_PAR_ENTITE[e.entite]
+            .filter((s) => e.services.includes(s.code))
+            .map((s) => s.libelle);
+          return `${e.entite} : ${libelles.length ? libelles.join(", ") : "à préciser"}`;
+        })
+        .join(" ; ");
+      // createMany : n'écrit pas la ligne en retour, l'historique reste alimenté même
+      // si son module est désactivé (lecture fermée en base, migration modules_lecture).
+      await tx.activite.createMany({
+        data: {
+          clientId: client.id,
+          type: "note",
+          titre: "Ouverture du client",
+          contenu: `Services souhaités — ${services}.${saisie.prospectId ? " Prospect converti." : ""}${saisie.motifDoublon ? ` Création malgré des fiches semblables : ${saisie.motifDoublon}` : ""}`,
+          date: new Date(),
+          auteurId: utilisateur.id,
         },
       });
-    }
-    return { ok: true as const, id: client.id, numeroGroupe: client.numeroGroupe };
-  });
+
+      if (doublons.length > 0) {
+        await tx.journalAudit.create({
+          data: {
+            acteurType: "utilisateur",
+            utilisateurId: utilisateur.id,
+            action: "creation",
+            ressource: "client_doublon_assume",
+            ressourceId: client.id,
+            clientId: client.id,
+            apres: {
+              motif: saisie.motifDoublon ?? "",
+              fiches: doublons.map((d) => ({
+                id: d.id,
+                numeroGroupe: d.numeroGroupe,
+                raisons: d.raisons,
+              })),
+            },
+            requeteId: utilisateur.contexte.requete?.requeteId,
+            ip: utilisateur.contexte.requete?.ip,
+            userAgent: utilisateur.contexte.requete?.userAgent,
+          },
+        });
+      }
+      // Conversion (étape 5.3) : le prospect devient « converti », ses opportunités passent au client.
+      if (saisie.prospectId) {
+        await tx.$queryRaw`SELECT app_convertir_prospect(${saisie.prospectId}, ${client.id})::text AS fait`;
+      }
+      return { ok: true as const, id: client.id, numeroGroupe: client.numeroGroupe };
+    });
+  } catch (erreur) {
+    const message = saisie.prospectId ? messageProspect(erreur) : null;
+    if (message) return { ok: false, erreur: message, doublons };
+    throw erreur;
+  }
   // Événement interne « société créée » (phase 3), hors de la transaction utilisateur :
   // le moteur de règles tourne sous son propre acteur et n'empêche jamais l'ouverture.
   if (saisie.type === "societe") {

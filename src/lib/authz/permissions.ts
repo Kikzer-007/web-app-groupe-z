@@ -63,6 +63,7 @@ export type Permission =
   | "demande.saisir"
   | "demande.consulter_tout"
   | "demande.parametrer"
+  | "prospect.gerer"
   | "document.lire"
   | "document.ecrire"
   | "document.supprimer"
@@ -206,6 +207,8 @@ const METIER: readonly Permission[] = [
   "opportunite.exporter",
   // FMS lot 5, étape 5.2 : demandes clients, pour tout le groupe (L5-4).
   "demande.saisir",
+  // Étape 5.3 : prospects, pour les rôles qui ont déjà le pipeline.
+  "prospect.gerer",
 ];
 
 export const ROLES_DE_DEPART: Readonly<Record<CodeRoleDepart, readonly Permission[]>> = {

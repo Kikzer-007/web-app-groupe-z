@@ -29,6 +29,7 @@ export type Resultat = { ok: true; id: string; message?: string } | { ok: false;
 
 const INCLUSION = {
   client: { select: { id: true, nom: true, numeroGroupe: true } },
+  prospect: { select: { id: true, nom: true } },
   entite: { select: { code: true } },
   responsable: { select: { prenom: true, nom: true } },
   recommandePar: { select: { prenom: true, nom: true } },
@@ -49,7 +50,20 @@ function versCarte(o: OpportuniteChargee, maintenant: Date): CarteOpportunite {
     montantEstime: o.montantEstime === null ? null : Number(o.montantEstime),
     ageJours: ageEnJours(o.createdAt, maintenant),
     echeanceSuivi: o.echeanceSuivi?.toISOString().slice(0, 10) ?? null,
-    client: o.client,
+    titulaire: o.client
+      ? {
+          nom: o.client.nom,
+          href: `/clients/${o.client.id}`,
+          numero: o.client.numeroGroupe,
+          prospectId: null,
+        }
+      : {
+          // Prospect invisible (module fermé) : on garde la carte, sans nom.
+          nom: o.prospect?.nom ?? "Prospect",
+          href: o.prospectId ? `/prospects/${o.prospectId}` : "/prospects",
+          numero: null,
+          prospectId: o.prospectId,
+        },
     responsable: nomCollaborateur(o.responsable),
     regle: o.declenchement?.regle.libelle ?? null,
     recommandePar: o.recommandeParId ? nomCollaborateur(o.recommandePar) : null,
@@ -80,7 +94,7 @@ export async function chargerPipeline(
       : await db.opportunite.findMany({
           where: {
             entite: { code: { in: entites } },
-            client: { statut: { not: "efface" } },
+            OR: [{ clientId: null }, { client: { statut: { not: "efface" } } }],
             ...(filtres.responsable ? { responsableId: filtres.responsable } : {}),
             ...(filtres.service ? { service: filtres.service } : {}),
             ...(filtres.origine ? { origine: filtres.origine } : {}),
@@ -119,6 +133,7 @@ export async function chargerMesRecommandations(
       statut: true,
       createdAt: true,
       client: { select: { nom: true } },
+      prospect: { select: { nom: true } },
       entite: { select: { code: true } },
     },
     orderBy: [{ createdAt: "desc" }],
@@ -126,7 +141,7 @@ export async function chargerMesRecommandations(
   });
   return lignes.map((o) => ({
     id: o.id,
-    client: o.client.nom,
+    client: o.client?.nom ?? o.prospect?.nom ?? "Prospect",
     entite: o.entite.code,
     statut: o.statut,
     creeLe: o.createdAt,
@@ -226,6 +241,7 @@ export async function changerStatutOpportunite(
         id: true,
         statut: true,
         clientId: true,
+        prospectId: true,
         entiteId: true,
         service: true,
         entite: { select: { code: true } },
@@ -233,6 +249,12 @@ export async function changerStatutOpportunite(
     });
     if (!o) {
       return { ok: false, erreur: "Opportunité introuvable." };
+    }
+    if (o.prospectId && saisie.statut === "signee") {
+      return {
+        ok: false,
+        erreur: "Ouvrez d'abord le client : une opportunité signée porte un client.",
+      };
     }
     if (!transitionAutorisee(o.statut, saisie.statut)) {
       return {
@@ -249,12 +271,13 @@ export async function changerStatutOpportunite(
       },
     });
     let message = `Opportunité « ${LIBELLES_STATUT_OPPORTUNITE[saisie.statut].toLowerCase()} ».`;
-    if (saisie.statut === "signee" && saisie.ajouterService) {
+    const clientId = o.clientId;
+    if (saisie.statut === "signee" && saisie.ajouterService && clientId) {
       if (!utilisateur.permissions.includes("client.ecrire")) {
         message += " Le service n'a pas été ajouté : droit client.ecrire requis.";
       } else {
         const lien = await tx.clientEntite.findUnique({
-          where: { clientId_entiteId: { clientId: o.clientId, entiteId: o.entiteId } },
+          where: { clientId_entiteId: { clientId: clientId, entiteId: o.entiteId } },
           select: { id: true, services: true, statut: true },
         });
         const services = lien
@@ -276,11 +299,11 @@ export async function changerStatutOpportunite(
           });
         } else {
           await tx.clientEntite.create({
-            data: { clientId: o.clientId, entiteId: o.entiteId, statut: "actif", services, depuis },
+            data: { clientId: clientId, entiteId: o.entiteId, statut: "actif", services, depuis },
           });
         }
         if (devientActif && o.entite.code === "fiduciaire") {
-          mandat = { clientId: o.clientId, services, depuis };
+          mandat = { clientId: clientId, services, depuis };
         }
         message += " Service ajouté à la fiche du client.";
       }

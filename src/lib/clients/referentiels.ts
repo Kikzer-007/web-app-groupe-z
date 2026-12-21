@@ -115,7 +115,8 @@ export const LIBELLES_LANGUE: Readonly<Record<Langue, string>> = {
 };
 
 export const LIBELLES_STATUT_CLIENT: Readonly<Record<ClientStatut, string>> = {
-  prospect: "Prospect",
+  // Statut déduit des services (FMS lot 5, étape 5.3) : les prospects ont leur propre liste.
+  prospect: "Sans service actif",
   actif: "Actif",
   inactif: "Inactif",
   efface: "Effacé",

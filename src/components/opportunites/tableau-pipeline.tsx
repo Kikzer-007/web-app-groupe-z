@@ -13,8 +13,7 @@ import { formaterMontant } from "@/lib/format";
 import {
   LIBELLES_ORIGINE,
   LIBELLES_STATUT_OPPORTUNITE,
-  transitionAutorisee,
-  transitionsDepuis,
+  transitionsCarte,
   type CarteOpportunite,
 } from "@/lib/opportunites/regles";
 import type { Pipeline } from "@/lib/opportunites/service";
@@ -50,7 +49,7 @@ export function TableauPipeline({
   action: Action;
 }) {
   const [enCours, demarrer] = useTransition();
-  const [glissee, setGlissee] = useState<{ id: string; statut: OpportuniteStatut } | null>(null);
+  const [glissee, setGlissee] = useState<CarteOpportunite | null>(null);
   const [survolee, setSurvolee] = useState<OpportuniteStatut | null>(null);
   // Vrai une fois le composant hydraté : le glisser-déposer est alors actif (le
   // menu « Déplacer vers » fonctionne avant, sans JavaScript).
@@ -63,13 +62,12 @@ export function TableauPipeline({
   const deposer = (statut: OpportuniteStatut) => (e: DragEvent) => {
     e.preventDefault();
     setSurvolee(null);
-    const id = e.dataTransfer.getData("text/opportunite") || glissee?.id;
-    const depuis = (e.dataTransfer.getData("text/statut") || glissee?.statut) as
-      OpportuniteStatut | undefined;
+    const carte = glissee;
     setGlissee(null);
-    if (!id || !depuis || !transitionAutorisee(depuis, statut)) {
+    if (!carte || !transitionsCarte(carte).includes(statut)) {
       return;
     }
+    const id = carte.id;
     const fd = new FormData();
     fd.set("retour", retour);
     fd.set("opportuniteId", id);
@@ -88,7 +86,7 @@ export function TableauPipeline({
       data-glisser={glisserActif ? "actif" : "inactif"}
     >
       {pipeline.colonnes.map((colonne) => {
-        const acceptable = glissee ? transitionAutorisee(glissee.statut, colonne.statut) : false;
+        const acceptable = glissee ? transitionsCarte(glissee).includes(colonne.statut) : false;
         return (
           <section
             key={colonne.statut}
@@ -141,7 +139,7 @@ export function TableauPipeline({
                       e.dataTransfer.setData("text/opportunite", carte.id);
                       e.dataTransfer.setData("text/statut", carte.statut);
                       e.dataTransfer.effectAllowed = "move";
-                      setGlissee({ id: carte.id, statut: carte.statut });
+                      setGlissee(carte);
                     }}
                     onDragEnd={() => {
                       setGlissee(null);
@@ -183,13 +181,20 @@ function Carte({
       draggable
       onDragStart={onDragStart}
       onDragEnd={onDragEnd}
-      aria-label={`${carte.client.nom} : ${carte.titre}`}
+      aria-label={`${carte.titulaire.nom} : ${carte.titre}`}
       className="bg-background space-y-2 rounded-xl p-3.5 text-sm shadow-[0_1px_3px_rgba(0,0,0,0.08)] ring-1 ring-black/5 transition-shadow hover:shadow-md"
     >
       <p className="flex items-start justify-between gap-2">
-        <Link href={`/clients/${carte.client.id}`} className="font-medium hover:underline">
-          {carte.client.nom}
-        </Link>
+        <span>
+          <Link href={carte.titulaire.href} className="font-medium hover:underline">
+            {carte.titulaire.nom}
+          </Link>
+          {carte.titulaire.prospectId ? (
+            <Badge variant="outline" className="ml-1.5">
+              Prospect
+            </Badge>
+          ) : null}
+        </span>
         <span
           className="text-muted-foreground inline-flex shrink-0 items-center gap-1 text-xs"
           title={`Origine : ${LIBELLES_ORIGINE[carte.origine]}`}
@@ -229,8 +234,13 @@ export function MenuDeplacer({
   action: Action;
 }) {
   const id = useId();
-  const cibles = transitionsDepuis(carte.statut);
-  if (cibles.length === 0) {
+  const cibles = transitionsCarte(carte);
+  // Un prospect se signe en ouvrant le client (formulaire d'ouverture prérempli).
+  const ouvrir =
+    carte.titulaire.prospectId && carte.statut === "offre_en_cours"
+      ? `/clients/nouveau?prospect=${carte.titulaire.prospectId}`
+      : null;
+  if (cibles.length === 0 && !ouvrir) {
     return null;
   }
   return (
@@ -268,6 +278,13 @@ export function MenuDeplacer({
             </Button>
           </form>
         ))}
+        {ouvrir ? (
+          <p>
+            <Link href={ouvrir} className="font-medium underline">
+              Signée : ouvrir le client
+            </Link>
+          </p>
+        ) : null}
       </div>
     </details>
   );

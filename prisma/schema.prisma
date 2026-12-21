@@ -76,6 +76,7 @@ model Entite {
   honoraires              Honoraire[]
   controles               Controle[]
   categoriesDemande       CategorieDemande[]
+  prospects               Prospect[]
   demandesClient          DemandeClient[]
 
   @@map("entite")
@@ -313,6 +314,8 @@ model Utilisateur {
   controlesFaits             Controle[]              @relation("ControleControleur")
   demandesResponsable        DemandeClient[]         @relation("DemandeResponsable")
   demandesCreees             DemandeClient[]         @relation("DemandeCreePar")
+  prospectsResponsable       Prospect[]              @relation("ProspectResponsable")
+  prospectsCrees             Prospect[]              @relation("ProspectCreePar")
   anomaliesTraitees          Anomalie[]              @relation("AnomalieTraiteePar")
 
   @@map("utilisateur")
@@ -501,6 +504,7 @@ model Client {
   elementsValidation   ElementValidation[]
   saisiesTemps         SaisieTemps[]
   demandesClient       DemandeClient[]
+  prospectConverti     Prospect?
   ordresExternes       OrdreExterne[]
   donneesEntreprise    DonneesEntreprise?
   affiliations         AffiliationSociale[]
@@ -1118,7 +1122,9 @@ enum OrigineOpportunite {
 /// collaborateur d'une autre entité qui l'a recommandée n'en voit que le statut.
 model Opportunite {
   id              String             @id @default(uuid(7))
-  clientId        String             @map("client_id")
+  /// Un client ou un prospect, jamais les deux (FMS lot 5, étape 5.3 ; contrainte en base).
+  clientId        String?            @map("client_id")
+  prospectId      String?            @map("prospect_id")
   entiteId        String             @map("entite_id")
   /// Code du catalogue de services de l'entité (src/lib/clients/referentiels.ts).
   service         String
@@ -1137,7 +1143,8 @@ model Opportunite {
   createdAt       DateTime           @default(now()) @map("created_at")
   updatedAt       DateTime           @updatedAt @map("updated_at")
 
-  client        Client              @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  client        Client?             @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  prospect      Prospect?           @relation(fields: [prospectId], references: [id], onDelete: Cascade)
   entite        Entite              @relation(fields: [entiteId], references: [id], onDelete: Restrict)
   declenchement DeclenchementRegle? @relation(fields: [declenchementId], references: [id], onDelete: SetNull)
   recommandePar Utilisateur?        @relation("OpportuniteRecommandePar", fields: [recommandeParId], references: [id], onDelete: SetNull)
@@ -1147,7 +1154,80 @@ model Opportunite {
   @@index([clientId])
   @@index([responsableId, statut])
   @@index([recommandeParId])
+  @@index([prospectId])
   @@map("opportunite")
+}
+
+// ---------------------------------------------------------------------------
+// Prospects (FMS lot 5, étape 5.3)
+// ---------------------------------------------------------------------------
+
+enum StatutProspect {
+  nouveau
+  en_contact
+  converti
+  sans_suite
+}
+
+/// Origine d'un prospect : référentiel sans donnée personnelle (codes fixes, libellés modifiables).
+model OrigineProspect {
+  id        String   @id @default(uuid(7))
+  code      String   @unique
+  libelle   String   @unique
+  ordre     Int      @default(0)
+  actif     Boolean  @default(true)
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  prospects Prospect[]
+
+  @@map("origine_prospect")
+}
+
+/// Qui pourrait devenir client : pas de numéro de groupe, pas de consentement,
+/// données minimales (principe 5). Devient client à la conversion.
+model Prospect {
+  id                 String         @id @default(uuid(7))
+  type               ClientType
+  prenom             String?
+  nomFamille         String?        @map("nom_famille")
+  raisonSociale      String?        @map("raison_sociale")
+  /// Nom d'affichage, calculé en base.
+  nom                String
+  /// Personne de contact (société).
+  contact            String?
+  email              String?
+  telephone          String?
+  localite           String?
+  entiteId           String         @map("entite_id")
+  origineId          String?        @map("origine_id")
+  recommandePar      String?        @map("recommande_par")
+  responsableId      String         @map("responsable_id")
+  prochaineAction    String?        @map("prochaine_action")
+  prochaineActionLe  DateTime?      @map("prochaine_action_le") @db.Date
+  notes              String?
+  statut             StatutProspect @default(nouveau)
+  motifSansSuite     String?        @map("motif_sans_suite")
+  clientId           String?        @unique @map("client_id")
+  convertiLe         DateTime?      @map("converti_le")
+  /// Numéro de groupe d'une ancienne fiche « prospect », réservé (L5-6).
+  numeroReserve      String?        @unique @map("numero_reserve")
+  /// Dernière activité : base de l'effacement à 24 mois (L5-7).
+  derniereActiviteLe DateTime       @default(now()) @map("derniere_activite_le")
+  creeParId          String?        @map("cree_par_id")
+  createdAt          DateTime       @default(now()) @map("created_at")
+  updatedAt          DateTime       @updatedAt @map("updated_at")
+
+  entite       Entite           @relation(fields: [entiteId], references: [id], onDelete: Restrict)
+  origine      OrigineProspect? @relation(fields: [origineId], references: [id], onDelete: Restrict)
+  responsable  Utilisateur      @relation("ProspectResponsable", fields: [responsableId], references: [id], onDelete: Restrict)
+  creePar      Utilisateur?     @relation("ProspectCreePar", fields: [creeParId], references: [id], onDelete: SetNull)
+  client       Client?          @relation(fields: [clientId], references: [id], onDelete: SetNull)
+  opportunites Opportunite[]
+
+  @@index([entiteId, statut])
+  @@index([responsableId, statut])
+  @@map("prospect")
 }
 
 // ---------------------------------------------------------------------------

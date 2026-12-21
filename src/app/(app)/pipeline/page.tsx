@@ -4,6 +4,7 @@ import { FormulaireOpportunite } from "@/components/opportunites/formulaire-oppo
 import { MesRecommandations } from "@/components/opportunites/mes-recommandations";
 import { TableauPipeline } from "@/components/opportunites/tableau-pipeline";
 import { Plus, TrendingUp } from "lucide-react";
+import Link from "next/link";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { EnTeteModule, couleursModule } from "@/components/ui/module";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -83,6 +84,14 @@ export default async function PagePipeline({ searchParams }: Props) {
                 parametres={filtres}
                 description="Toutes les colonnes et les opportunités perdues, avec les filtres. L'export est journalisé."
               />
+            ) : null}
+            {utilisateur.permissions.includes("prospect.gerer") ? (
+              <Link
+                href="/prospects?vue=mes#nouveau-prospect"
+                className={buttonVariants({ variant: "outline" })}
+              >
+                Nouveau prospect
+              </Link>
             ) : null}
             <a href="#nouvelle-opportunite" className={buttonVariants()}>
               <Plus aria-hidden="true" />
@@ -185,7 +194,7 @@ export default async function PagePipeline({ searchParams }: Props) {
                 className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm"
               >
                 <span>
-                  <span className="font-medium">{c.client.nom}</span> · {c.titre} ·{" "}
+                  <span className="font-medium">{c.titulaire.nom}</span> · {c.titre} ·{" "}
                   {c.serviceLibelle}
                   {c.montantEstime !== null
                     ? ` · ${formaterMontant(c.montantEstime, { devise: true })}`
