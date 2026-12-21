@@ -343,6 +343,12 @@ export const CATALOGUE_PERMISSIONS: Readonly<
     "Gérer les opportunités (pipeline) et recommander",
   ),
   "opportunite.exporter": p("pipeline", "exporter", "Exporter le pipeline (CSV, Excel)"),
+  "crm.consulter": p(
+    "pipeline",
+    "consulter",
+    "Voir les indicateurs commerciaux des entités du périmètre",
+    { sensible: true },
+  ),
   "crm.parametrer": p(
     "pipeline",
     "modifier",
