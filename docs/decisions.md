@@ -760,3 +760,16 @@ Réponses du 15.12.2026 aux questions sur la saisie des prestations réelles (L1
 
 - **Contrat** : le libellé devient « Heures par semaine (au taux d'activité) » ; laissé vide, la capacité prend 42 h × taux.
 - **Seed** : un contrat pour chaque collaborateur qui n'en avait pas (100, 80 ou 60 %), des vacances à venir, un temps prévu sur une tâche ouverte sur deux, une semaine chargée pour le back-office.
+
+## 22.12.2026 — FMS lot 4, étape 4.1 : grille de capacité, seuils, export
+
+- **Page Collaborateurs → Capacité** (`/collaborateurs/capacite`) : une grille personnes × semaines, 12 semaines (par défaut 4 passées et 8 à venir), filtres entité et équipe, navigation par 4 semaines.
+  - Semaine passée : taux d'occupation (heures saisies ÷ capacité). Si la semaine finit avant le mois en cours, seules les heures validées comptent.
+  - Semaine en cours et à venir : charge prévue des tâches ÷ capacité ; en rouge au-delà du seuil de surcharge.
+  - Pastille « Sous-occupé en {mois} » : taux d'occupation du dernier mois clos (heures validées) sous le seuil de sous-occupation (L4-5).
+  - Une case sans capacité (absence, jours fériés, sans contrat) affiche « — ».
+- **Qui la voit** : la direction (`capacite.consulter`, menu « Le groupe ») ; un responsable d'équipe active pour son équipe (L4-3), par un bouton « Capacité » dans l'annuaire. `app_capacite` filtre les personnes en base. Module Cockpit fermé : accès refusé.
+- **Détail d'une case** : capacité, jours fériés et absences déduits (jamais le motif), heures clients et internes (validées ou en attente), charge prévue, et les tâches ouvertes de la semaine **que le lecteur peut ouvrir**. Les règles des tâches ne changent pas : une tâche sans client reste à son responsable et à son auteur ; sa charge est donnée en bloc (« Charge d'autres tâches, non listées »), sans titre.
+- **Seuils de charge** : formulaire sur la même page pour `cockpit.parametrer` (surcharge, sous-occupation, cible du taux productif, en %) ; les autres lisent les valeurs. L'ordre des écritures évite que la base refuse un passage valide (sous-occupation toujours sous la surcharge) ; journalisé.
+- **Export** `/api/cockpit/capacite/export` (`capacite.exporter`, CSV ou Excel, journalisé) : une ligne par personne et par semaine, en heures décimales, avec la mesure (occupation ou charge prévue), le taux et la surcharge ; aucun motif d'absence.
+- **Seed** : 8 semaines passées d'heures internes validées, à des taux différents (une personne sous-occupée), pour que la grille ait un passé.

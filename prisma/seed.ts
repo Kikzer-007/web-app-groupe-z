@@ -1602,6 +1602,59 @@ export async function chargerCapaciteFictive() {
         });
       }
     }
+    // Heures internes validées sur les 8 semaines passées, à des taux différents
+    // (une personne sous-occupée), pour que la grille de capacité ait un passé.
+    const debutPasse = jour(-56);
+    const validateur = await tx.utilisateur.findFirst({
+      where: { email: "direction@groupe-z.test" },
+      select: { id: true },
+    });
+    const activites = await tx.activiteInterne.findMany({ orderBy: { code: "asc" } });
+    const fiches = await tx.collaborateur.findMany({
+      where: { statut: "actif", utilisateur: { actif: true } },
+      orderBy: { utilisateur: { email: "asc" } },
+      select: {
+        utilisateurId: true,
+        equipe: { select: { entiteId: true } },
+        contrats: { select: { heuresHebdo: true, tauxActivite: true }, take: 1 },
+      },
+    });
+    const parDefaut = await tx.entite.findUnique({ where: { code: "fiduciaire" } });
+    const internes: Prisma.SaisieTempsCreateManyInput[] = [];
+    for (const [i, f] of fiches.entries()) {
+      const contrat = f.contrats[0];
+      const entiteId = f.equipe?.entiteId ?? parDefaut?.id;
+      if (!contrat || !entiteId || activites.length === 0) continue;
+      const deja = await tx.saisieTemps.count({
+        where: {
+          utilisateurId: f.utilisateurId,
+          activiteId: { not: null },
+          date: { gte: debutPasse },
+        },
+      });
+      if (deja > 0) continue;
+      const hebdo = Number(contrat.heuresHebdo ?? (42 * Number(contrat.tauxActivite)) / 100);
+      const part = [0.9, 0.75, 0.85, 0.45, 0.8, 0.95][i % 6]!;
+      const minutes = Math.round((((hebdo * 60) / 5) * part) / 15) * 15;
+      if (minutes <= 0) continue;
+      for (let j = -56; j < 0; j++) {
+        const date = jour(j);
+        if (date.getUTCDay() === 0 || date.getUTCDay() === 6) continue;
+        internes.push({
+          utilisateurId: f.utilisateurId,
+          date,
+          minutes: Math.min(minutes, 1440),
+          entiteId,
+          activiteId: activites[(i + j + 56) % activites.length]!.id,
+          facturable: false,
+          statut: "valide",
+          soumisLe: date,
+          valideLe: date,
+          valideParId: validateur?.id ?? null,
+        });
+      }
+    }
+    await tx.saisieTemps.createMany({ data: internes, skipDuplicates: true });
     // Surcharge : le back-office a une grosse semaine la semaine prochaine.
     const backoffice = await tx.utilisateur.findUnique({
       where: { email: "backoffice@groupe-z.test" },

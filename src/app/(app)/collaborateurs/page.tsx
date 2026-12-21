@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { z } from "zod";
 import { Badge } from "@/components/ui/badge";
-import { Grid3x3, Users } from "lucide-react";
+import { Gauge, Grid3x3, Users } from "lucide-react";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { ChiffreCle, EnTeteModule, couleursModule } from "@/components/ui/module";
 import { initiales } from "@/lib/format";
@@ -19,6 +19,8 @@ import {
 import { ENTITES_UI } from "@/lib/auth/libelles";
 import { Exporter } from "@/components/ui/exporter";
 import { exiger } from "@/lib/authz";
+import { peutVoirGrille } from "@/lib/capacite/service";
+import { transactionPour } from "@/lib/db";
 import {
   absenceDuJour,
   jourIso,
@@ -62,6 +64,10 @@ export default async function PageCollaborateurs({ searchParams }: Props) {
     absencesPubliques(db, aujourdhui, aujourdhui),
   ]);
   const peutVoirCompetences = utilisateur.permissions.includes("competence.consulter");
+  // FMS lot 4, étape 4.1 : la grille de capacité (direction ; responsable d'équipe, L4-3).
+  const peutVoirCapacite = await transactionPour(utilisateur.contexte, (tx) =>
+    peutVoirGrille(tx, utilisateur.id, utilisateur.permissions),
+  );
 
   const absentsDuJour = fiches.filter(
     (f) =>
@@ -100,6 +106,15 @@ export default async function PageCollaborateurs({ searchParams }: Props) {
               >
                 <Grid3x3 aria-hidden="true" />
                 Matrice des compétences
+              </Link>
+            ) : null}
+            {peutVoirCapacite ? (
+              <Link
+                href="/collaborateurs/capacite"
+                className={buttonVariants({ variant: "outline", className: "bg-white" })}
+              >
+                <Gauge aria-hidden="true" />
+                Capacité
               </Link>
             ) : null}
           </>

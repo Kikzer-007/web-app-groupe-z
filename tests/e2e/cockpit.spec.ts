@@ -61,3 +61,72 @@ test("la direction tient les jours fériés", async ({ page }) => {
   await page.getByRole("button", { name: "Supprimer Fermeture de fin d'année (exemple)" }).click();
   await expect(messages(page)).toHaveText("Jour férié supprimé.");
 });
+
+test("la direction lit la grille de capacité, ouvre une case, règle les seuils et exporte", async ({
+  page,
+}) => {
+  await seConnecter(page, "direction@groupe-z.test");
+  await attendreAccueil(page, "Dominique");
+  await page
+    .getByRole("navigation", { name: "Navigation principale" })
+    .getByRole("link", { name: "Capacité" })
+    .click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Capacité");
+  const grille = page.getByRole("table");
+  await expect(grille.getByRole("columnheader", { name: /en cours/ })).toBeVisible();
+  await expect(grille.getByRole("columnheader")).toHaveCount(13);
+  await accessible(page);
+
+  // Le back-office a une semaine chargée la semaine prochaine (seed).
+  await grille
+    .getByRole("link", { name: /^Bastien Backoffice, semaine du .* surcharge$/ })
+    .first()
+    .click();
+  await expect(
+    page.getByRole("heading", { name: /Bastien Backoffice · semaine du/ }),
+  ).toBeVisible();
+  await expect(page.getByText("Charge prévue (tâches)")).toBeVisible();
+  await accessible(page);
+  await page.getByRole("link", { name: "Fermer le détail" }).click();
+  await expect(page.getByRole("heading", { name: /semaine du/ })).toHaveCount(0);
+
+  const seuils = page.getByRole("form", { name: "Seuils de charge" });
+  await seuils.getByLabel("Sous-occupation (%)").fill("120");
+  await seuils.getByRole("button", { name: "Enregistrer les seuils" }).click();
+  await expect(page.getByRole("main").getByRole("alert")).toHaveText(
+    "La sous-occupation doit rester sous la surcharge.",
+  );
+  await seuils.getByLabel("Surcharge (%)").fill("115");
+  await seuils.getByLabel("Sous-occupation (%)").fill("60");
+  await seuils.getByRole("button", { name: "Enregistrer les seuils" }).click();
+  await expect(messages(page)).toHaveText("Seuils enregistrés.");
+  await expect(seuils.getByLabel("Surcharge (%)")).toHaveValue("115");
+  await seuils.getByLabel("Surcharge (%)").fill("110");
+  await seuils.getByRole("button", { name: "Enregistrer les seuils" }).click();
+  await expect(messages(page)).toHaveText("Seuils enregistrés.");
+
+  const export_ = await page.request.get("/api/cockpit/capacite/export?format=csv");
+  expect(export_.status()).toBe(200);
+  const csv = await export_.text();
+  expect(csv).toContain("Charge prévue (h)");
+  expect(csv).not.toMatch(/vacances|maladie/i);
+});
+
+test("un responsable d'équipe voit la capacité de son équipe, sans export ni seuils", async ({
+  page,
+}) => {
+  await seConnecter(page, "fiduciaire@groupe-z.test");
+  await attendreAccueil(page, "Fabien");
+  await page.goto("/collaborateurs");
+  await page.getByRole("link", { name: "Capacité" }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Capacité");
+  await expect(page.getByRole("table")).toBeVisible();
+  await expect(page.getByText("Exporter", { exact: true })).toHaveCount(0);
+  await expect(page.getByRole("form", { name: "Seuils de charge" })).toHaveCount(0);
+  expect((await page.request.get("/api/cockpit/capacite/export")).status()).toBe(403);
+
+  await page.context().clearCookies();
+  await seConnecter(page, "backoffice@groupe-z.test");
+  await attendreAccueil(page, "Bastien");
+  expect((await page.request.get("/collaborateurs/capacite")).url()).toMatch(/acces-refuse/);
+});

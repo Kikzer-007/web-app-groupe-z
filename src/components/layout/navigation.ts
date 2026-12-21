@@ -27,6 +27,7 @@ export type ElementMenu = {
     | "rubriques"
     | "referentiels"
     | "jours_feries"
+    | "capacite"
     | "processus"
     | "avancement"
     | "collaborateurs"
@@ -71,6 +72,10 @@ export function construireMenu(acteur: Acteur): SectionMenu[] {
   const groupe: ElementMenu[] = [];
   if (decider(acteur, "collaborateur.consulter").ok) {
     groupe.push({ href: "/collaborateurs", libelle: "Collaborateurs", icone: "collaborateurs" });
+  }
+  if (decider(acteur, "capacite.consulter").ok) {
+    // FMS lot 4, étape 4.1 : grille de capacité (le responsable d'équipe y arrive par l'annuaire).
+    groupe.push({ href: "/collaborateurs/capacite", libelle: "Capacité", icone: "capacite" });
   }
   // L'accueil seul en tête, puis le travail courant et le groupe (même ordre qu'avant).
   const [accueil, ...travail] = general;

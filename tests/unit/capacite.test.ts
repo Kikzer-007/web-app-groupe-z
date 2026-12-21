@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
 import {
+  celluleGrille,
+  heuresDecimales,
+  lireFiltresGrille,
+  moisPrecedent,
+  schemaSeuilsCharge,
+  semainesGrille,
   bornesMois,
   bornesSemaine,
   enSousOccupation,
@@ -107,5 +113,65 @@ describe("capacité (FMS lot 4)", () => {
     });
     expect(schemaJourFerie.safeParse({ date: "31.12.2026", libelle: "X" }).success).toBe(false);
     expect(schemaJourFerie.safeParse({ date: "2026-12-31", libelle: " " }).success).toBe(false);
+  });
+});
+
+describe("grille de capacité (étape 4.1)", () => {
+  const d = (iso: string) => new Date(`${iso}T00:00:00Z`);
+  const vide = {
+    capacite: 2400,
+    feries: 0,
+    absences: 0,
+    clientsValides: 0,
+    clientsAutres: 0,
+    interneValides: 0,
+    interneAutres: 0,
+    prevues: 0,
+    tachesSansPrevision: 0,
+  };
+  it("par défaut : 4 semaines passées, 12 en tout ; filtres invalides ignorés", () => {
+    const f = lireFiltresGrille({ entite: "banque", equipe: "" }, d("2026-12-23"));
+    expect(f).toEqual({ debut: d("2026-11-23") });
+    expect(semainesGrille(f.debut)).toHaveLength(12);
+    expect(lireFiltresGrille({ debut: "2026-12-02", entite: "courtage" }, d("2026-12-23"))).toEqual(
+      { debut: d("2026-11-30"), entite: "courtage" },
+    );
+  });
+  it("semaine passée : occupation, validées seules si le mois est clos ; à venir : charge", () => {
+    const aujourdhui = d("2026-12-23");
+    const s = { ...vide, clientsValides: 1200, clientsAutres: 600, prevues: 2880 };
+    expect(celluleGrille(s, d("2026-11-23"), aujourdhui)).toEqual({
+      nature: "realise",
+      part: 0.5,
+      valideesSeules: true,
+      surcharge: false,
+    });
+    expect(celluleGrille(s, d("2026-12-07"), aujourdhui)).toMatchObject({
+      nature: "realise",
+      part: 0.75,
+      valideesSeules: false,
+    });
+    expect(celluleGrille(s, d("2026-12-21"), aujourdhui)).toEqual({
+      nature: "prevu",
+      part: 1.2,
+      valideesSeules: false,
+      surcharge: true,
+    });
+    expect(moisPrecedent(aujourdhui)).toEqual({ du: d("2026-11-01"), au: d("2026-11-30") });
+  });
+  it("seuils saisis : entiers, sous-occupation sous la surcharge", () => {
+    expect(
+      schemaSeuilsCharge.safeParse({ surcharge: "110", sousOccupation: "60", cibleProductif: "75" })
+        .success,
+    ).toBe(true);
+    const r = schemaSeuilsCharge.safeParse({
+      surcharge: "100",
+      sousOccupation: "100",
+      cibleProductif: "75",
+    });
+    expect(r.success ? "" : r.error.issues[0]?.message).toBe(
+      "La sous-occupation doit rester sous la surcharge.",
+    );
+    expect(heuresDecimales(90)).toBe(1.5);
   });
 });

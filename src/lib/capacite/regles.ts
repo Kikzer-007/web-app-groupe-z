@@ -199,3 +199,114 @@ export function lireAnneeFeries(valeur: unknown, defaut: number): number {
   const n = Number(Array.isArray(valeur) ? valeur[0] : valeur);
   return Number.isInteger(n) && n >= 2000 && n <= 2100 ? n : defaut;
 }
+
+// ---------------------------------------------------------------------------
+// Grille de capacité (étape 4.1 ; plan § 6) : personnes × semaines.
+
+export const SEMAINES_GRILLE = 12;
+export const SEMAINES_PASSEES = 4;
+
+export type FiltresGrille = {
+  /** Lundi de la première semaine affichée. */
+  debut: Date;
+  equipe?: string;
+  entite?: "courtage" | "fiduciaire" | "informatique";
+};
+
+const schemaFiltresGrille = z.object({
+  debut: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/)
+    .optional()
+    .catch(undefined),
+  equipe: z.preprocess(vide, z.string().min(1).max(64).optional()).catch(undefined),
+  entite: z
+    .preprocess(vide, z.enum(["courtage", "fiduciaire", "informatique"]).optional())
+    .catch(undefined),
+});
+
+/** Par défaut : 4 semaines passées et 8 à venir (§ 6). */
+export function lireFiltresGrille(
+  recherche: Record<string, string | string[] | undefined>,
+  aujourdhui: Date,
+): FiltresGrille {
+  const premiere = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
+  const lu = schemaFiltresGrille.parse({
+    debut: premiere(recherche["debut"]),
+    equipe: premiere(recherche["equipe"]),
+    entite: premiere(recherche["entite"]),
+  });
+  const debut = lu.debut
+    ? lundiDe(new Date(`${lu.debut}T00:00:00Z`))
+    : ajouterJours(lundiDe(aujourdhui), -7 * SEMAINES_PASSEES);
+  return {
+    debut: Number.isNaN(debut.getTime()) ? ajouterJours(lundiDe(aujourdhui), -28) : debut,
+    ...(lu.equipe ? { equipe: lu.equipe } : {}),
+    ...(lu.entite ? { entite: lu.entite } : {}),
+  };
+}
+
+export function semainesGrille(debut: Date): Date[] {
+  return Array.from({ length: SEMAINES_GRILLE }, (_, i) => ajouterJours(debut, 7 * i));
+}
+
+export type CelluleGrille = {
+  /** Passée : occupation réelle ; en cours ou à venir : charge prévue. */
+  nature: "realise" | "prevu";
+  part: number | null;
+  /** Semaine d'un mois clos : seules les heures validées comptent. */
+  valideesSeules: boolean;
+  surcharge: boolean;
+};
+
+/**
+ * Ce que montre une case de la grille. La semaine en cours est « prévue »
+ * (la charge des jours restants compte encore) ; une semaine passée montre
+ * l'occupation, avec les seules heures validées si elle finit avant le mois
+ * en cours (§ 3.5).
+ */
+export function celluleGrille(
+  s: SommesCapacite,
+  semaine: Date,
+  aujourdhui: Date,
+  seuils: SeuilsCharge = SEUILS_CHARGE,
+): CelluleGrille {
+  const lundiCourant = lundiDe(aujourdhui);
+  if (semaine < lundiCourant) {
+    const valideesSeules = ajouterJours(semaine, 6) < bornesMois(aujourdhui).du;
+    return {
+      nature: "realise",
+      part: taux(s, { valideesSeules }).occupation,
+      valideesSeules,
+      surcharge: false,
+    };
+  }
+  return {
+    nature: "prevu",
+    part: taux(s, { valideesSeules: false }).charge,
+    valideesSeules: false,
+    surcharge: enSurcharge(s, seuils),
+  };
+}
+
+/** Mois clos précédent (sous-occupation, L4-5). */
+export function moisPrecedent(aujourdhui: Date): { du: Date; au: Date } {
+  const debut = bornesMois(aujourdhui).du;
+  return bornesMois(ajouterJours(debut, -1));
+}
+
+export const schemaSeuilsCharge = z
+  .object({
+    surcharge: z.coerce.number().int().min(1).max(500),
+    sousOccupation: z.coerce.number().int().min(1).max(500),
+    cibleProductif: z.coerce.number().int().min(1).max(500),
+  })
+  .refine((s) => s.sousOccupation < s.surcharge, {
+    message: "La sous-occupation doit rester sous la surcharge.",
+    path: ["sousOccupation"],
+  });
+
+/** Heures décimales pour les exports (deux décimales). */
+export function heuresDecimales(minutes: number): number {
+  return Math.round((minutes / 60) * 100) / 100;
+}
