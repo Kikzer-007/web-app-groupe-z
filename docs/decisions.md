@@ -793,3 +793,15 @@ Réponses du 15.12.2026 aux questions sur la saisie des prestations réelles (L1
 - **Accès** : menu « Cockpit » (Gestion) pour la direction ; la direction arrive toujours sur l'accueil (L4-8). Le responsable d'équipe ouvre « Cockpit de l'équipe » depuis l'annuaire ; s'il tient plusieurs équipes, il les voit ensemble ou en choisit une.
 - **Export** `/api/cockpit/export` (`cockpit.consulter`, CSV ou Excel, journalisé) : une ligne par indicateur, avec la période et l'année précédente, puis les actions. Écart au plan : pas de permission d'export dédiée ; le cockpit ne contient que des totaux que la direction voit déjà.
 - **Écart au plan** : sans `rentabilite.consulter`, le plan montrait les honoraires sans coût ni marge ; aucun rôle n'a le cockpit sans cette permission, la tuile Finances est donc masquée dans ce cas.
+
+## 22.12.2026 — FMS lot 4, étape 4.3 : aide à l'affectation
+
+- **Classement** (L4-6) : les personnes qui maîtrisent la prestation (niveau 1 « En formation » ou plus ; jamais « Ne maîtrise pas »), collaborateurs actifs. Les membres de l'équipe du responsable du mandat d'abord ; puis le niveau ; puis les heures libres des 4 semaines à venir (une personne sans capacité, absente ou sans contrat, passe après les autres du même niveau) ; puis le nom. Sans prestation connue : les membres de l'équipe, par disponibilité. Six propositions au plus dans un formulaire.
+- **Disponibilité** : `app_disponibilite(personnes, du, au)` donne un seul nombre par personne, les heures libres (capacité − charge prévue des tâches), arrondies à l'heure, et si la personne a de la capacité. Jamais le détail ni le motif d'une absence. Ouverte à qui consulte les compétences (`competence.consulter`), module Cockpit ouvert ; sinon le classement reste, sans disponibilité.
+- **Calcul** : `app_capacite_calcul` est une copie du calcul de `app_capacite`, sans contrôle de visibilité, fermée à l'application (REVOKE). Faire appeler `app_capacite` par cette fonction la rendait dix fois plus lente sur une base fraîche ; les deux restent donc distinctes, et un test vérifie qu'elles donnent les mêmes heures. Toute modification du calcul se fait dans les deux.
+- **Trois endroits, rien d'automatique** (principe 7) :
+  - fiche du mandat, onglet Équipe : sous « Ajouter un membre », pour les prestations que nous réalisons, hors membres actuels ;
+  - fiche d'une tâche ouverte : sous la modification, pour la prestation de son étape de processus, sinon celles de son mandat, hors responsable actuel ;
+  - matrice des compétences : un lien « Disponibles » par prestation ouvre « Qui est disponible pour … ? », avec une équipe à mettre en tête.
+
+  « Proposer » ne fait que présélectionner la personne dans le formulaire ; l'utilisateur valide lui-même.

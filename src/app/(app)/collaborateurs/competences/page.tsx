@@ -110,6 +110,14 @@ export default async function PageCompetences({ searchParams }: Props) {
               {prestations.map((p) => (
                 <TableHead key={p.id} className="text-center text-xs">
                   {p.libelle}
+                  {/* FMS lot 4, étape 4.3 : qui est compétent et disponible pour cette prestation. */}
+                  <Link
+                    href={`/collaborateurs/competences/affectation?prestation=${p.id}`}
+                    className="mt-1 block font-normal underline-offset-2 hover:underline"
+                    aria-label={`Qui est disponible pour ${p.libelle} ?`}
+                  >
+                    Disponibles
+                  </Link>
                 </TableHead>
               ))}
             </TableRow>

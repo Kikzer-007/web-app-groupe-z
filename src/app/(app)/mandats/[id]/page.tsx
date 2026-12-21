@@ -1,4 +1,7 @@
 import type { Metadata } from "next";
+import { Propositions } from "@/components/affectation/propositions";
+import { PROPOSITIONS_MAX, type Candidat } from "@/lib/affectation/regles";
+import { equipeDe, proposerAffectation } from "@/lib/affectation/service";
 import { aCompleter } from "@/lib/mandats/portefeuille";
 import { Briefcase } from "lucide-react";
 import { CompletudeMandat } from "@/components/mandats/completude-mandat";
@@ -26,6 +29,7 @@ import { Textarea } from "@/components/ui/textarea";
 import type { StatutMandat } from "@/generated/prisma/enums";
 import { ENTITES_UI } from "@/lib/auth/libelles";
 import { exiger } from "@/lib/authz";
+import { transactionPour } from "@/lib/db";
 import { formaterDate, formaterDateHeure, nomCollaborateur } from "@/lib/format";
 import {
   champsModifies,
@@ -101,7 +105,11 @@ const LIBELLES_ONGLET: Record<Onglet, string> = {
 };
 
 const schemaParams = z.object({ id: z.uuid() });
-const schemaRecherche = z.object({ onglet: z.enum(ONGLETS).catch("apercu") });
+const schemaRecherche = z.object({
+  onglet: z.enum(ONGLETS).catch("apercu"),
+  /** FMS lot 4, étape 4.3 : personne présélectionnée par l'aide à l'affectation. */
+  propose: z.uuid().optional().catch(undefined),
+});
 /** Lancement d'un processus (onglet suivi) : modèle choisi, puis période. */
 const schemaLancer = z.object({
   lancer: z.uuid().optional().catch(undefined),
@@ -201,7 +209,7 @@ export default async function PageMandat({ params, searchParams }: Props) {
     notFound();
   }
   const recherche = await searchParams;
-  const { onglet } = schemaRecherche.parse(recherche);
+  const { onglet, propose } = schemaRecherche.parse(recherche);
   const { message, erreur } = lireRetours(recherche);
 
   const a = (p: Parameters<typeof utilisateur.permissions.includes>[0]) =>
@@ -229,6 +237,24 @@ export default async function PageMandat({ params, searchParams }: Props) {
     onglet === "historique" ? chargerHistoriqueMandat(db, mandat.id) : [],
   ]);
   const suivi = onglet === "suivi" ? await chargerSuiviMandat(db, mandat.id) : null;
+  // FMS lot 4, étape 4.3 : aide à l'affectation (prestations réalisées par nous, équipe du responsable).
+  const membresActuels = mandat.membres.map((m) => m.utilisateurId);
+  const prestationsNous = mandat.prestations
+    .filter((p) => p.realisePar === "nous")
+    .map((p) => p.prestationId);
+  const propositions =
+    onglet === "equipe" && peutAttribuer && collaborateurs.length > 0
+      ? await transactionPour(utilisateur.contexte, async (tx) =>
+          proposerAffectation(tx, {
+            prestationIds: prestationsNous,
+            equipeId: await equipeDe(tx, responsable?.utilisateurId),
+            parmi: collaborateurs.map((c) => c.id),
+            exclure: membresActuels,
+            aujourdhui: aujourdhuiUtc(),
+            limite: PROPOSITIONS_MAX,
+          }),
+        )
+      : [];
   // FMS lot 2, étape 2.3 : miroir de app_processus_lancable.
   const peutLancer =
     a("processus.lancer") && !termine && mandat.statut !== "suspendu" && (estMembre || tout);
@@ -370,7 +396,14 @@ export default async function PageMandat({ params, searchParams }: Props) {
         <Prestations mandat={mandat} peutModifier={peutModifier} catalogue={prestations} />
       ) : null}
       {onglet === "equipe" ? (
-        <Equipe mandat={mandat} peutAttribuer={peutAttribuer} collaborateurs={collaborateurs} />
+        <Equipe
+          mandat={mandat}
+          peutAttribuer={peutAttribuer}
+          collaborateurs={collaborateurs}
+          propositions={propositions}
+          sansPrestation={prestationsNous.length === 0}
+          propose={propose}
+        />
       ) : null}
       {processus ? (
         <ProcessusMandat
@@ -867,10 +900,16 @@ function Equipe({
   mandat,
   peutAttribuer,
   collaborateurs,
+  propositions,
+  sansPrestation,
+  propose,
 }: {
   mandat: FicheMandat;
   peutAttribuer: boolean;
   collaborateurs: readonly { id: string; prenom: string; nom: string }[];
+  propositions: readonly Candidat[];
+  sansPrestation: boolean;
+  propose: string | undefined;
 }) {
   const membres = new Set(mandat.membres.map((m) => m.utilisateurId));
   const ajoutables = collaborateurs.filter((c) => !membres.has(c.id));
@@ -942,9 +981,14 @@ function Equipe({
                 <input type="hidden" name="mandatId" value={mandat.id} />
                 <Champ id="nouveau-membre" libelle="Ajouter un membre">
                   <NativeSelect
+                    // Remonté quand « Proposer » change la présélection (navigation sur la même page).
+                    key={propose ?? "aucun"}
                     id="nouveau-membre"
                     name="utilisateurId"
                     className="w-full"
+                    defaultValue={
+                      propose && ajoutables.some((c) => c.id === propose) ? propose : undefined
+                    }
                     required
                   >
                     {ajoutables.map((c) => (
@@ -967,6 +1011,14 @@ function Equipe({
                   </NativeSelect>
                 </Champ>
                 <Button type="submit">Ajouter</Button>
+                <Propositions
+                  id="propositions-membre"
+                  candidats={propositions}
+                  sansPrestation={sansPrestation}
+                  lien={(uid) =>
+                    `/mandats/${mandat.id}?onglet=equipe&propose=${uid}#nouveau-membre`
+                  }
+                />
               </form>
             ) : null}
             <form

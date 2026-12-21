@@ -16,7 +16,11 @@ import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select"
 import { Textarea } from "@/components/ui/textarea";
 import type { TacheStatut } from "@/generated/prisma/enums";
 import { ENTITES_UI } from "@/lib/auth/libelles";
+import { Propositions } from "@/components/affectation/propositions";
+import { PROPOSITIONS_MAX } from "@/lib/affectation/regles";
+import { contexteTache, proposerAffectation } from "@/lib/affectation/service";
 import { exiger } from "@/lib/authz";
+import { transactionPour } from "@/lib/db";
 import { formaterDate, formaterDateHeure, nomCollaborateur } from "@/lib/format";
 import {
   aujourdhuiUtc,
@@ -119,7 +123,9 @@ export default async function PageTache({ params, searchParams }: Props) {
   if (!tache) {
     notFound();
   }
-  const { message, erreur } = lireRetours(await searchParams);
+  const recherche = await searchParams;
+  const { message, erreur } = lireRetours(recherche);
+  const propose = z.uuid().safeParse(recherche["propose"]).data;
   const close = estClose(tache.statut);
   const [collaborateurs, possibles] = await Promise.all([
     chargerCollaborateurs(db),
@@ -139,6 +145,23 @@ export default async function PageTache({ params, searchParams }: Props) {
     tache.responsable && !collaborateurs.some((c) => c.id === tache.responsableId)
       ? [tache.responsable, ...collaborateurs]
       : collaborateurs;
+
+  // FMS lot 4, étape 4.3 : aide à la réassignation (prestation, équipe du responsable du mandat).
+  const affectation = close
+    ? null
+    : await transactionPour(utilisateur.contexte, async (tx) => {
+        const ctx = await contexteTache(tx, tache);
+        return {
+          sansPrestation: ctx.prestationIds.length === 0,
+          candidats: await proposerAffectation(tx, {
+            ...ctx,
+            parmi: responsables.map((c) => c.id),
+            exclure: [tache.responsableId],
+            aujourdhui: aujourdhuiUtc(),
+            limite: PROPOSITIONS_MAX,
+          }),
+        };
+      });
 
   const maintenant = new Date();
   const aujourdhui = aujourdhuiUtc(maintenant);
@@ -391,9 +414,15 @@ export default async function PageTache({ params, searchParams }: Props) {
                 </Champ>
                 <Champ id="modif-responsable" libelle="Responsable">
                   <NativeSelect
+                    // Remonté quand « Proposer » change la présélection (navigation sur la même page).
+                    key={propose ?? "aucun"}
                     id="modif-responsable"
                     name="responsableId"
-                    defaultValue={tache.responsableId}
+                    defaultValue={
+                      propose && responsables.some((c) => c.id === propose)
+                        ? propose
+                        : tache.responsableId
+                    }
                     className="w-full"
                   >
                     {responsables.map((c) => (
@@ -468,6 +497,17 @@ export default async function PageTache({ params, searchParams }: Props) {
                   <Button type="submit">Enregistrer</Button>
                 </div>
               </form>
+              {affectation ? (
+                <div className="mt-4">
+                  <Propositions
+                    id="propositions-responsable"
+                    titre="Propositions de responsable"
+                    candidats={affectation.candidats}
+                    sansPrestation={affectation.sansPrestation}
+                    lien={(uid) => `${chemin}?propose=${uid}#modif-responsable`}
+                  />
+                </div>
+              ) : null}
             </CardContent>
           </Card>
         </div>

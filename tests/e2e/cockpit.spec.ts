@@ -188,3 +188,55 @@ test("un responsable d'équipe voit le cockpit de son équipe, sans finances ; l
   await attendreAccueil(page, "Bastien");
   expect((await page.request.get("/cockpit")).url()).toMatch(/acces-refuse/);
 });
+
+test("l'aide à l'affectation propose sans décider : matrice, équipe d'un mandat, tâche", async ({
+  page,
+}) => {
+  await seConnecter(page, "direction@groupe-z.test");
+  await attendreAccueil(page, "Dominique");
+
+  // Depuis la matrice des compétences : une colonne ouvre le classement.
+  await page.goto("/collaborateurs/competences?entite=fiduciaire");
+  await page
+    .getByRole("link", { name: /^Qui est disponible pour / })
+    .first()
+    .click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(/^Qui est disponible pour /);
+  await expect(page.getByRole("heading", { name: "Personnes compétentes" })).toBeVisible();
+  await expect(
+    page.getByText(/h libres sur 4 semaines|Complet sur 4 semaines/).first(),
+  ).toBeVisible();
+  await accessible(page);
+
+  // Équipe d'un mandat : « Proposer » remplit le formulaire, rien n'est ajouté.
+  await page.goto("/mandats?vue=tous&q=Geisendorf");
+  await page.getByRole("link", { name: "Geisendorf et Funk SA" }).first().click();
+  await page.waitForURL(/\/mandats\/[0-9a-f-]{36}/);
+  await page.getByRole("link", { name: /^Équipe/ }).click();
+  const propositions = page.getByRole("region", { name: "Propositions" });
+  await expect(propositions).toBeVisible();
+  const membres = await page
+    .getByRole("table", { name: "Équipe du mandat" })
+    .getByRole("row")
+    .count();
+  const proposer = propositions.getByRole("link", { name: /^Proposer / }).first();
+  const nom = ((await proposer.getAttribute("aria-label")) ?? "").replace(/^Proposer /, "");
+  await proposer.click();
+  await expect(page).toHaveURL(/propose=/);
+  await expect(page.locator("#nouveau-membre option:checked")).toHaveText(
+    new RegExp(nom.split(" ").reverse().join(" ")),
+  );
+  await expect(page.getByRole("table", { name: "Équipe du mandat" }).getByRole("row")).toHaveCount(
+    membres,
+  );
+  await accessible(page);
+
+  // Fiche d'une tâche ouverte : propositions de responsable.
+  await page.context().clearCookies();
+  await seConnecter(page, "backoffice@groupe-z.test");
+  await attendreAccueil(page, "Bastien");
+  await page.goto("/taches");
+  await page.getByRole("link", { name: "Bouclement à préparer (exemple 1)" }).first().click();
+  await expect(page.getByRole("heading", { name: "Propositions de responsable" })).toBeVisible();
+  await accessible(page);
+});
