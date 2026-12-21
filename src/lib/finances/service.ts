@@ -1,9 +1,19 @@
 import "server-only";
 import type { UtilisateurConnecte } from "@/lib/auth/session";
-import { transactionPour, type DbContextuel, type DbTransaction } from "@/lib/db";
+import {
+  transactionPour,
+  type ContexteAcces,
+  type DbContextuel,
+  type DbTransaction,
+} from "@/lib/db";
 import {
   bornesAnnee,
   indicateurs,
+  seuilsFranchis,
+  SEUILS_BUDGET,
+  titreTacheDepassement,
+  type CodeSeuil,
+  type Seuils,
   totalBudget,
   type FiltresBudgets,
   type FiltresHonoraires,
@@ -425,12 +435,13 @@ export async function sommesRentabilite(
 
 /** Rentabilité d'un mandat sur une année, avec son budget. null : rien à montrer. */
 export async function chargerRentabiliteMandat(tx: DbTransaction, mandatId: string, annee: number) {
-  const [sommes, budget] = await Promise.all([
+  const [sommes, budget, seuils] = await Promise.all([
     sommesRentabilite(tx, [mandatId], annee),
     tx.budgetMandat.findMany({
       where: { mandatId, annee },
       select: { minutes: true, montant: true },
     }),
+    chargerSeuils(tx),
   ]);
   const s = sommes.get(mandatId);
   if (!s) return null;
@@ -439,7 +450,7 @@ export async function chargerRentabiliteMandat(tx: DbTransaction, mandatId: stri
     minutes: budget.some((l) => l.minutes !== null) ? totalB.minutes : null,
     montant: budget.some((l) => l.montant !== null) ? totalB.montant : null,
   };
-  return { sommes: s, budget: b, indicateurs: indicateurs(s, b) };
+  return { sommes: s, budget: b, indicateurs: indicateurs(s, b, seuils), seuils };
 }
 export type RentabiliteMandat = NonNullable<Awaited<ReturnType<typeof chargerRentabiliteMandat>>>;
 
@@ -482,11 +493,14 @@ export async function chargerPortefeuille(
     orderBy: { numero: "asc" },
     take: plafond,
   });
-  const sommes = await sommesRentabilite(
-    tx,
-    mandats.map((m) => m.id),
-    filtres.annee,
-  );
+  const [sommes, seuils] = await Promise.all([
+    sommesRentabilite(
+      tx,
+      mandats.map((m) => m.id),
+      filtres.annee,
+    ),
+    chargerSeuils(tx),
+  ]);
   const lignes = mandats.flatMap((m) => {
     const s = sommes.get(m.id);
     if (!s) return [];
@@ -495,7 +509,7 @@ export async function chargerPortefeuille(
       minutes: m.budgets.some((l) => l.minutes !== null) ? t.minutes : null,
       montant: m.budgets.some((l) => l.montant !== null) ? t.montant : null,
     };
-    const ind = indicateurs(s, budget);
+    const ind = indicateurs(s, budget, seuils);
     return [{ mandat: m, budget, sommes: s, indicateurs: ind }];
   });
   return filtres.depassement
@@ -505,3 +519,246 @@ export async function chargerPortefeuille(
     : lignes;
 }
 export type LigneRentabilite = Awaited<ReturnType<typeof chargerPortefeuille>>[number];
+
+// ---------------------------------------------------------------------------
+// Dépassements (étape 3.4 ; § 7, L3-5). Seuils réglés par la direction ;
+// le cron quotidien note chaque seuil franchi (une fois par mandat, année et
+// seuil) et crée alors une tâche au responsable du mandat.
+
+export const ACTEUR_DEPASSEMENTS = "depassements";
+
+export type ReglageSeuils = Seuils & { taches: Record<CodeSeuil, boolean> };
+
+export async function chargerReglageSeuils(tx: DbTransaction): Promise<ReglageSeuils> {
+  const lignes = await tx.seuilBudget.findMany();
+  const de = (code: CodeSeuil) => lignes.find((l) => l.code === code);
+  return {
+    avertissement: (de("avertissement")?.pourcent ?? SEUILS_BUDGET.avertissement * 100) / 100,
+    depassement: (de("depassement")?.pourcent ?? SEUILS_BUDGET.depassement * 100) / 100,
+    taches: {
+      avertissement: de("avertissement")?.creerTache ?? true,
+      depassement: de("depassement")?.creerTache ?? true,
+    },
+  };
+}
+
+export async function chargerSeuils(tx: DbTransaction): Promise<Seuils> {
+  const r = await chargerReglageSeuils(tx);
+  return { avertissement: r.avertissement, depassement: r.depassement };
+}
+
+/**
+ * Règle les deux seuils (en %). La base garde l'avertissement sous le
+ * dépassement à chaque écriture : on écrit d'abord celui qui ne croise pas
+ * l'autre.
+ */
+export async function enregistrerSeuils(
+  tx: DbTransaction,
+  s: {
+    avertissement: number;
+    depassement: number;
+    tacheAvertissement: boolean;
+    tacheDepassement: boolean;
+  },
+): Promise<void> {
+  const ecrire = async (code: CodeSeuil, pourcent: number, creerTache: boolean) => {
+    const { count } = await tx.seuilBudget.updateMany({
+      where: { code },
+      data: { pourcent, creerTache },
+    });
+    if (count === 0) throw new Error("introuvable");
+  };
+  const actuel = await chargerReglageSeuils(tx);
+  const depassementMonte = s.depassement >= Math.round(actuel.depassement * 100);
+  if (depassementMonte) {
+    await ecrire("depassement", s.depassement, s.tacheDepassement);
+    await ecrire("avertissement", s.avertissement, s.tacheAvertissement);
+  } else {
+    await ecrire("avertissement", s.avertissement, s.tacheAvertissement);
+    await ecrire("depassement", s.depassement, s.tacheDepassement);
+  }
+}
+
+export function messageSeuils(erreur: unknown): string {
+  const texte = erreur instanceof Error ? erreur.message : String(erreur);
+  if (texte.includes("L'avertissement doit rester sous le dépassement.")) {
+    return "L'avertissement doit rester sous le dépassement.";
+  }
+  if (/row-level security|42501|introuvable/i.test(texte)) {
+    return "Modification refusée : seule la direction règle les seuils.";
+  }
+  return "L'enregistrement a échoué.";
+}
+
+export type BilanDepassements = {
+  mandats: number;
+  alertes: number;
+  taches: number;
+  erreurs: string[];
+};
+
+/**
+ * Passe quotidienne (cron) : mandats non terminés budgétés pour l'année ;
+ * chaque seuil franchi et pas encore noté crée son alerte et, si le réglage
+ * le demande, une tâche au responsable. Idempotent : on peut relancer.
+ */
+export async function verifierDepassements(
+  options: { requete?: ContexteAcces["requete"]; aujourdhui?: Date } = {},
+): Promise<BilanDepassements> {
+  const contexte: ContexteAcces = {
+    type: "systeme",
+    libelle: ACTEUR_DEPASSEMENTS,
+    requete: options.requete,
+  };
+  const aujourdhui = options.aujourdhui ?? new Date();
+  const annee = aujourdhui.getUTCFullYear();
+  const bilan: BilanDepassements = { mandats: 0, alertes: 0, taches: 0, erreurs: [] };
+  const lignes = await transactionPour(contexte, (tx) => mandatsAVerifier(tx, annee));
+  bilan.mandats = lignes.length;
+  const echeance = new Date(
+    Date.UTC(aujourdhui.getUTCFullYear(), aujourdhui.getUTCMonth(), aujourdhui.getUTCDate() + 7),
+  );
+  for (const l of lignes) {
+    const nouveaux = l.franchis.filter((f) => !l.dejaNotes.has(f.seuil));
+    if (nouveaux.length === 0) continue;
+    try {
+      await transactionPour(contexte, async (tx) => {
+        for (const f of nouveaux) {
+          const alerte = await tx.alerteBudget.create({
+            data: {
+              mandatId: l.id,
+              annee,
+              seuil: f.seuil,
+              mesure: f.mesure,
+              part: f.part.toFixed(3),
+            },
+            select: { id: true },
+          });
+          bilan.alertes++;
+          if (l.reglage.taches[f.seuil] && l.responsableId) {
+            await tx.tache.create({
+              data: {
+                clientId: l.clientId,
+                entiteId: l.entiteId,
+                mandatId: l.id,
+                alerteBudgetId: alerte.id,
+                titre: titreTacheDepassement(l.numero, annee, f.seuil, l.reglage),
+                description: `${f.mesure === "heures" ? "Heures validées" : "Valeur du temps"} : ${Math.round(f.part * 100)} % du budget ${annee}. Vérifiez le budget, la facturation ou l'avancement du mandat.`,
+                echeance,
+                priorite: f.seuil === "depassement" ? "haute" : "normale",
+                responsableId: l.responsableId,
+              },
+            });
+            bilan.taches++;
+          }
+        }
+      });
+    } catch (e) {
+      bilan.erreurs.push(
+        `${l.numero} : ${e instanceof Error ? e.message.split("\n").at(-1) : String(e)}`,
+      );
+    }
+  }
+  return bilan;
+}
+
+async function mandatsAVerifier(tx: DbTransaction, annee: number) {
+  const reglage = await chargerReglageSeuils(tx);
+  const mandats = await tx.mandat.findMany({
+    where: { statut: { not: "termine" }, budgets: { some: { annee } } },
+    select: {
+      id: true,
+      numero: true,
+      clientId: true,
+      entiteId: true,
+      membres: { where: { role: "responsable" }, select: { utilisateurId: true } },
+      budgets: { where: { annee }, select: { minutes: true, montant: true } },
+      alertesBudget: { where: { annee }, select: { seuil: true } },
+    },
+    orderBy: { numero: "asc" },
+  });
+  const sommes = await sommesRentabilite(
+    tx,
+    mandats.map((m) => m.id),
+    annee,
+  );
+  return mandats.flatMap((m) => {
+    const s = sommes.get(m.id);
+    if (!s) return [];
+    const t = totalBudget(m.budgets);
+    const ind = indicateurs(
+      s,
+      {
+        minutes: m.budgets.some((b) => b.minutes !== null) ? t.minutes : null,
+        montant: m.budgets.some((b) => b.montant !== null) ? t.montant : null,
+      },
+      reglage,
+    );
+    return [
+      {
+        id: m.id,
+        numero: m.numero,
+        clientId: m.clientId,
+        entiteId: m.entiteId,
+        responsableId: m.membres[0]?.utilisateurId ?? null,
+        franchis: seuilsFranchis(ind, reglage),
+        dejaNotes: new Set(m.alertesBudget.map((a) => a.seuil)),
+        reglage,
+      },
+    ];
+  });
+}
+
+/** Seuil le plus haut franchi par mandat pour l'année (pastilles), sous RLS. */
+export async function chargerAlertesMandats(
+  tx: DbTransaction,
+  mandatIds: readonly string[],
+  annee: number,
+): Promise<Map<string, CodeSeuil>> {
+  if (mandatIds.length === 0) return new Map();
+  const alertes = await tx.alerteBudget.findMany({
+    where: { mandatId: { in: [...mandatIds] }, annee },
+    select: { mandatId: true, seuil: true },
+  });
+  const plus = new Map<string, CodeSeuil>();
+  for (const a of alertes) {
+    if (a.seuil === "depassement" || !plus.has(a.mandatId)) {
+      plus.set(a.mandatId, a.seuil as CodeSeuil);
+    }
+  }
+  return plus;
+}
+
+/** Accueil : mes mandats (comme responsable) au-delà d'un seuil cette année. */
+export async function chargerMesDepassements(
+  tx: DbTransaction,
+  utilisateurId: string,
+  annee: number,
+) {
+  const alertes = await tx.alerteBudget.findMany({
+    where: {
+      annee,
+      mandat: {
+        statut: { not: "termine" },
+        membres: { some: { utilisateurId, role: "responsable" } },
+      },
+    },
+    select: {
+      seuil: true,
+      mesure: true,
+      part: true,
+      atteinteLe: true,
+      mandat: { select: { id: true, numero: true, client: { select: { nom: true } } } },
+    },
+    orderBy: { atteinteLe: "desc" },
+  });
+  const parMandat = new Map<string, (typeof alertes)[number]>();
+  for (const a of alertes) {
+    const deja = parMandat.get(a.mandat.id);
+    if (!deja || (a.seuil === "depassement" && deja.seuil !== "depassement")) {
+      parMandat.set(a.mandat.id, a);
+    }
+  }
+  return [...parMandat.values()];
+}
+export type MesDepassements = Awaited<ReturnType<typeof chargerMesDepassements>>;

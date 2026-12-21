@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   heuresEnTexte,
   indicateurs,
+  libelleEtat,
   lireAnnee,
   lireFiltresRentabilite,
   pourcent,
@@ -13,6 +14,9 @@ import {
   schemaCopieBudget,
   schemaHonoraire,
   schemaLigneBudget,
+  schemaSeuils,
+  seuilsFranchis,
+  titreTacheDepassement,
   tarifRetenu,
   totalBudget,
   totalHonoraires,
@@ -197,5 +201,45 @@ describe("finances : saisie des budgets (FMS lot 3, étape 3.0)", () => {
       lireFiltresRentabilite(new URLSearchParams("annee=2025&depassement=1"), AUJOURDHUI),
     ).toEqual({ annee: 2025, depassement: true });
     expect(lireFiltresRentabilite({ depassement: "on" }, AUJOURDHUI)).toEqual({ annee: 2026 });
+  });
+
+  it("dépassements : seuils franchis, libellés et réglage", () => {
+    expect(seuilsFranchis({ consommationHeures: 0.79, consommationMontant: null })).toEqual([]);
+    expect(seuilsFranchis({ consommationHeures: 0.8, consommationMontant: 0.5 })).toEqual([
+      { seuil: "avertissement", mesure: "heures", part: 0.8 },
+    ]);
+    expect(seuilsFranchis({ consommationHeures: 0.9, consommationMontant: 1.1 })).toEqual([
+      { seuil: "avertissement", mesure: "montant", part: 1.1 },
+      { seuil: "depassement", mesure: "montant", part: 1.1 },
+    ]);
+    expect(
+      seuilsFranchis(
+        { consommationHeures: 0.85, consommationMontant: null },
+        { avertissement: 0.9, depassement: 1.2 },
+      ),
+    ).toEqual([]);
+    expect(seuilsFranchis({ consommationHeures: null, consommationMontant: null })).toEqual([]);
+    expect(libelleEtat("avertissement", { avertissement: 0.9, depassement: 1.2 })).toBe(
+      "90 % atteints",
+    );
+    expect(libelleEtat("depasse")).toBe("Dépassé");
+    expect(titreTacheDepassement("M-000012", 2026, "avertissement")).toBe(
+      "Budget 2026 à 80 % : mandat M-000012",
+    );
+    expect(titreTacheDepassement("M-000012", 2026, "depassement")).toBe(
+      "Budget 2026 dépassé : mandat M-000012",
+    );
+    expect(
+      schemaSeuils.parse({ avertissement: "80", depassement: "100", tacheAvertissement: "on" }),
+    ).toEqual({
+      avertissement: 80,
+      depassement: 100,
+      tacheAvertissement: true,
+      tacheDepassement: false,
+    });
+    expect(schemaSeuils.safeParse({ avertissement: "100", depassement: "100" }).success).toBe(
+      false,
+    );
+    expect(schemaSeuils.safeParse({ avertissement: "0", depassement: "100" }).success).toBe(false);
   });
 });

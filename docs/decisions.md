@@ -705,3 +705,14 @@ Réponses du 15.12.2026 aux questions sur la saisie des prestations réelles (L1
 - **Écrans** : carte **Rentabilité** en tête de l'onglet Finances (responsable et direction ; jauges ; alertes heures soumises, sans tarif, sans coût) ; page **Finances internes → Rentabilité** (direction, page d'arrivée du menu) : un mandat par ligne, totaux, filtres année, entité, « à 80 % du budget ou plus » ; export CSV et Excel.
 - **Reste pour plus tard** (noté au plan § 5.4) : période libre, regroupements par prestation / responsable / client, détail traçable des saisies valorisées.
 - **Seed** : coûts horaires complets fictifs pour les membres des mandats (sauf un, pour montrer l'alerte « sans coût ») et 952 h validées sur les mandats budgétés (50 % à 120 % du budget), plus quelques heures soumises. Les heures sont insérées dans une transaction qui porte le contexte du seed : posé hors transaction, il se perd d'une connexion à l'autre et les règles de saisie s'appliquent.
+
+## 21.12.2026 — FMS lot 3, étape 3.4 : dépassements de budget
+
+- **Seuils administrables** (L3-5) : table `seuil_budget`, deux lignes, avertissement (80 %) et dépassement (100 %), chacune avec « créer une tâche ». Réglés par la direction (nouvelle permission `finances.parametrer`, section « Seuils de dépassement » de la page Rentabilité ; les autres voient les valeurs). La base refuse un avertissement égal ou supérieur au dépassement et journalise chaque réglage. Pastilles, jauges, filtre et export suivent les seuils réglés.
+- **Détection quotidienne** : cron `/api/cron/depassements` (chaque matin, 4 h 45 UTC, contexte système). Mandats non terminés budgétés pour l'année en cours ; un seuil est franchi quand les heures validées **ou** la valeur du temps atteignent le seuil du budget (la mesure la plus consommée est retenue).
+- **Une seule fois** par mandat, année et seuil : table `alerte_budget` (clé unique), écrite par le cron seul ; la tâche au responsable (avertissement : priorité normale ; dépassement : haute ; échéance à 7 jours) porte son alerte comme origine (`tache.alerte_budget_id`). Le cron se relance sans doublon. Un seuil relevé plus tard ne recrée pas de tâche pour une alerte déjà notée ; une alerte n'est jamais retirée si le budget est augmenté (elle reste un fait daté).
+- **Qui voit** : les alertes se lisent comme les budgets (responsable du mandat, direction ; module Finances ouvert).
+- **Écrans** : pastille « Budget à surveiller » / « Budget dépassé » dans le portefeuille des mandats ; carte d'accueil **Mes mandats en dépassement** pour le responsable (rien s'il n'y en a pas).
+- **nLPD** : les alertes du client sont exportées, comptées et effacées avec ses mandats.
+- **Seed** : pas d'alerte écrite par le seed ; le cron les note au premier passage (l'e2e l'appelle).
+- `app_rentabilite_mandats` accepte désormais le contexte interne (cron), avec coût interne complet.

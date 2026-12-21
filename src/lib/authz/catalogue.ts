@@ -243,6 +243,7 @@ export const CATALOGUE_PERMISSIONS: Readonly<
     "Voir budgets, coût interne et marge de tous les mandats",
     { sensible: true },
   ),
+  "finances.parametrer": p("finances", "modifier", "Régler les seuils de dépassement des budgets"),
   "honoraire.saisir": p(
     "finances",
     "creer",
