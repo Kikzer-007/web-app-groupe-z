@@ -83,12 +83,22 @@ describe("schemaChangementStatut", () => {
     expect(schemaChangementStatut.safeParse({ opportuniteId: id, statut: "perdue" }).success).toBe(
       false,
     );
+    // Étape 5.4 : le motif vient du référentiel ; le texte n'est qu'une précision.
+    expect(
+      schemaChangementStatut.safeParse({
+        opportuniteId: id,
+        statut: "perdue",
+        motifPerte: "Trop cher",
+      }).success,
+    ).toBe(false);
     const perdue = schemaChangementStatut.parse({
       opportuniteId: id,
       statut: "perdue",
+      motifPerteId: id,
       motifPerte: "Trop cher",
     });
     expect(perdue.ajouterService).toBe(false);
+    expect(perdue.motifPerteId).toBe(id);
     const signee = schemaChangementStatut.parse({
       opportuniteId: id,
       statut: "signee",

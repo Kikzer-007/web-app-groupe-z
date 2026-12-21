@@ -77,6 +77,8 @@ model Entite {
   controles               Controle[]
   categoriesDemande       CategorieDemande[]
   prospects               Prospect[]
+  etapesPipeline          EtapePipeline[]
+  offres                  Offre[]
   demandesClient          DemandeClient[]
 
   @@map("entite")
@@ -316,6 +318,8 @@ model Utilisateur {
   demandesCreees             DemandeClient[]         @relation("DemandeCreePar")
   prospectsResponsable       Prospect[]              @relation("ProspectResponsable")
   prospectsCrees             Prospect[]              @relation("ProspectCreePar")
+  offresResponsable          Offre[]                 @relation("OffreResponsable")
+  offresCreees               Offre[]                 @relation("OffreCreePar")
   anomaliesTraitees          Anomalie[]              @relation("AnomalieTraiteePar")
 
   @@map("utilisateur")
@@ -1137,7 +1141,9 @@ model Opportunite {
   responsableId   String             @map("responsable_id")
   montantEstime   Decimal?           @map("montant_estime") @db.Decimal(12, 2)
   echeanceSuivi   DateTime?          @map("echeance_suivi") @db.Date
+  /// Précision libre du motif de perte ; le motif lui-même vient du référentiel (étape 5.4).
   motifPerte      String?            @map("motif_perte")
+  motifPerteId    String?            @map("motif_perte_id")
   notes           String?
   changeStatutLe  DateTime           @default(now()) @map("change_statut_le")
   createdAt       DateTime           @default(now()) @map("created_at")
@@ -1149,6 +1155,8 @@ model Opportunite {
   declenchement DeclenchementRegle? @relation(fields: [declenchementId], references: [id], onDelete: SetNull)
   recommandePar Utilisateur?        @relation("OpportuniteRecommandePar", fields: [recommandeParId], references: [id], onDelete: SetNull)
   responsable   Utilisateur         @relation("OpportuniteResponsable", fields: [responsableId], references: [id], onDelete: Restrict)
+  motifPerteRef MotifPerte?         @relation(fields: [motifPerteId], references: [id], onDelete: Restrict)
+  offres        Offre[]
 
   @@index([entiteId, statut])
   @@index([clientId])
@@ -1161,6 +1169,112 @@ model Opportunite {
 // ---------------------------------------------------------------------------
 // Prospects (FMS lot 5, étape 5.3)
 // ---------------------------------------------------------------------------
+
+/// Offre chiffrée (FMS lot 5, étape 5.4 ; D8).
+enum StatutOffre {
+  brouillon
+  envoyee
+  acceptee
+  refusee
+  expiree
+}
+
+/// Étape du pipeline par entité (étape 5.4) : les cinq codes restent (D14),
+/// leur libellé et leur probabilité se paramètrent (`crm.parametrer`).
+model EtapePipeline {
+  id          String            @id @default(uuid(7))
+  entiteId    String            @map("entite_id")
+  statut      OpportuniteStatut
+  libelle     String
+  /// Probabilité de signature, en %, pour le montant pondéré.
+  probabilite Int
+  createdAt   DateTime          @default(now()) @map("created_at")
+  updatedAt   DateTime          @updatedAt @map("updated_at")
+
+  entite Entite @relation(fields: [entiteId], references: [id], onDelete: Cascade)
+
+  @@unique([entiteId, statut])
+  @@map("etape_pipeline")
+}
+
+/// Motif de perte d'une opportunité ou de refus d'une offre (référentiel, étape 5.4).
+model MotifPerte {
+  id        String   @id @default(uuid(7))
+  code      String   @unique
+  libelle   String   @unique
+  ordre     Int      @default(0)
+  actif     Boolean  @default(true)
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  opportunites Opportunite[]
+  offres       Offre[]
+
+  @@map("motif_perte")
+}
+
+/// Offre chiffrée d'une opportunité (étape 5.4) : numéro O-AAAA-0001 attribué
+/// par la base, lignes de prestations, total calculé par la base.
+model Offre {
+  id            String      @id @default(uuid(7))
+  numero        String      @unique @default(dbgenerated("app_prochain_numero_offre()"))
+  opportuniteId String      @map("opportunite_id")
+  /// L'entité de l'opportunité, recopiée par la base.
+  entiteId      String      @map("entite_id")
+  responsableId String      @map("responsable_id")
+  statut        StatutOffre @default(brouillon)
+  dateOffre     DateTime    @default(dbgenerated("CURRENT_DATE")) @map("date_offre") @db.Date
+  valableJusqua DateTime    @map("valable_jusqua") @db.Date
+  envoyeeLe     DateTime?   @map("envoyee_le") @db.Date
+  relanceLe     DateTime?   @map("relance_le") @db.Date
+  reponduLe     DateTime?   @map("repondu_le") @db.Date
+  motifRefusId  String?     @map("motif_refus_id")
+  motifRefus    String?     @map("motif_refus")
+  /// Texte d'introduction imprimé sur l'offre.
+  introduction  String?
+  /// Total des lignes, tenu par la base.
+  montantTotal  Decimal     @default(0) @map("montant_total") @db.Decimal(14, 2)
+  /// Mandat préparé depuis l'offre acceptée (fiduciaire).
+  mandatId      String?     @map("mandat_id")
+  creeParId     String?     @map("cree_par_id")
+  createdAt     DateTime    @default(now()) @map("created_at")
+  updatedAt     DateTime    @updatedAt @map("updated_at")
+
+  opportunite   Opportunite  @relation(fields: [opportuniteId], references: [id], onDelete: Cascade)
+  entite        Entite       @relation(fields: [entiteId], references: [id], onDelete: Restrict)
+  responsable   Utilisateur  @relation("OffreResponsable", fields: [responsableId], references: [id], onDelete: Restrict)
+  creePar       Utilisateur? @relation("OffreCreePar", fields: [creeParId], references: [id], onDelete: SetNull)
+  motifRefusRef MotifPerte?  @relation(fields: [motifRefusId], references: [id], onDelete: Restrict)
+  mandat        Mandat?      @relation(fields: [mandatId], references: [id], onDelete: SetNull)
+  lignes        OffreLigne[]
+
+  @@index([entiteId, statut])
+  @@index([opportuniteId])
+  @@index([responsableId, statut])
+  @@map("offre")
+}
+
+/// Ligne d'une offre : prestation (facultative), quantité, unité, prix ; montant calculé par la base.
+model OffreLigne {
+  id           String          @id @default(uuid(7))
+  offreId      String          @map("offre_id")
+  ordre        Int             @default(0)
+  prestationId String?         @map("prestation_id")
+  libelle      String
+  quantite     Decimal         @db.Decimal(10, 2)
+  unite        UnitePrestation @default(forfait)
+  prixUnitaire Decimal         @map("prix_unitaire") @db.Decimal(12, 2)
+  montant      Decimal         @default(0) @db.Decimal(14, 2)
+  remarque     String?
+  createdAt    DateTime        @default(now()) @map("created_at")
+  updatedAt    DateTime        @updatedAt @map("updated_at")
+
+  offre      Offre       @relation(fields: [offreId], references: [id], onDelete: Cascade)
+  prestation Prestation? @relation(fields: [prestationId], references: [id], onDelete: Restrict)
+
+  @@index([offreId, ordre])
+  @@map("offre_ligne")
+}
 
 enum StatutProspect {
   nouveau
@@ -1862,6 +1976,7 @@ model Prestation {
   honoraires        Honoraire[]
   checklists        ChecklistModele[]
   controles         Controle[]              @relation("ControlePrestation")
+  lignesOffre       OffreLigne[]
 
   @@index([entiteId, actif, ordre])
   @@map("prestation")
@@ -2129,6 +2244,7 @@ model Mandat {
   alertesBudget  AlerteBudget[]
   controles      Controle[]
   demandesClient DemandeClient[]
+  offres         Offre[]
 
   @@index([clientId])
   @@index([entiteId, statut])

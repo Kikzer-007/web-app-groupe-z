@@ -2,17 +2,17 @@
 
 import Link from "next/link";
 import { useId, useState, useSyncExternalStore, useTransition, type DragEvent } from "react";
-import { PencilLine, Share2, Workflow } from "lucide-react";
+import { FileText, PencilLine, Share2, Workflow } from "lucide-react";
 import type { OpportuniteStatut } from "@/generated/prisma/enums";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { ENTITES_UI } from "@/lib/auth/libelles";
 import { formaterMontant } from "@/lib/format";
 import {
   LIBELLES_ORIGINE,
-  LIBELLES_STATUT_OPPORTUNITE,
   transitionsCarte,
   type CarteOpportunite,
 } from "@/lib/opportunites/regles";
@@ -33,20 +33,31 @@ const total = (cartes: readonly CarteOpportunite[]) =>
 
 type Action = (formData: FormData) => Promise<void>;
 
+/** Motifs de perte actifs (référentiel, étape 5.4). */
+export type MotifPerteOption = { id: string; libelle: string };
+type Libelles = Pipeline["libelles"];
+
 /**
  * Tableau du pipeline : colonnes par statut, cartes déplaçables par
  * glisser-déposer (souris) et par le menu « Déplacer vers » de chaque carte
  * (clavier, lecteur d'écran, sans JavaScript). Les deux chemins appellent la
  * même Server Action ; « Perdue » demande un motif, donc passe par le menu.
+ * Chaque colonne montre son total et son montant pondéré par la probabilité
+ * de l'étape (étape 5.4).
  */
 export function TableauPipeline({
   pipeline,
   retour,
   action,
+  motifs,
+  offres = false,
 }: {
   pipeline: Pipeline;
   retour: string;
   action: Action;
+  motifs: readonly MotifPerteOption[];
+  /** Le collaborateur gère les offres : lien « Offres » sur les cartes. */
+  offres?: boolean;
 }) {
   const [enCours, demarrer] = useTransition();
   const [glissee, setGlissee] = useState<CarteOpportunite | null>(null);
@@ -123,8 +134,13 @@ export function TableauPipeline({
                 </span>
               </h2>
               {total(colonne.cartes) > 0 ? (
-                <span className="text-muted-foreground text-xs">
+                <span className="text-muted-foreground text-right text-xs">
                   {formaterMontant(total(colonne.cartes), { devise: true })}
+                  {colonne.statut !== "signee" ? (
+                    <span className="block" title="Montant pondéré par la probabilité de l'étape">
+                      pondéré {formaterMontant(colonne.pondere, { devise: true })}
+                    </span>
+                  ) : null}
                 </span>
               ) : null}
             </div>
@@ -135,6 +151,9 @@ export function TableauPipeline({
                     carte={carte}
                     retour={retour}
                     action={action}
+                    motifs={motifs}
+                    libelles={pipeline.libelles}
+                    offres={offres}
                     onDragStart={(e) => {
                       e.dataTransfer.setData("text/opportunite", carte.id);
                       e.dataTransfer.setData("text/statut", carte.statut);
@@ -165,12 +184,18 @@ function Carte({
   carte,
   retour,
   action,
+  motifs,
+  libelles,
+  offres,
   onDragStart,
   onDragEnd,
 }: {
   carte: CarteOpportunite;
   retour: string;
   action: Action;
+  motifs: readonly MotifPerteOption[];
+  libelles: Libelles;
+  offres: boolean;
   onDragStart: (e: DragEvent<HTMLElement>) => void;
   onDragEnd: () => void;
 }) {
@@ -218,7 +243,24 @@ function Carte({
         {carte.regle ? ` · règle « ${carte.regle} »` : ""}
         {carte.recommandePar ? ` · recommandée par ${carte.recommandePar}` : ""}
       </p>
-      <MenuDeplacer carte={carte} retour={retour} action={action} />
+      {offres && (carte.statut === "proposee" || carte.statut === "offre_en_cours") ? (
+        <p className="text-xs">
+          <Link
+            href={`/offres?vue=toutes&etat=toutes&opportunite=${carte.id}`}
+            className="inline-flex items-center gap-1 font-medium underline"
+          >
+            <FileText aria-hidden="true" className="size-3.5" />
+            Offres<span className="sr-only"> : {carte.titre}</span>
+          </Link>
+        </p>
+      ) : null}
+      <MenuDeplacer
+        carte={carte}
+        retour={retour}
+        action={action}
+        motifs={motifs}
+        libelles={libelles}
+      />
     </article>
   );
 }
@@ -228,10 +270,14 @@ export function MenuDeplacer({
   carte,
   retour,
   action,
+  motifs,
+  libelles,
 }: {
   carte: CarteOpportunite;
   retour: string;
   action: Action;
+  motifs: readonly MotifPerteOption[];
+  libelles: Libelles;
 }) {
   const id = useId();
   const cibles = transitionsCarte(carte);
@@ -256,15 +302,22 @@ export function MenuDeplacer({
             <input type="hidden" name="opportuniteId" value={carte.id} />
             <input type="hidden" name="statut" value={statut} />
             {statut === "perdue" ? (
-              <div className="min-w-40 flex-1 space-y-1">
-                <Label htmlFor={`${id}-motif`}>Motif de la perte</Label>
-                <Input
-                  id={`${id}-motif`}
-                  name="motifPerte"
-                  required
-                  minLength={3}
-                  maxLength={500}
-                />
+              <div className="grid min-w-40 flex-1 gap-2">
+                <div className="space-y-1">
+                  <Label htmlFor={`${id}-motif`}>Motif de la perte</Label>
+                  <NativeSelect id={`${id}-motif`} name="motifPerteId" required className="w-full">
+                    <NativeSelectOption value="">Choisir…</NativeSelectOption>
+                    {motifs.map((m) => (
+                      <NativeSelectOption key={m.id} value={m.id}>
+                        {m.libelle}
+                      </NativeSelectOption>
+                    ))}
+                  </NativeSelect>
+                </div>
+                <div className="space-y-1">
+                  <Label htmlFor={`${id}-precision`}>Précision</Label>
+                  <Input id={`${id}-precision`} name="motifPerte" maxLength={500} />
+                </div>
               </div>
             ) : null}
             {statut === "signee" ? (
@@ -274,7 +327,7 @@ export function MenuDeplacer({
               </label>
             ) : null}
             <Button type="submit" size="sm" variant={statut === "perdue" ? "outline" : "default"}>
-              {LIBELLES_STATUT_OPPORTUNITE[statut]}
+              {libelles[statut]}
             </Button>
           </form>
         ))}

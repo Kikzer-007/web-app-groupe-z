@@ -139,6 +139,11 @@ export async function chargerDossierClient(db: Lecteur, clientId: string) {
         include: {
           entite: { select: { code: true } },
           responsable: { select: { prenom: true, nom: true } },
+          // Offres et leurs lignes (FMS lot 5, étape 5.4).
+          offres: {
+            include: { lignes: { orderBy: { ordre: "asc" } } },
+            orderBy: { createdAt: "asc" },
+          },
         },
         orderBy: { createdAt: "asc" },
       },
@@ -303,6 +308,11 @@ export function comptagesDossier(dossier: DossierClient): Comptages {
     evenement_metier: dossier.evenements.length,
     declenchement_regle: dossier.declenchements.length,
     opportunite: dossier.opportunites.length,
+    offre: dossier.opportunites.reduce((n, o) => n + o.offres.length, 0),
+    offre_ligne: dossier.opportunites.reduce(
+      (n, o) => n + o.offres.reduce((m, f) => m + f.lignes.length, 0),
+      0,
+    ),
     echeance: dossier.echeances.length,
     demande_client: dossier.demandesClient.length,
     prospect: dossier.prospectConverti ? 1 : 0,
@@ -572,9 +582,15 @@ export async function executerEffacement(
       tables["ordre_externe"] = (
         await tx.ordreExterne.deleteMany({ where: { clientId: dossier.id } })
       ).count;
+      // Offres (étape 5.4) : effacées avec leurs opportunités ; leur journal
+      // (sans colonne client) ne garde qu'une empreinte.
+      const offres = dossier.opportunites.flatMap((o) => o.offres);
+      tables["offre_ligne"] = offres.reduce((n, f) => n + f.lignes.length, 0);
+      tables["offre"] = offres.length;
       tables["opportunite"] = (
         await tx.opportunite.deleteMany({ where: { clientId: dossier.id } })
       ).count;
+      await tx.$queryRaw`SELECT app_pseudonymiser_journal_offres(${dossier.opportunites.map((o) => o.id)}::text[]) AS lignes`;
       tables["declenchement_regle"] = (
         await tx.declenchementRegle.deleteMany({ where: { clientId: dossier.id } })
       ).count;

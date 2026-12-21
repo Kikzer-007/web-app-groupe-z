@@ -14,12 +14,7 @@ import { ENTITES_UI } from "@/lib/auth/libelles";
 import { Exporter } from "@/components/ui/exporter";
 import { exiger } from "@/lib/authz";
 import { formaterMontant } from "@/lib/format";
-import {
-  LIBELLES_ORIGINE,
-  LIBELLES_STATUT_OPPORTUNITE,
-  optionsServices,
-  schemaFiltres,
-} from "@/lib/opportunites/regles";
+import { LIBELLES_ORIGINE, optionsServices, schemaFiltres } from "@/lib/opportunites/regles";
 import { chargerMesRecommandations, chargerPipeline } from "@/lib/opportunites/service";
 import { chargerCollaborateurs } from "@/lib/taches/service";
 import { changerStatutOpportuniteAction, creerOpportuniteAction } from "./actions";
@@ -51,10 +46,16 @@ export default async function PagePipeline({ searchParams }: Props) {
     service: recherche.service,
     origine: recherche.origine,
   };
-  const [pipeline, recommandations, collaborateurs] = await Promise.all([
+  const [pipeline, recommandations, collaborateurs, motifs] = await Promise.all([
     chargerPipeline(db, utilisateur, filtres),
     chargerMesRecommandations(db, utilisateur.id),
     chargerCollaborateurs(db),
+    // Motifs de perte actifs (référentiel, étape 5.4).
+    db.motifPerte.findMany({
+      where: { actif: true },
+      orderBy: [{ ordre: "asc" }, { libelle: "asc" }],
+      select: { id: true, libelle: true },
+    }),
   ]);
   const requete = new URLSearchParams(
     Object.entries(filtres).filter((e): e is [string, string] => typeof e[1] === "string"),
@@ -174,15 +175,27 @@ export default async function PagePipeline({ searchParams }: Props) {
         <Button type="submit">Filtrer</Button>
       </form>
 
+      {pipeline.pondereOuvert > 0 ? (
+        <p className="text-muted-foreground text-sm">
+          Montant pondéré des opportunités ouvertes :{" "}
+          <span className="text-foreground font-medium tabular-nums">
+            {formaterMontant(pipeline.pondereOuvert, { devise: true })}
+          </span>{" "}
+          (montant estimé × probabilité de l&apos;étape).
+        </p>
+      ) : null}
+
       <TableauPipeline
         pipeline={pipeline}
         retour={retour}
         action={changerStatutOpportuniteAction}
+        motifs={motifs}
+        offres={utilisateur.permissions.includes("offre.gerer")}
       />
 
       <details className="rounded-2xl bg-white shadow-[0_1px_2px_rgba(0,0,0,0.04)] ring-1 ring-black/5">
         <summary className="cursor-pointer px-5 py-3 text-sm font-medium">
-          {LIBELLES_STATUT_OPPORTUNITE.perdue}s ({pipeline.perdues.length})
+          {pipeline.libelles.perdue} ({pipeline.perdues.length})
         </summary>
         {pipeline.perdues.length === 0 ? (
           <p className="text-muted-foreground px-5 pb-4 text-sm">Aucune opportunité perdue.</p>

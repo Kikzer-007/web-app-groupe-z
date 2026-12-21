@@ -1636,6 +1636,315 @@ export async function chargerAnomaliesFictives() {
  * liée. Objets inventés ; idempotent.
  */
 /**
+ * Étapes du pipeline par défaut (FMS lot 5, étape 5.4) : chaque entité a ses
+ * cinq étapes ; une étape déjà réglée n'est pas touchée.
+ */
+async function chargerEtapesPipeline() {
+  const defaut = [
+    ["detectee", "Détectée", 10],
+    ["proposee", "Proposée", 30],
+    ["offre_en_cours", "Offre en cours", 60],
+    ["signee", "Signée", 100],
+    ["perdue", "Perdue", 0],
+  ] as const;
+  for (const e of await prisma.entite.findMany({ select: { id: true } })) {
+    await prisma.etapePipeline.createMany({
+      data: defaut.map(([statut, libelle, probabilite]) => ({
+        entiteId: e.id,
+        statut,
+        libelle,
+        probabilite,
+      })),
+      skipDuplicates: true,
+    });
+  }
+}
+
+/**
+ * Offres fictives (FMS lot 5, étape 5.4) : une par statut. Brouillon (prospect
+ * fiduciaire), envoyée à relancer (courtage), acceptée sans mandat préparé
+ * (fiduciaire), refusée (informatique, « Prix »), expirée (courtage). Clients
+ * fictifs des derniers numéros ; idempotent.
+ */
+export async function chargerOffresFictives() {
+  await chargerEtapesPipeline();
+  if ((await prisma.offre.count()) > 0) return;
+  const [courtier, fiduciaire, informaticien] = await Promise.all(
+    ["courtier", "fiduciaire", "informaticien"].map((n) =>
+      prisma.utilisateur.findUnique({ where: { email: `${n}@groupe-z.test` } }),
+    ),
+  );
+  if (!courtier || !fiduciaire || !informaticien) return;
+  const entites = new Map(
+    (await prisma.entite.findMany({ select: { id: true, code: true } })).map((e) => [e.code, e.id]),
+  );
+  const prestations = new Map(
+    (
+      await prisma.prestation.findMany({
+        select: { id: true, code: true, entite: { select: { code: true } } },
+      })
+    ).map((p) => [`${p.entite.code}:${p.code}`, p.id]),
+  );
+  const prix = await prisma.motifPerte.findUnique({ where: { code: "prix" } });
+  const jour = (decalage: number) => {
+    const d = new Date();
+    d.setUTCHours(0, 0, 0, 0);
+    d.setUTCDate(d.getUTCDate() + decalage);
+    return d;
+  };
+  // Clients actifs des derniers numéros (le test nLPD de bout en bout efface le premier).
+  const clients = await prisma.client.findMany({
+    where: { statut: "actif", numeroGroupe: { not: "Z-000001" } },
+    orderBy: { numeroGroupe: "desc" },
+    take: 40,
+    select: {
+      id: true,
+      mandats: { select: { entite: { select: { code: true } } } },
+    },
+  });
+  const sansFiduciaire = clients.find(
+    (c) => !c.mandats.some((m) => m.entite.code === "fiduciaire"),
+  );
+  const autres = clients.filter((c) => c.id !== sansFiduciaire?.id);
+  if (!sansFiduciaire || autres.length < 3 || !prix) return;
+
+  type Ligne = {
+    prestation?: string;
+    libelle: string;
+    quantite: number;
+    unite: "heure" | "forfait";
+    prix: number;
+  };
+  const creer = async (o: {
+    opportuniteId: string;
+    responsableId: string;
+    date: number;
+    validite: number;
+    introduction?: string;
+    lignes: Ligne[];
+  }) => {
+    const offre = await prisma.offre.create({
+      data: {
+        opportuniteId: o.opportuniteId,
+        entiteId: "",
+        responsableId: o.responsableId,
+        creeParId: o.responsableId,
+        dateOffre: jour(o.date),
+        valableJusqua: jour(o.validite),
+        introduction: o.introduction ?? null,
+      },
+      select: { id: true, entiteId: true },
+    });
+    const entite = [...entites].find(([, id]) => id === offre.entiteId)![0];
+    await prisma.offreLigne.createMany({
+      data: o.lignes.map((l, i) => ({
+        offreId: offre.id,
+        ordre: i + 1,
+        prestationId: l.prestation ? (prestations.get(`${entite}:${l.prestation}`) ?? null) : null,
+        libelle: l.libelle,
+        quantite: l.quantite,
+        unite: l.unite,
+        prixUnitaire: l.prix,
+      })),
+    });
+    return offre.id;
+  };
+  const opportunite = (d: {
+    clientId?: string;
+    prospectId?: string;
+    entite: EntiteCode;
+    service: string;
+    titre: string;
+    responsableId: string;
+  }) =>
+    prisma.opportunite.create({
+      data: {
+        clientId: d.clientId ?? null,
+        prospectId: d.prospectId ?? null,
+        entiteId: entites.get(d.entite)!,
+        service: d.service,
+        titre: d.titre,
+        statut: "offre_en_cours",
+        origine: "manuelle",
+        responsableId: d.responsableId,
+      },
+      select: { id: true },
+    });
+  const envoyer = (id: string) =>
+    prisma.offre.update({ where: { id }, data: { statut: "envoyee" } });
+
+  // 1. Brouillon : l'opportunité du prospect « Boulangerie du Lac Sàrl ».
+  const boulangerie = await prisma.opportunite.findFirst({
+    where: { prospect: { nom: "Boulangerie du Lac Sàrl" } },
+    select: { id: true },
+  });
+  if (boulangerie) {
+    await creer({
+      opportuniteId: boulangerie.id,
+      responsableId: fiduciaire.id,
+      date: 0,
+      validite: 30,
+      introduction: "Suite à notre entretien, voici notre proposition pour la tenue comptable.",
+      lignes: [
+        {
+          prestation: "comptabilite",
+          libelle: "Tenue de comptabilité",
+          quantite: 30,
+          unite: "heure",
+          prix: 140,
+        },
+        {
+          prestation: "bouclement",
+          libelle: "Bouclement annuel",
+          quantite: 1,
+          unite: "forfait",
+          prix: 600,
+        },
+      ],
+    });
+  }
+
+  // 2. Envoyée, à relancer (courtage).
+  const o2 = await opportunite({
+    clientId: autres[0]!.id,
+    entite: "courtage",
+    service: "assurances_choses",
+    titre: "Révision du portefeuille choses",
+    responsableId: courtier.id,
+  });
+  const f2 = await creer({
+    opportuniteId: o2.id,
+    responsableId: courtier.id,
+    date: -14,
+    validite: 16,
+    lignes: [
+      {
+        prestation: "analyse_assurances",
+        libelle: "Analyse du portefeuille d'assurances",
+        quantite: 4,
+        unite: "heure",
+        prix: 150,
+      },
+    ],
+  });
+  await envoyer(f2);
+  await prisma.offre.update({
+    where: { id: f2 },
+    data: { envoyeeLe: jour(-14), relanceLe: jour(-4) },
+  });
+
+  // 3. Acceptée, mandat à préparer (fiduciaire).
+  const o3 = await opportunite({
+    clientId: sansFiduciaire.id,
+    entite: "fiduciaire",
+    service: "comptabilite",
+    titre: "Comptabilité et salaires",
+    responsableId: fiduciaire.id,
+  });
+  const f3 = await creer({
+    opportuniteId: o3.id,
+    responsableId: fiduciaire.id,
+    date: -20,
+    validite: 10,
+    lignes: [
+      {
+        prestation: "comptabilite",
+        libelle: "Tenue de comptabilité",
+        quantite: 40,
+        unite: "heure",
+        prix: 140,
+      },
+      {
+        prestation: "salaires",
+        libelle: "Gestion des salaires (3 personnes)",
+        quantite: 12,
+        unite: "heure",
+        prix: 130,
+      },
+      {
+        prestation: "declaration_pp",
+        libelle: "Déclaration d'impôt du gérant",
+        quantite: 1,
+        unite: "forfait",
+        prix: 350,
+      },
+    ],
+  });
+  await envoyer(f3);
+  await prisma.offre.update({ where: { id: f3 }, data: { statut: "acceptee" } });
+  await prisma.offre.update({ where: { id: f3 }, data: { envoyeeLe: jour(-19) } });
+  await prisma.opportunite.update({ where: { id: o3.id }, data: { statut: "signee" } });
+
+  // 4. Refusée pour le prix (informatique) : l'opportunité est perdue.
+  const o4 = await opportunite({
+    clientId: autres[1]!.id,
+    entite: "informatique",
+    service: "infogerance",
+    titre: "Infogérance des postes",
+    responsableId: informaticien.id,
+  });
+  const f4 = await creer({
+    opportuniteId: o4.id,
+    responsableId: informaticien.id,
+    date: -30,
+    validite: 0,
+    lignes: [
+      {
+        prestation: "infogerance",
+        libelle: "Infogérance, forfait annuel",
+        quantite: 1,
+        unite: "forfait",
+        prix: 7200,
+      },
+    ],
+  });
+  await envoyer(f4);
+  await prisma.offre.update({ where: { id: f4 }, data: { envoyeeLe: jour(-29) } });
+  await prisma.offre.update({
+    where: { id: f4 },
+    data: { statut: "refusee", motifRefusId: prix.id, motifRefus: "Budget limité cette année" },
+  });
+  await prisma.opportunite.update({
+    where: { id: o4.id },
+    data: { statut: "perdue", motifPerteId: prix.id, motifPerte: "Budget limité cette année" },
+  });
+
+  // 5. Expirée sans réponse (courtage).
+  const o5 = await opportunite({
+    clientId: autres[2]!.id,
+    entite: "courtage",
+    service: "prevoyance_lpp",
+    titre: "Prévoyance LPP du personnel",
+    responsableId: courtier.id,
+  });
+  const f5 = await creer({
+    opportuniteId: o5.id,
+    responsableId: courtier.id,
+    date: -60,
+    validite: -30,
+    lignes: [{ libelle: "Étude comparative LPP", quantite: 1, unite: "forfait", prix: 900 }],
+  });
+  await envoyer(f5);
+  await prisma.offre.update({
+    where: { id: f5 },
+    data: { statut: "expiree", envoyeeLe: jour(-60), relanceLe: null },
+  });
+  // Montants estimés des opportunités : le total de leur offre.
+  for (const [o, f] of [
+    [o2.id, f2],
+    [o3.id, f3],
+    [o4.id, f4],
+    [o5.id, f5],
+  ] as const) {
+    const { montantTotal } = await prisma.offre.findUniqueOrThrow({
+      where: { id: f },
+      select: { montantTotal: true },
+    });
+    await prisma.opportunite.update({ where: { id: o }, data: { montantEstime: montantTotal } });
+  }
+}
+
+/**
  * Prospects fictifs (FMS lot 5, étape 5.3) : six prospects d'origines
  * différentes, dont un converti, deux opportunités ; puis la reprise des
  * fiches « prospect » existantes (L5-6), idempotente.
@@ -2358,6 +2667,7 @@ export async function seed() {
   await chargerContactsFictifs();
   await chargerCorrespondanceFictive(entites);
   await chargerProspectsFictifs();
+  await chargerOffresFictives();
   return jeu;
 }
 

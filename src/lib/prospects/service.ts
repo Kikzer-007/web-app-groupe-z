@@ -146,6 +146,11 @@ export async function chargerProspect(tx: DbTransaction, id: string) {
           statut: true,
           montantEstime: true,
           entite: { select: { code: true } },
+          // Offres de l'opportunité (étape 5.4).
+          offres: {
+            orderBy: { createdAt: "asc" },
+            select: { id: true, numero: true, statut: true },
+          },
         },
       },
     },
@@ -384,7 +389,24 @@ export async function exporterProspect(tx: DbTransaction, id: string) {
       origine: { select: { libelle: true } },
       responsable: { select: { prenom: true, nom: true } },
       opportunites: {
-        select: { titre: true, service: true, statut: true, createdAt: true },
+        select: {
+          titre: true,
+          service: true,
+          statut: true,
+          createdAt: true,
+          offres: {
+            select: {
+              numero: true,
+              statut: true,
+              dateOffre: true,
+              montantTotal: true,
+              introduction: true,
+              lignes: {
+                select: { libelle: true, quantite: true, prixUnitaire: true, montant: true },
+              },
+            },
+          },
+        },
       },
     },
   });

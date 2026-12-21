@@ -131,15 +131,18 @@ export const schemaChangementStatut = z
   .object({
     opportuniteId: z.uuid(),
     statut: z.enum(STATUTS_OPPORTUNITE),
+    /** Motif du référentiel (étape 5.4), obligatoire pour « perdue ». */
+    motifPerteId: z.preprocess(vide, z.uuid().optional()),
+    /** Précision libre, facultative. */
     motifPerte: z.preprocess(
       vide,
-      z.string().trim().min(3, "Motif : 3 caractères au moins").max(500).optional(),
+      z.string().trim().max(500, "Précision : 500 caractères au plus").optional(),
     ),
     ajouterService: z.preprocess((v) => v === "1" || v === "on", z.boolean()),
   })
-  .refine((s) => s.statut !== "perdue" || s.motifPerte, {
-    message: "Indiquez le motif de la perte",
-    path: ["motifPerte"],
+  .refine((s) => s.statut !== "perdue" || s.motifPerteId, {
+    message: "Choisissez le motif de la perte",
+    path: ["motifPerteId"],
   });
 export type SaisieChangementStatut = z.output<typeof schemaChangementStatut>;
 
@@ -168,7 +171,10 @@ export type CarteOpportunite = {
   responsable: string;
   regle: string | null;
   recommandePar: string | null;
+  /** Motif du référentiel, suivi de la précision s'il y en a une. */
   motifPerte: string | null;
+  /** Probabilité de l'étape dans l'entité (étape 5.4), en %. */
+  probabilite: number;
 };
 
 export function ageEnJours(depuis: Date, maintenant: Date): number {

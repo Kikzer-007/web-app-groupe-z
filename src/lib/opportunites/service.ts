@@ -1,7 +1,20 @@
 import "server-only";
-import type { OpportuniteStatut } from "@/generated/prisma/enums";
+import type { EntiteCode, OpportuniteStatut } from "@/generated/prisma/enums";
 import type { UtilisateurConnecte } from "@/lib/auth/session";
-import { dbPour, transactionPour, type DbContextuel, type Prisma } from "@/lib/db";
+import {
+  dbPour,
+  transactionPour,
+  type DbContextuel,
+  type DbTransaction,
+  type Prisma,
+} from "@/lib/db";
+import {
+  etapesDe,
+  libelleCommun,
+  montantPondere,
+  regrouperEtapes,
+  type Etapes,
+} from "@/lib/crm/regles";
 import { nomCollaborateur } from "@/lib/format";
 import { trouverDestinataire } from "@/lib/regles/executer";
 import { signalerMandatFiduciaire } from "@/lib/regles/internes";
@@ -11,6 +24,8 @@ import {
   COLONNES_PIPELINE,
   libelleService,
   LIBELLES_STATUT_OPPORTUNITE,
+  STATUTS_OPPORTUNITE,
+  STATUTS_OUVERTS,
   transitionAutorisee,
   type CarteOpportunite,
   type Filtres,
@@ -34,11 +49,12 @@ const INCLUSION = {
   responsable: { select: { prenom: true, nom: true } },
   recommandePar: { select: { prenom: true, nom: true } },
   declenchement: { select: { regle: { select: { libelle: true } } } },
+  motifPerteRef: { select: { libelle: true } },
 } satisfies Prisma.OpportuniteInclude;
 
 type OpportuniteChargee = Prisma.OpportuniteGetPayload<{ include: typeof INCLUSION }>;
 
-function versCarte(o: OpportuniteChargee, maintenant: Date): CarteOpportunite {
+function versCarte(o: OpportuniteChargee, maintenant: Date, etapes: Etapes = {}): CarteOpportunite {
   return {
     id: o.id,
     titre: o.titre,
@@ -67,13 +83,24 @@ function versCarte(o: OpportuniteChargee, maintenant: Date): CarteOpportunite {
     responsable: nomCollaborateur(o.responsable),
     regle: o.declenchement?.regle.libelle ?? null,
     recommandePar: o.recommandeParId ? nomCollaborateur(o.recommandePar) : null,
-    motifPerte: o.motifPerte,
+    motifPerte: [o.motifPerteRef?.libelle, o.motifPerte].filter(Boolean).join(" — ") || null,
+    probabilite: etapesDe(etapes, o.entite.code)[o.statut].probabilite,
   };
 }
 
 export type Pipeline = {
-  colonnes: { statut: OpportuniteStatut; libelle: string; cartes: CarteOpportunite[] }[];
+  colonnes: {
+    statut: OpportuniteStatut;
+    libelle: string;
+    cartes: CarteOpportunite[];
+    /** Montant pondéré de la colonne (étape 5.4). */
+    pondere: number;
+  }[];
   perdues: CarteOpportunite[];
+  /** Libellé de chaque étape pour les entités affichées. */
+  libelles: Record<OpportuniteStatut, string>;
+  /** Montant pondéré des opportunités ouvertes. */
+  pondereOuvert: number;
 };
 
 /**
@@ -102,14 +129,33 @@ export async function chargerPipeline(
           include: INCLUSION,
           orderBy: [{ changeStatutLe: "desc" }],
         });
-  const cartes = lignes.map((o) => versCarte(o, maintenant));
+  const etapes = regrouperEtapes(
+    (
+      await db.etapePipeline.findMany({
+        select: {
+          statut: true,
+          libelle: true,
+          probabilite: true,
+          entite: { select: { code: true } },
+        },
+      })
+    ).map((l) => ({ ...l, entite: l.entite.code })),
+  );
+  const cartes = lignes.map((o) => versCarte(o, maintenant, etapes));
+  const libelles = Object.fromEntries(
+    STATUTS_OPPORTUNITE.map((s) => [s, libelleCommun(etapes, entites, s)]),
+  ) as Record<OpportuniteStatut, string>;
+  const pondere = (liste: readonly CarteOpportunite[]) =>
+    liste.reduce((t, c) => t + montantPondere(c.montantEstime, c.probabilite), 0);
+  const colonnes = COLONNES_PIPELINE.map((statut) => {
+    const liste = cartes.filter((c) => c.statut === statut);
+    return { statut, libelle: libelles[statut], cartes: liste, pondere: pondere(liste) };
+  });
   return {
-    colonnes: COLONNES_PIPELINE.map((statut) => ({
-      statut,
-      libelle: LIBELLES_STATUT_OPPORTUNITE[statut],
-      cartes: cartes.filter((c) => c.statut === statut),
-    })),
+    colonnes,
     perdues: cartes.filter((c) => c.statut === "perdue"),
+    libelles,
+    pondereOuvert: pondere(cartes.filter((c) => STATUTS_OUVERTS.includes(c.statut))),
   };
 }
 
@@ -268,45 +314,14 @@ export async function changerStatutOpportunite(
         statut: saisie.statut,
         changeStatutLe: new Date(),
         motifPerte: saisie.statut === "perdue" ? (saisie.motifPerte ?? null) : null,
+        motifPerteId: saisie.statut === "perdue" ? (saisie.motifPerteId ?? null) : null,
       },
     });
     let message = `Opportunité « ${LIBELLES_STATUT_OPPORTUNITE[saisie.statut].toLowerCase()} ».`;
-    const clientId = o.clientId;
-    if (saisie.statut === "signee" && saisie.ajouterService && clientId) {
-      if (!utilisateur.permissions.includes("client.ecrire")) {
-        message += " Le service n'a pas été ajouté : droit client.ecrire requis.";
-      } else {
-        const lien = await tx.clientEntite.findUnique({
-          where: { clientId_entiteId: { clientId: clientId, entiteId: o.entiteId } },
-          select: { id: true, services: true, statut: true },
-        });
-        const services = lien
-          ? lien.services.includes(o.service)
-            ? lien.services
-            : [...lien.services, o.service]
-          : [o.service];
-        const devientActif = !lien || lien.statut !== "actif";
-        const depuis = devientActif ? aujourdhuiUtc() : null;
-        if (lien) {
-          await tx.clientEntite.update({
-            where: { id: lien.id },
-            data: {
-              services,
-              statut: "actif",
-              depuis: devientActif ? depuis : undefined,
-              jusqua: null,
-            },
-          });
-        } else {
-          await tx.clientEntite.create({
-            data: { clientId: clientId, entiteId: o.entiteId, statut: "actif", services, depuis },
-          });
-        }
-        if (devientActif && o.entite.code === "fiduciaire") {
-          mandat = { clientId: clientId, services, depuis };
-        }
-        message += " Service ajouté à la fiche du client.";
-      }
+    if (saisie.statut === "signee" && saisie.ajouterService && o.clientId) {
+      const ajout = await ajouterServiceClient(tx, utilisateur, { ...o, clientId: o.clientId });
+      message += ajout.message;
+      mandat = ajout.mandat;
     }
     return { ok: true, id: o.id, message };
   });
@@ -315,4 +330,54 @@ export async function changerStatutOpportunite(
     await signalerMandatFiduciaire(m.clientId, m, utilisateur.contexte.requete);
   }
   return resultat;
+}
+
+/**
+ * Signature : le service de l'opportunité rejoint la fiche du client, l'entité
+ * devient active. Pour un nouveau client fiduciaire, l'événement « mandat
+ * fiduciaire nouveau » est à émettre après la transaction (renvoyé).
+ * Partagé par le pipeline et l'acceptation d'une offre (étape 5.4).
+ */
+export async function ajouterServiceClient(
+  tx: DbTransaction,
+  utilisateur: UtilisateurConnecte,
+  o: { clientId: string; entiteId: string; service: string; entite: { code: EntiteCode } },
+): Promise<{
+  message: string;
+  mandat: { clientId: string; services: string[]; depuis: Date | null } | null;
+}> {
+  if (!utilisateur.permissions.includes("client.ecrire")) {
+    return {
+      message: " Le service n'a pas été ajouté : droit client.ecrire requis.",
+      mandat: null,
+    };
+  }
+  const lien = await tx.clientEntite.findUnique({
+    where: { clientId_entiteId: { clientId: o.clientId, entiteId: o.entiteId } },
+    select: { id: true, services: true, statut: true },
+  });
+  const services = lien
+    ? lien.services.includes(o.service)
+      ? lien.services
+      : [...lien.services, o.service]
+    : [o.service];
+  const devientActif = !lien || lien.statut !== "actif";
+  const depuis = devientActif ? aujourdhuiUtc() : null;
+  if (lien) {
+    await tx.clientEntite.update({
+      where: { id: lien.id },
+      data: { services, statut: "actif", depuis: devientActif ? depuis : undefined, jusqua: null },
+    });
+  } else {
+    await tx.clientEntite.create({
+      data: { clientId: o.clientId, entiteId: o.entiteId, statut: "actif", services, depuis },
+    });
+  }
+  return {
+    message: " Service ajouté à la fiche du client.",
+    mandat:
+      devientActif && o.entite.code === "fiduciaire"
+        ? { clientId: o.clientId, services, depuis }
+        : null,
+  };
 }
