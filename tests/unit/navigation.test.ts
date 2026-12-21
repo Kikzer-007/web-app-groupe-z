@@ -65,6 +65,7 @@ describe("construireMenu", () => {
       "Règles d'automatisation",
       "Pièces du dossier permanent",
       "Référentiels",
+      "Jours fériés",
       "Modèles de processus",
       "Finances internes",
     ]);

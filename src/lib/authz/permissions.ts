@@ -52,6 +52,11 @@ export type Permission =
   | "finances.exporter"
   | "honoraire.saisir"
   | "finances.parametrer"
+  | "cockpit.consulter"
+  | "cockpit.parametrer"
+  | "capacite.consulter"
+  | "capacite.exporter"
+  | "jour_ferie.gerer"
   | "document.lire"
   | "document.ecrire"
   | "document.supprimer"
@@ -269,6 +274,12 @@ export const ROLES_DE_DEPART: Readonly<Record<CodeRoleDepart, readonly Permissio
     "honoraire.saisir",
     // Étape 3.4 : seuils de dépassement des budgets (L3-5).
     "finances.parametrer",
+    // FMS lot 4, étape 4.0 : cockpit, capacité, jours fériés.
+    "cockpit.consulter",
+    "cockpit.parametrer",
+    "capacite.consulter",
+    "capacite.exporter",
+    "jour_ferie.gerer",
   ],
   administrateur: [
     "utilisateur.lire",
@@ -287,6 +298,8 @@ export const ROLES_DE_DEPART: Readonly<Record<CodeRoleDepart, readonly Permissio
     "collaborateur.consulter",
     "competence.consulter",
     "audit.exporter",
+    // FMS lot 4, étape 4.0 : jours fériés.
+    "jour_ferie.gerer",
   ],
 };
 

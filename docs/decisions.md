@@ -726,3 +726,37 @@ Réponses du 15.12.2026 aux questions sur la saisie des prestations réelles (L1
 - **Reste à vérifier sur le serveur du pilote** : la détection quotidienne par le cron (désactivé en développement sans `CRON_SECRET`).
 - **Pas encore faits** (notés au plan et à la recette) : période libre, regroupements, détail traçable des saisies valorisées et son export.
 - **Plan** : lot 3 réalisé et recetté, sauf l'étape 3.2.
+
+## 22.12.2026 — FMS lot 4, étape 4.0 : capacité, jours fériés, « Ma capacité »
+
+- **Plan du lot 4 validé** (`docs/plans/fms-lot-4.md`). Réponses L4-1 à L4-8 du 21.12.2026 :
+  - jours fériés du canton de Vaud pour les trois entités ;
+  - deux taux, avec une cible de 75 % sur le taux productif ;
+  - le responsable d'équipe voit la capacité et les opérations de son équipe, pas les finances ;
+  - la charge prévue vient des tâches seules ;
+  - surcharge à 110 % et sous-occupation à 60 %, en pastilles, sans tâche ;
+  - aide à l'affectation : la même équipe d'abord ;
+  - périodes mois, trimestre et année, avec comparaison à l'année précédente ;
+  - la direction arrive sur l'accueil ; le Cockpit est au menu.
+- **Module Cockpit** et ses permissions : `cockpit.consulter`, `cockpit.parametrer`, `capacite.consulter` et `capacite.exporter` pour la direction ; `jour_ferie.gerer` pour la direction et l'administrateur.
+- **Jours fériés** :
+  - table `jour_ferie` (date, libellé, canton facultatif ; sans canton, le jour vaut pour toutes les entités), un seul par date et canton, journalisée ;
+  - chaque entité a un canton de travail (`entite.canton`), Vaud pour les trois ;
+  - page **Jours fériés** (dans l'Administration, ou au menu Gestion pour la direction) : liste par année, ajout, modification, suppression ;
+  - un bouton « Ajouter les jours fériés vaudois » calcule ceux de l'année (Pâques, Ascension, Pentecôte, Jeûne fédéral…). Le 1er août est le seul jour fédéral ;
+  - le seed charge l'année en cours et la suivante.
+- **Capacité, calculée en base** par `app_capacite(utilisateurs, du, au)`, par personne et par semaine, en minutes :
+  - capacité = heures hebdomadaires du contrat, déjà au taux d'activité (à défaut 42 h × taux), ÷ 5 par jour ouvré ; jours fériés et absences déduits, sans jamais le type d'absence ;
+  - heures saisies sur un client ou en interne, validées ou non ; les heures refusées sont exclues ;
+  - charge prévue = temps prévu des tâches ouvertes, sur leur semaine d'échéance ; les tâches sans temps prévu sont comptées à part ;
+  - qui voit qui : soi-même, le responsable de l'équipe (L0-5), ou `capacite.consulter` dans le périmètre des collaborateurs. Module fermé : rien.
+- **Seuils de charge** : table `seuil_charge` (surcharge 110 %, sous-occupation 60 %, cible du taux productif 75 %). La base garde la sous-occupation sous la surcharge ; l'écran de réglage arrive à l'étape 4.1.
+- **Accueil, « Mon cockpit »** : carte **Ma capacité** pour qui saisit du temps :
+  - la semaine : heures saisies face à la capacité, charge prévue, et une alerte au-delà du seuil de surcharge ;
+  - le mois : taux d'occupation et taux productif, avec la cible ;
+  - les prochains jours non travaillés (absences, jours fériés).
+
+  Le mois en cours est ouvert : les heures en attente de validation comptent, et la carte le dit.
+
+- **Contrat** : le libellé devient « Heures par semaine (au taux d'activité) » ; laissé vide, la capacité prend 42 h × taux.
+- **Seed** : un contrat pour chaque collaborateur qui n'en avait pas (100, 80 ou 60 %), des vacances à venir, un temps prévu sur une tâche ouverte sur deux, une semaine chargée pour le back-office.

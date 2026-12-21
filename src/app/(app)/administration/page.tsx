@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import {
+  CalendarOff,
   ArrowRightLeft,
   Blocks,
   ClipboardCheck,
@@ -28,6 +29,7 @@ export default async function PageAdministration() {
   const peutLireOrdres = utilisateur.permissions.includes("sync.lire");
   const peutGererRubriques = utilisateur.permissions.includes("rubrique.gerer");
   const peutGererRoles = utilisateur.permissions.includes("role.gerer");
+  const peutGererFeries = utilisateur.permissions.includes("jour_ferie.gerer");
   const peutGererReferentiels = utilisateur.permissions.includes("referentiel.gerer");
   const [total, enAttente] = await Promise.all([
     db.utilisateur.count(),
@@ -86,6 +88,17 @@ export default async function PageAdministration() {
                 icone: <ListTree />,
                 titre: "Référentiels",
                 texte: "Équipes, prestations et niveaux de compétence.",
+              },
+            ]
+          : []),
+        ...(peutGererFeries
+          ? [
+              {
+                href: "/administration/jours-feries",
+                icone: <CalendarOff />,
+                titre: "Jours fériés",
+                texte:
+                  "Jours fériés fédéraux et vaudois, déduits de la capacité des collaborateurs.",
               },
             ]
           : []),

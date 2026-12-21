@@ -464,8 +464,16 @@ export default async function PageCollaborateur({ params, searchParams }: Props)
                     required
                   />
                 </Champ>
-                <Champ id="contrat-heures" libelle="Heures par semaine">
-                  <Input id="contrat-heures" name="heuresHebdo" inputMode="decimal" />
+                <Champ id="contrat-heures" libelle="Heures par semaine (au taux d'activité)">
+                  <Input
+                    id="contrat-heures"
+                    name="heuresHebdo"
+                    inputMode="decimal"
+                    aria-describedby="contrat-heures-aide"
+                  />
+                  <p id="contrat-heures-aide" className="text-muted-foreground text-xs">
+                    Sert au calcul de la capacité. Vide : 42 h × taux d&apos;activité.
+                  </p>
                 </Champ>
                 <div>
                   <Button type="submit">Ajouter le contrat</Button>

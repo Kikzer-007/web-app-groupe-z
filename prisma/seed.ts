@@ -36,6 +36,7 @@ import { planifierRelances } from "../src/lib/echeances/regles";
 import { RUBRIQUES_DEPART } from "../src/lib/dossier/regles";
 import { genererJeuFictif, type JeuFictif } from "./donnees-fictives";
 import { CORRESPONDANCE_FICTIVE } from "../src/lib/mandats/reprise";
+import { joursFeriesVaud } from "../src/lib/capacite/regles";
 
 if (process.env["NODE_ENV"] === "production" || process.env["APP_ENV"] === "production") {
   throw new Error("Le seed est interdit en production.");
@@ -1531,6 +1532,103 @@ export async function chargerTempsFictifs() {
   });
 }
 
+/**
+ * Capacité (FMS lot 4, étape 4.0) : jours fériés vaudois, un contrat pour
+ * chaque collaborateur qui n'en a pas (taux 100, 80 ou 60 %), quelques
+ * absences à venir et un temps prévu sur une partie des tâches ouvertes, de
+ * sorte qu'une personne soit en surcharge la semaine prochaine.
+ */
+export async function chargerCapaciteFictive() {
+  const annee = new Date().getUTCFullYear();
+  const lundi = (() => {
+    const d = new Date();
+    d.setUTCHours(0, 0, 0, 0);
+    d.setUTCDate(d.getUTCDate() - ((d.getUTCDay() + 6) % 7));
+    return d;
+  })();
+  const jour = (decalage: number) => new Date(lundi.getTime() + decalage * 86_400_000);
+  await prisma.$transaction(async (tx) => {
+    await tx.$executeRaw`SELECT set_config('app.acteur_type', 'systeme', true), set_config('app.acteur_libelle', 'seed', true)`;
+    await tx.$executeRaw`UPDATE entite SET canton = 'VD' WHERE canton IS NULL`;
+    for (const a of [annee, annee + 1]) {
+      for (const f of joursFeriesVaud(a)) {
+        const existe = await tx.jourFerie.findFirst({ where: { date: f.date, canton: f.canton } });
+        if (!existe) await tx.jourFerie.create({ data: f });
+      }
+    }
+    const sansContrat = await tx.collaborateur.findMany({
+      where: { contrats: { none: {} }, statut: "actif" },
+      orderBy: { utilisateur: { email: "asc" } },
+      select: { id: true },
+    });
+    for (const [i, c] of sansContrat.entries()) {
+      const taux = [100, 80, 100, 60][i % 4]!;
+      await tx.collaborateurContrat.create({
+        data: {
+          collaborateurId: c.id,
+          dateEntree: new Date("2023-01-01T00:00:00Z"),
+          tauxActivite: taux,
+          heuresHebdo: String(Math.round(42 * taux) / 100),
+        },
+      });
+    }
+    // Des vacances à venir, si la personne n'a encore aucune absence.
+    for (const [email, du, au] of [
+      ["backoffice@groupe-z.test", 14, 18],
+      ["fiduciaire@groupe-z.test", 21, 25],
+    ] as const) {
+      const fiche = await tx.collaborateur.findFirst({ where: { utilisateur: { email } } });
+      if (fiche && (await tx.absence.count({ where: { collaborateurId: fiche.id } })) === 0) {
+        await tx.absence.create({
+          data: { collaborateurId: fiche.id, type: "vacances", du: jour(du), au: jour(au) },
+        });
+      }
+    }
+    // Temps prévu sur une tâche ouverte sur deux qui n'en a pas.
+    const ouvertes = await tx.tache.findMany({
+      where: {
+        statut: { in: ["a_faire", "en_cours"] },
+        dureePrevueMinutes: null,
+        echeance: { gte: lundi },
+      },
+      orderBy: { createdAt: "asc" },
+      select: { id: true },
+    });
+    for (const [i, t] of ouvertes.entries()) {
+      if (i % 2 === 0) {
+        await tx.tache.update({
+          where: { id: t.id },
+          data: { dureePrevueMinutes: [60, 120, 240, 90][i % 4] },
+        });
+      }
+    }
+    // Surcharge : le back-office a une grosse semaine la semaine prochaine.
+    const backoffice = await tx.utilisateur.findUnique({
+      where: { email: "backoffice@groupe-z.test" },
+      select: { id: true },
+    });
+    const entite = await tx.entite.findUnique({ where: { code: "fiduciaire" } });
+    if (
+      backoffice &&
+      entite &&
+      (await tx.tache.count({
+        where: { responsableId: backoffice.id, titre: { startsWith: "Bouclement à préparer" } },
+      })) === 0
+    ) {
+      await tx.tache.createMany({
+        data: [0, 1, 2].map((n) => ({
+          titre: `Bouclement à préparer (exemple ${n + 1})`,
+          entiteId: entite.id,
+          responsableId: backoffice.id,
+          creeParId: backoffice.id,
+          echeance: jour(9 + n),
+          dureePrevueMinutes: 900,
+        })),
+      });
+    }
+  });
+}
+
 /** Affectations des clients sous mandat recalculées depuis l'équipe (étape 1.4). */
 async function synchroniserAffectationsMandats() {
   await prisma.$executeRaw`SELECT app_synchroniser_affectations_mandat(id) FROM mandat WHERE statut <> 'termine'`;
@@ -1552,6 +1650,7 @@ export async function seed() {
   await chargerBudgetsFictifs();
   await chargerHonorairesFictifs();
   await chargerTempsFictifs();
+  await chargerCapaciteFictive();
   await chargerModelesProcessusFictifs(entites);
   await chargerContactsFictifs();
   await chargerCorrespondanceFictive(entites);
