@@ -1,6 +1,6 @@
 # FMS, lot 3 — Finances internes : tarifs, budgets, honoraires, rentabilité — plan
 
-Statut : **validé le 20.12.2026**, en cours (étapes 3.0, 3.1, 3.3 et 3.4 faites ; 3.2 reportée) ; toutes les questions (L3-1 à L3-7) tranchées le 20.12.2026. Conception d'ensemble : `evolutions/fms-conception.md` (lot 3 dans la partie E ; règles de calcul en C.5 ; D9 et D10 encore ouvertes). Répond aussi à L1-8 (montants du mandat reportés au lot 3).
+Statut : **validé le 20.12.2026**, réalisé et recetté le 21.12.2026 (étapes 3.0, 3.1, 3.3, 3.4 et 3.5 faites ; 3.2 reportée ; recette : `docs/recette/fms-lot-3.md`) ; toutes les questions (L3-1 à L3-7) tranchées le 20.12.2026. Conception d'ensemble : `evolutions/fms-conception.md` (lot 3 dans la partie E ; règles de calcul en C.5 ; D9 et D10 encore ouvertes). Répond aussi à L1-8 (montants du mandat reportés au lot 3).
 
 **Réserve, rappelée le 18.12.2026** : ce lot se nourrit d'heures et d'honoraires réels. Construit avant le pilote, il est développé et testé sur des données fictives ; les écrans et les seuils seront à revoir avec les premiers chiffres réels.
 
@@ -109,7 +109,7 @@ Le seed reçoit des tarifs, des forfaits, des budgets 2026, des coûts horaires 
 | 3.2   | `fms/l3-import`       | Import des honoraires depuis l'export Odoo (CSV et Excel), à blanc puis exécuté (**reportée le 21.12.2026**, en attente d'un exemple d'export Odoo) |
 | 3.3   | `fms/l3-rentabilite`  | Calculs en base, onglet Finances complet, liste Rentabilité, détail traçable, exports (**fait le 21.12.2026**)                                      |
 | 3.4   | `fms/l3-depassements` | Seuils, pastilles, tâches au responsable, carte d'accueil (**fait le 21.12.2026**)                                                                  |
-| 3.5   | `fms/l3-recette`      | Recette du lot 3                                                                                                                                    |
+| 3.5   | `fms/l3-recette`      | Recette du lot 3 (**fait le 21.12.2026**)                                                                                                           |
 
 Chaque étape est fusionnée seule, avec ses tests (unitaires, intégration, bout en bout) et sa mise à jour de `docs/decisions.md`.
 
