@@ -105,13 +105,14 @@ test("un courtier fait avancer une opportunité jusqu'à la signature et recomma
   await expect(recue).toContainText("Collaborateur d'une autre entité");
   await expect(colonne(fiduciaire, "Détectée")).not.toContainText("Hypothèque (e2e)");
   await recue.getByText("Déplacer vers").click();
-  await recue.getByLabel("Motif de la perte").fill("Déjà équipé");
+  await recue.getByLabel("Motif de la perte").selectOption({ label: "Concurrent choisi" });
+  await recue.getByLabel("Précision").fill("Déjà équipé");
   await recue.getByRole("button", { name: "Perdue" }).click();
   await expect(fiduciaire.getByRole("status")).toHaveText("Opportunité « perdue ».");
-  await fiduciaire.getByText("Perdues (1)").click();
+  await fiduciaire.getByText(/^Perdue \(\d+\)$/).click();
   const perdues = fiduciaire.getByRole("list", { name: "Opportunités perdues" });
   await expect(perdues).toContainText("Salaires (e2e)");
-  await expect(perdues).toContainText("Déjà équipé");
+  await expect(perdues).toContainText("Concurrent choisi — Déjà équipé");
   await accessible(fiduciaire);
   await contexte.close();
 

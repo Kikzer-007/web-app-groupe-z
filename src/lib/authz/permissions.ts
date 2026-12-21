@@ -64,6 +64,8 @@ export type Permission =
   | "demande.consulter_tout"
   | "demande.parametrer"
   | "prospect.gerer"
+  | "offre.gerer"
+  | "crm.parametrer"
   | "document.lire"
   | "document.ecrire"
   | "document.supprimer"
@@ -209,6 +211,8 @@ const METIER: readonly Permission[] = [
   "demande.saisir",
   // Étape 5.3 : prospects, pour les rôles qui ont déjà le pipeline.
   "prospect.gerer",
+  // Étape 5.4 : offres, les mêmes.
+  "offre.gerer",
 ];
 
 export const ROLES_DE_DEPART: Readonly<Record<CodeRoleDepart, readonly Permission[]>> = {
@@ -298,6 +302,8 @@ export const ROLES_DE_DEPART: Readonly<Record<CodeRoleDepart, readonly Permissio
     // Étape 5.2 : toutes les demandes, catégories.
     "demande.consulter_tout",
     "demande.parametrer",
+    // Étape 5.4 : étapes du pipeline, origines, motifs de perte.
+    "crm.parametrer",
   ],
   administrateur: [
     "utilisateur.lire",

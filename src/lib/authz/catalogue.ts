@@ -299,6 +299,7 @@ export const CATALOGUE_PERMISSIONS: Readonly<
   "qualite.exporter": p("qualite", "exporter", "Exporter les contrôles (CSV, Excel)"),
   "demande.saisir": p("demandes", "creer", "Saisir et suivre les demandes de ses clients"),
   "prospect.gerer": p("prospects", "creer", "Suivre les prospects de ses entités"),
+  "offre.gerer": p("prospects", "creer", "Établir et suivre les offres de ses entités"),
   "demande.consulter_tout": p("demandes", "consulter", "Voir toutes les demandes de ses entités"),
   "demande.parametrer": p(
     "demandes",
@@ -342,6 +343,11 @@ export const CATALOGUE_PERMISSIONS: Readonly<
     "Gérer les opportunités (pipeline) et recommander",
   ),
   "opportunite.exporter": p("pipeline", "exporter", "Exporter le pipeline (CSV, Excel)"),
+  "crm.parametrer": p(
+    "pipeline",
+    "modifier",
+    "Tenir les étapes du pipeline, les origines et les motifs de perte",
+  ),
   "echeance.gerer": p("echeances_pieces", "modifier", "Gérer les échéances et leurs relances"),
   "echeance.exporter": p("echeances_pieces", "exporter", "Exporter les échéances (CSV, Excel)"),
   "piece.demander": p("echeances_pieces", "creer", "Demander des pièces au client et les valider"),

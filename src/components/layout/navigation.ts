@@ -23,6 +23,8 @@ export type ElementMenu = {
     | "regles"
     | "pipeline"
     | "prospects"
+    | "offres"
+    | "crm"
     | "echeances"
     | "validation"
     | "rubriques"
@@ -76,6 +78,10 @@ export function construireMenu(acteur: Acteur): SectionMenu[] {
   if (decider(acteur, "prospect.gerer").ok) {
     // FMS lot 5, étape 5.3 : prospects, séparés des clients.
     general.push({ href: "/prospects", libelle: "Prospects", icone: "prospects" });
+  }
+  if (decider(acteur, "offre.gerer").ok) {
+    // Étape 5.4 : offres chiffrées.
+    general.push({ href: "/offres", libelle: "Offres", icone: "offres" });
   }
   if (decider(acteur, "echeance.gerer").ok) {
     general.push({ href: "/echeances", libelle: "Échéances", icone: "echeances" });
@@ -178,6 +184,14 @@ export function construireMenu(acteur: Acteur): SectionMenu[] {
       href: "/administration/categories-demande",
       libelle: "Catégories de demandes",
       icone: "categories_demande",
+    });
+  }
+  if (decider(acteur, "crm.parametrer").ok) {
+    // Étape 5.4 : étapes du pipeline, origines et motifs de perte (direction).
+    gestion.push({
+      href: "/administration/crm",
+      libelle: "Paramètres commerciaux",
+      icone: "crm",
     });
   }
   if (

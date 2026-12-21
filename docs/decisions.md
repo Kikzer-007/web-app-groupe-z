@@ -978,3 +978,53 @@ Réponses du 15.12.2026 aux questions sur la saisie des prestations réelles (L1
   - Les liens d'une fiche reprise sont recopiés dans les notes du prospect (« Lien (dirigeant) avec … (Z-…) »), car un prospect n'a pas de liens.
   - On ne signe pas une opportunité de prospect : on passe par l'ouverture du client.
   - Les origines ne se modifient qu'à l'étape 5.4.
+
+## 22.12.2026 — FMS lot 5, étape 5.4 : offres et référentiels du pipeline
+
+- **Permissions** :
+  - `offre.gerer` (module Prospects, « créer ») pour les rôles métier, comme les prospects ;
+  - `crm.parametrer` (module Pipeline, « modifier ») pour la direction : étapes, origines, motifs de perte.
+- **Offres** (`offre`), nées d'une opportunité ouverte, client ou prospect.
+  - La base attribue le numéro (O-AAAA-0001, suite par année), recopie l'entité de l'opportunité et tient le total, qui ne se saisit jamais.
+  - En-tête : date, validité (30 jours par défaut), responsable, introduction imprimée.
+  - **Lignes** (`offre_ligne`) : prestation de l'entité (ou texte libre), quantité, unité (heure ou forfait), prix unitaire, remarque. Montant calculé par la base. On ne les modifie qu'en brouillon.
+  - **Cycle de vie**, contrôlé par la base : brouillon → envoyée → acceptée, refusée ou expirée ; une envoyée ou une expirée revient au brouillon pour être corrigée.
+    - Envoyer demande une ligne ; la date d'envoi et la relance (10 jours plus tard par défaut) se posent seules.
+    - Refuser demande un motif du référentiel, avec une précision libre.
+    - Accepter demande un client : l'offre d'un prospect s'accepte après l'ouverture du client.
+  - **L'opportunité suit** :
+    - la création fait passer une opportunité détectée ou proposée « offre en cours » ;
+    - l'envoi lui donne le montant de l'offre ;
+    - l'acceptation la signe et ajoute le service au client, comme une signature dans le pipeline ;
+    - le refus la rend perdue avec le même motif, si la case est cochée et qu'aucune autre offre n'est en cours.
+  - **Expiration** : la tâche de conservation de la nuit (`/api/cron/conservation`) marque « expirées » les offres envoyées dont la validité est passée.
+- **« Préparer le mandat »** (fiduciaire, offre acceptée, `mandat.creer`) :
+  - crée un mandat en préparation avec le responsable de l'offre et les prestations de ses lignes ;
+  - si le client a déjà un mandat en cours, y ajoute les prestations manquantes ;
+  - reprend le budget de l'année depuis les lignes, si le mandat n'en a pas encore et si l'auteur peut gérer le budget : minutes et tarif horaire pour les lignes à l'heure, montant pour toutes ;
+  - rien ne s'active seul : le responsable relit, puis active le mandat.
+  - Les autres entités gardent l'ajout du service.
+- **PDF simple** (L5-5) : en-tête du groupe et de l'entité, destinataire, lignes, total, validité, interlocuteur ; sans logo. Lecture journalisée ; l'envoi au client reste manuel.
+- **Qui voit quoi**, en base (RLS) : les offres des entités du collaborateur et celles qu'il suit, si l'opportunité lui est visible. Un brouillon s'efface ; une offre envoyée reste pour l'historique.
+- **Référentiels du pipeline** (plan § 5.5) :
+  - **étapes** (`etape_pipeline`) : libellé et probabilité par entité (10/30/60/100/0 par défaut ; « signée » vaut toujours 100, « perdue » 0 ; probabilités croissantes) ;
+  - **motifs de perte** (`motif_perte`) : prix, concurrent choisi, pas de besoin, sans réponse, autre ;
+  - **origines des prospects**, désormais modifiables ;
+  - une valeur utilisée ne s'efface pas, elle se désactive ; la base refuse un motif inactif.
+- **Pipeline** :
+  - libellés des colonnes réglés pour les entités affichées ;
+  - montant pondéré par colonne et pour l'ensemble des opportunités ouvertes ;
+  - « Perdue » se choisit dans les motifs, avec une précision ;
+  - lien « Offres » sur les cartes proposées et en offre.
+- **Écrans** :
+  - **Offres** (menu Mon travail, après Prospects) : « Mes offres » et « Toutes » ; filtres état (dont « À relancer ») et entité ; les relances d'abord. « Nouvelle offre » choisit une opportunité ouverte.
+  - **Fiche de l'offre** : lignes, en-tête, suivi (envoyer, relancer, accepter, refuser, expirer, revenir au brouillon), PDF, « Préparer le mandat ».
+  - Fiche du prospect : les offres de chaque opportunité et « Créer l'offre ».
+  - **Paramètres commerciaux** (menu Gestion, direction) : étapes par entité, origines, motifs de perte.
+- **Exports** CSV et Excel (`offre.gerer`) : une ligne par offre, ou une ligne par ligne d'offre ; journalisés et plafonnés.
+- **nLPD** : les offres appartiennent au client ; elles figurent dans l'export du client et du prospect. À l'effacement, elles partent avec les opportunités et leur journal ne garde qu'une empreinte.
+- **Seed** : les étapes par défaut de chaque entité et une offre fictive par statut (brouillon d'un prospect, envoyée à relancer, acceptée au mandat à préparer, refusée pour le prix, expirée).
+- **Écarts au plan** :
+  - L'alerte « À décider » du Cockpit pour les offres à relancer vient à l'étape 5.5 ; d'ici là, elles sont en tête de la liste des offres.
+  - Une offre acceptée s'efface avec le client, comme ses mandats : ses durées de conservation sont celles du dossier.
+  - Le texte libre du motif de perte reste, comme précision du motif choisi.

@@ -202,19 +202,24 @@ describe("opportunités et pipeline", () => {
         ajouterService: false,
       }),
     ).toMatchObject({ ok: false, erreur: expect.stringContaining("impossible") });
+    const prix = await db.motifPerte.findUniqueOrThrow({ where: { code: "prix" } });
     expect(
       await changerStatutOpportunite(courtier, {
         opportuniteId: o.id,
         statut: "perdue",
+        motifPerteId: prix.id,
         motifPerte: "Trop cher",
         ajouterService: false,
       }),
     ).toMatchObject({ ok: true });
     expect(
-      await db.opportunite.findUniqueOrThrow({ where: { id: o.id }, select: { motifPerte: true } }),
-    ).toEqual({ motifPerte: "Trop cher" });
+      await db.opportunite.findUniqueOrThrow({
+        where: { id: o.id },
+        select: { motifPerte: true, motifPerteId: true },
+      }),
+    ).toEqual({ motifPerte: "Trop cher", motifPerteId: prix.id });
     const pipeline = await chargerPipeline(db, courtier, {});
-    expect(pipeline.perdues.map((c) => c.motifPerte)).toEqual(["Trop cher"]);
+    expect(pipeline.perdues.map((c) => c.motifPerte)).toEqual(["Prix — Trop cher"]);
 
     expect(
       await changerStatutOpportunite(courtier, {
@@ -226,9 +231,9 @@ describe("opportunités et pipeline", () => {
     expect(
       await db.opportunite.findUniqueOrThrow({
         where: { id: o.id },
-        select: { motifPerte: true, statut: true },
+        select: { motifPerte: true, motifPerteId: true, statut: true },
       }),
-    ).toEqual({ motifPerte: null, statut: "detectee" });
+    ).toEqual({ motifPerte: null, motifPerteId: null, statut: "detectee" });
   });
 
   it("la signature avec « ajouter le service » active le service chez le client", async () => {

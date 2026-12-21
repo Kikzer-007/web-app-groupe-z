@@ -19,6 +19,7 @@ import { SERVICES_PAR_ENTITE } from "@/lib/clients/referentiels";
 import { transactionPour } from "@/lib/db";
 import { formaterDate, formaterMontant, nomCollaborateur } from "@/lib/format";
 import { libelleService, LIBELLES_STATUT_OPPORTUNITE } from "@/lib/opportunites/regles";
+import { LIBELLES_STATUT_OFFRE } from "@/lib/offres/regles";
 import {
   effacementPrevu,
   LIBELLES_STATUT_PROSPECT,
@@ -37,6 +38,13 @@ import {
   enregistrerProspectAction,
   reprendreContactAction,
 } from "../actions";
+
+/** Une offre naît d'une opportunité ouverte (étape 5.4). */
+const STATUTS_OUVERTS_OFFRE: ReadonlySet<string> = new Set([
+  "detectee",
+  "proposee",
+  "offre_en_cours",
+]);
 
 export const metadata: Metadata = { title: "Prospect" };
 
@@ -63,6 +71,7 @@ export default async function PageProspect({ params, searchParams }: Props) {
   const ouvert = STATUTS_PROSPECT_OUVERTS.includes(prospect.statut);
   const entites = ORDRE_ENTITES.filter((e) => utilisateur.entites.includes(e));
   const peutOpportunite = ouvert && utilisateur.permissions.includes("opportunite.gerer");
+  const peutOffre = utilisateur.permissions.includes("offre.gerer");
   const peutOuvrir =
     prospect.statut !== "converti" && utilisateur.permissions.includes("client.ecrire");
   const aujourdhui = aujourdhuiUtc();
@@ -202,6 +211,23 @@ export default async function PageProspect({ params, searchParams }: Props) {
                           ? ` · ${formaterMontant(Number(o.montantEstime), { devise: true })}`
                           : ""}
                       </span>
+                      {o.offres.length > 0 || (peutOffre && STATUTS_OUVERTS_OFFRE.has(o.statut)) ? (
+                        <span className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-xs">
+                          {o.offres.map((f) => (
+                            <Link key={f.id} href={`/offres/${f.id}`} className="underline">
+                              Offre {f.numero} ({LIBELLES_STATUT_OFFRE[f.statut]})
+                            </Link>
+                          ))}
+                          {peutOffre && STATUTS_OUVERTS_OFFRE.has(o.statut) ? (
+                            <Link
+                              href={`/offres?opportunite=${o.id}#nouvelle-offre`}
+                              className="font-medium underline"
+                            >
+                              Créer l&apos;offre<span className="sr-only"> : {o.titre}</span>
+                            </Link>
+                          ) : null}
+                        </span>
+                      ) : null}
                     </li>
                   ))}
                 </ul>

@@ -47,6 +47,7 @@ const METIER = [
   ...EXPORTS_METIER,
   "demande.saisir",
   "prospect.gerer",
+  "offre.gerer",
 ];
 const MANDATS_FIDUCIAIRE = ["mandat.consulter", "mandat.creer", "mandat.modifier"];
 const AJOUTEES_DEPUIS: Partial<Record<CodeRoleDepart, readonly string[]>> = {
@@ -92,6 +93,7 @@ const AJOUTEES_DEPUIS: Partial<Record<CodeRoleDepart, readonly string[]>> = {
     "qualite.exporter",
     "demande.consulter_tout",
     "demande.parametrer",
+    "crm.parametrer",
   ],
   administrateur: ["referentiel.gerer", ...ANNUAIRE, "audit.exporter", "jour_ferie.gerer"],
 };
