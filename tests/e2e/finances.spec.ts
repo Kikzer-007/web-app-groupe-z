@@ -185,3 +185,25 @@ test("le cron note les dépassements ; la direction règle les seuils", async ({
   await seuils.getByRole("button", { name: "Enregistrer les seuils" }).click();
   await expect(messages(page)).toHaveText("Seuils enregistrés.");
 });
+
+test("le responsable voit ses mandats en dépassement et leur rentabilité, sans coût ni marge", async ({
+  page,
+}) => {
+  // Après le passage du cron (test précédent), le back-office est responsable de mandats fictifs budgétés.
+  await seConnecter(page, "backoffice@groupe-z.test");
+  await attendreAccueil(page, "Bastien");
+  const carte = page.getByText("Mes mandats en dépassement");
+  await expect(carte).toBeVisible();
+  await accessible(page);
+  await page
+    .getByRole("link", { name: /^M-\d+ · / })
+    .first()
+    .click();
+  await expect(page.getByText(/^Rentabilité \d{4}$/)).toBeVisible();
+  await expect(page.getByText(/^(Dépassé|\d+ % atteints)$/).first()).toBeVisible();
+  const main = page.getByRole("main");
+  await expect(main.getByText("Valeur du temps", { exact: true })).toBeVisible();
+  await expect(main.getByText("Coût interne", { exact: true })).toHaveCount(0);
+  await expect(main.getByText("Marge", { exact: true })).toHaveCount(0);
+  await accessible(page);
+});

@@ -716,3 +716,13 @@ Réponses du 15.12.2026 aux questions sur la saisie des prestations réelles (L1
 - **nLPD** : les alertes du client sont exportées, comptées et effacées avec ses mandats.
 - **Seed** : pas d'alerte écrite par le seed ; le cron les note au premier passage (l'e2e l'appelle).
 - `app_rentabilite_mandats` accepte désormais le contexte interne (cron), avec coût interne complet.
+
+## 21.12.2026 — FMS lot 3, étape 3.5 : recette du lot 3
+
+- **Recette rédigée** : `docs/recette/fms-lot-3.md`, douze critères tirés du plan (budgets, tarif de la prestation, honoraires, qui voit quoi, calcul, liste, seuils, détection, pastilles et carte, exports, nLPD, droits). Chacun a sa preuve automatisée et sa vérification à la main, sur les comptes fictifs. L'import Odoo (3.2, reporté) n'est pas recetté.
+- **Trous comblés par la recette** :
+  - l'export et l'effacement nLPD n'avaient pas de preuve pour les dépassements : `tests/integration/nlpd.test.ts` crée désormais une alerte de budget ; l'export la contient, l'effacement la compte et la retire ;
+  - la carte d'accueil « Mes mandats en dépassement » et la vue du responsable (rentabilité sans coût ni marge) n'avaient pas de test d'écran : un test de bout en bout les couvre, avec axe.
+- **Reste à vérifier sur le serveur du pilote** : la détection quotidienne par le cron (désactivé en développement sans `CRON_SECRET`).
+- **Pas encore faits** (notés au plan et à la recette) : période libre, regroupements, détail traçable des saisies valorisées et son export.
+- **Plan** : lot 3 réalisé et recetté, sauf l'étape 3.2.

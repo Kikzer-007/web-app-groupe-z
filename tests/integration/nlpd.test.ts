@@ -244,6 +244,18 @@ describe("nLPD", () => {
         remarque: "Facture du bouclement de Marie",
       },
     });
+    // Seuil de budget franchi (FMS lot 3, étape 3.4) : écrit par le cron seul.
+    await transactionPour({ type: "systeme", libelle: "test-nlpd" }, (tx) =>
+      tx.alerteBudget.create({
+        data: {
+          mandatId: mandat.id,
+          annee: 2026,
+          seuil: "avertissement",
+          mesure: "heures",
+          part: "0.850",
+        },
+      }),
+    );
     await transactionPour({ type: "systeme", libelle: "test-nlpd" }, (tx) =>
       tx.saisieTemps.create({
         data: {
@@ -469,7 +481,12 @@ describe("nLPD", () => {
         numeroGroupe: string;
         journal: unknown[];
         liensSource: { cible: { numeroGroupe: string } }[];
-        mandats: { membres: { role: string }[]; budgets: unknown[]; honoraires: unknown[] }[];
+        mandats: {
+          membres: { role: string }[];
+          budgets: unknown[];
+          honoraires: unknown[];
+          alertesBudget: unknown[];
+        }[];
         saisiesTemps: unknown[];
       };
       fichiers: { present: boolean }[];
@@ -516,6 +533,9 @@ describe("nLPD", () => {
     ]);
     expect(json.client.mandats[0]?.honoraires).toEqual([
       expect.objectContaining({ montant: "1500", numeroFacture: "FZ-NLPD-0001" }),
+    ]);
+    expect(json.client.mandats[0]?.alertesBudget).toEqual([
+      expect.objectContaining({ annee: 2026, seuil: "avertissement", part: "0.85" }),
     ]);
     expect(json.client.saisiesTemps).toEqual([
       expect.objectContaining({ minutes: 90, commentaire: "Bouclement de Marie" }),
@@ -686,6 +706,7 @@ describe("nLPD", () => {
         mandat_prestation: 1,
         mandat_membre: 1,
         budget_mandat: 1,
+        alerte_budget: 1,
         honoraire: 1,
         saisie_temps: 1,
         evenement_metier: 1,
