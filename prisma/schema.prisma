@@ -37,9 +37,12 @@ model Entite {
   /// Destinataire des tâches et opportunités créées par les règles quand le
   /// client n'a pas d'affectation dans l'entité (phase 3, Q31).
   responsableDefautId String?    @map("responsable_defaut_id")
+  /// Canton du lieu de travail : ses jours fériés réduisent la capacité (FMS lot 4, L4-1).
+  canton              String?
   createdAt           DateTime   @default(now()) @map("created_at")
 
   responsableDefaut Utilisateur? @relation("EntiteResponsableDefaut", fields: [responsableDefautId], references: [id], onDelete: SetNull)
+  cantonTravail     Canton?      @relation(fields: [canton], references: [code], onDelete: Restrict)
 
   roles        RoleEntite[]
   utilisateurs UtilisateurEntite[]
@@ -1783,7 +1786,9 @@ model Canton {
   code    String @id
   libelle String
 
-  clients Client[]
+  clients     Client[]
+  entites     Entite[]
+  joursFeries JourFerie[]
 
   @@map("canton")
 }
@@ -2421,4 +2426,33 @@ model AlerteBudget {
   @@unique([mandatId, annee, seuil])
   @@index([annee])
   @@map("alerte_budget")
+}
+
+/// Jour férié (FMS lot 4, étape 4.0) : référentiel daté. Sans canton, il vaut
+/// pour toutes les entités (jour fédéral) ; avec un canton, pour les entités
+/// de ce canton. Il retire une journée de la capacité.
+model JourFerie {
+  id           String   @id @default(uuid(7))
+  date         DateTime @db.Date
+  libelle      String
+  canton       String?
+  modifieParId String?  @map("modifie_par_id")
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+  cantonRef    Canton?  @relation(fields: [canton], references: [code], onDelete: Restrict)
+
+  @@index([date])
+  @@map("jour_ferie")
+}
+
+/// Seuils de charge (FMS lot 4, L4-2, L4-5), en pour cent : surcharge,
+/// sous-occupation et cible du taux productif. Réglés par la direction.
+model SeuilCharge {
+  code         String   @id
+  pourcent     Int
+  /// Sans clé étrangère : les seuils survivent à la purge des comptes ; le journal garde l'auteur.
+  modifieParId String?  @map("modifie_par_id")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  @@map("seuil_charge")
 }

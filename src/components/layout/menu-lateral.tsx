@@ -4,6 +4,7 @@ import type { CSSProperties } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
+  CalendarOff,
   Briefcase,
   Calculator,
   CalendarDays,
@@ -45,6 +46,7 @@ const ICONES = {
   validation: ClipboardCheck,
   rubriques: FolderCheck,
   referentiels: ListTree,
+  jours_feries: CalendarOff,
   processus: Route,
   avancement: ChartGantt,
   collaborateurs: Contact,
@@ -76,6 +78,7 @@ const MODULE: Record<ElementMenu["icone"], string> = {
   regles: "gestion",
   rubriques: "gestion",
   referentiels: "gestion",
+  jours_feries: "gestion",
   processus: "gestion",
   finances: "gestion",
   acces: "gestion",

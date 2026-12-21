@@ -47,6 +47,12 @@ export type DefinitionModule = {
  * GU-2) complétés du dossier permanent et des accès en ligne (14.12.2026).
  */
 export const MODULES = {
+  cockpit: {
+    libelle: "Cockpit",
+    description: "Indicateurs, capacité et taux d'occupation, aide à l'affectation",
+    ordre: 5,
+    systeme: false,
+  },
   clients: {
     libelle: "Clients",
     description: "Liste des clients, fiche groupe, ouverture d'un client",
@@ -244,6 +250,24 @@ export const CATALOGUE_PERMISSIONS: Readonly<
     { sensible: true },
   ),
   "finances.parametrer": p("finances", "modifier", "Régler les seuils de dépassement des budgets"),
+  "cockpit.consulter": p("cockpit", "consulter", "Voir le cockpit des entités du périmètre", {
+    sensible: true,
+  }),
+  "cockpit.parametrer": p(
+    "cockpit",
+    "modifier",
+    "Régler les seuils de charge et la cible du taux productif",
+  ),
+  "capacite.consulter": p(
+    "cockpit",
+    "consulter",
+    "Voir la capacité et l'occupation des collaborateurs du périmètre",
+    { sensible: true },
+  ),
+  "capacite.exporter": p("cockpit", "exporter", "Exporter la capacité (CSV, Excel)", {
+    sensible: true,
+  }),
+  "jour_ferie.gerer": p("cockpit", "modifier", "Tenir les jours fériés"),
   "honoraire.saisir": p(
     "finances",
     "creer",

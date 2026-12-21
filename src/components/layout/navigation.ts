@@ -26,6 +26,7 @@ export type ElementMenu = {
     | "validation"
     | "rubriques"
     | "referentiels"
+    | "jours_feries"
     | "processus"
     | "avancement"
     | "collaborateurs"
@@ -118,6 +119,14 @@ export function construireMenu(acteur: Acteur): SectionMenu[] {
       href: "/administration/referentiels",
       libelle: "Référentiels",
       icone: "referentiels",
+    });
+  }
+  if (!decider(acteur, "utilisateur.gerer").ok && decider(acteur, "jour_ferie.gerer").ok) {
+    // FMS lot 4, étape 4.0 : la direction tient les jours fériés sans l'administration complète.
+    gestion.push({
+      href: "/administration/jours-feries",
+      libelle: "Jours fériés",
+      icone: "jours_feries",
     });
   }
   if (decider(acteur, "processus.gerer").ok) {

@@ -76,8 +76,13 @@ const AJOUTEES_DEPUIS: Partial<Record<CodeRoleDepart, readonly string[]>> = {
     "finances.exporter",
     "honoraire.saisir",
     "finances.parametrer",
+    "cockpit.consulter",
+    "cockpit.parametrer",
+    "capacite.consulter",
+    "capacite.exporter",
+    "jour_ferie.gerer",
   ],
-  administrateur: ["referentiel.gerer", ...ANNUAIRE, "audit.exporter"],
+  administrateur: ["referentiel.gerer", ...ANNUAIRE, "audit.exporter", "jour_ferie.gerer"],
 };
 const attendues = (code: CodeRoleDepart) =>
   [
