@@ -15,6 +15,7 @@ import {
   FolderCheck,
   ListTree,
   ListChecks,
+  ShieldCheck,
   KeyRound,
   PiggyBank,
   Route,
@@ -58,6 +59,7 @@ const ICONES = {
   mandats: Briefcase,
   finances: PiggyBank,
   listes_controle: ListChecks,
+  qualite: ShieldCheck,
   acces: KeyRound,
 } as const;
 
@@ -90,6 +92,7 @@ const MODULE: Record<ElementMenu["icone"], string> = {
   processus: "gestion",
   finances: "gestion",
   listes_controle: "gestion",
+  qualite: "gestion",
   acces: "gestion",
 };
 

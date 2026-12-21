@@ -135,6 +135,8 @@ export const TABLES_EFFACEES = [
   "saisie_temps",
   // Contrôles qualité (FMS lot 5, étape 5.0) : détachés, sans commentaire.
   "controle",
+  // Anomalies (FMS lot 5, étape 5.1) : gardées pour les statistiques par cause, sans description.
+  "anomalie",
   // Contacts (FMS lot 1, étape 1.7) : les liens, et les contacts qui ne sont
   // plus liés à personne.
   "contact_client",
@@ -170,6 +172,7 @@ export const LIBELLES_TABLE: Readonly<Record<TableEffacee, string>> = {
   honoraire: "Honoraires facturés (détachés du client, sans numéro de facture)",
   saisie_temps: "Heures saisies (détachées du client, sans commentaire)",
   controle: "Contrôles qualité (détachés du client, sans commentaire)",
+  anomalie: "Anomalies qualité (détachées du client, sans description)",
   contact_client: "Liens avec les contacts",
   contact: "Contacts sans autre client",
 };

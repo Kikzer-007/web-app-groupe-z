@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { ListChecks } from "lucide-react";
 import { FilAdministration, lireRetours, Retours } from "@/components/administration/retours";
 import { Badge } from "@/components/ui/badge";
@@ -58,6 +59,12 @@ export default async function PageListesControle({ searchParams }: Props) {
           être terminée. Une étape de processus choisit sa liste ; la tâche générée en hérite.
           Modifier une liste ne change pas les contrôles déjà faits. Chaque changement est
           journalisé.
+        </p>
+        <p className="mt-2 text-sm">
+          <Link href="/administration/causes-anomalie" className="underline">
+            Causes d&apos;anomalie
+          </Link>{" "}
+          : le référentiel que le contrôleur choisit pour chaque point non conforme.
         </p>
       </div>
       <Retours message={message} erreur={erreur} />

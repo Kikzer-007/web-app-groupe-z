@@ -15,11 +15,18 @@ import {
   schemaTache,
 } from "@/lib/taches/regles";
 import { z } from "zod";
-import { lireReponses, schemaControle, schemaControleRequis } from "@/lib/qualite/regles";
+import {
+  lireAnomalies,
+  lireReponses,
+  schemaControle,
+  schemaControleRequis,
+  schemaTraitementAnomalie,
+} from "@/lib/qualite/regles";
 import {
   changerControleRequis,
   demanderControle,
   enregistrerControle,
+  traiterAnomalie,
 } from "@/lib/qualite/service";
 import {
   ajouterDependance,
@@ -157,11 +164,22 @@ export async function supprimerCommentaireAction(formData: FormData): Promise<vo
 export async function enregistrerControleAction(formData: FormData): Promise<void> {
   const champs = Object.fromEntries(formData);
   const reponses = lireReponses(champs);
+  const anomalies = lireAnomalies(champs);
   await executer(
     formData,
     schemaControle,
-    (utilisateur, saisie) => enregistrerControle(utilisateur, { ...saisie, reponses }),
+    (utilisateur, saisie) => enregistrerControle(utilisateur, { ...saisie, reponses, anomalies }),
     "Contrôle enregistré.",
+  );
+}
+
+/** Anomalie corrigée ou acceptée (étape 5.1) ; droits vérifiés en base. */
+export async function traiterAnomalieAction(formData: FormData): Promise<void> {
+  await executer(
+    formData,
+    schemaTraitementAnomalie,
+    traiterAnomalie,
+    formData.get("statut") === "acceptee" ? "Anomalie acceptée." : "Anomalie corrigée.",
   );
 }
 

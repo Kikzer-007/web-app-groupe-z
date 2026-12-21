@@ -96,6 +96,17 @@ export async function chargerDossierClient(db: Lecteur, clientId: string) {
                 select: { libelle: true, reponse: true },
                 orderBy: { ordre: "asc" },
               },
+              // Anomalies (étape 5.1).
+              anomalies: {
+                select: {
+                  gravite: true,
+                  statut: true,
+                  description: true,
+                  createdAt: true,
+                  cause: { select: { libelle: true } },
+                },
+                orderBy: { createdAt: "asc" },
+              },
             },
             orderBy: { createdAt: "asc" },
           },
@@ -253,6 +264,10 @@ export function comptagesDossier(dossier: DossierClient): Comptages {
     tache_commentaire: dossier.taches.reduce((n, t) => n + t.commentaires.length, 0),
     tache: dossier.taches.length,
     controle: dossier.taches.reduce((n, t) => n + t.controles.length, 0),
+    anomalie: dossier.taches.reduce(
+      (n, t) => n + t.controles.reduce((m, c) => m + c.anomalies.length, 0),
+      0,
+    ),
     consentement: dossier.consentements.length,
     client_lien: dossier.liensSource.length + dossier.liensCible.length,
     identifiant_externe: dossier.identifiantsExternes.length,
@@ -468,6 +483,12 @@ export async function executerEffacement(
       ).count;
       // Contrôles qualité (FMS lot 5) : gardés pour les statistiques, détachés
       // de la tâche et du mandat, sans commentaire.
+      tables["anomalie"] = (
+        await tx.anomalie.updateMany({
+          where: { controle: { tache: { clientId: dossier.id } } },
+          data: { description: null },
+        })
+      ).count;
       tables["controle"] = (
         await tx.controle.updateMany({
           where: { tache: { clientId: dossier.id } },

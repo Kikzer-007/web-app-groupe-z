@@ -301,6 +301,14 @@ describe("nLPD", () => {
         controleurId: direction.id,
         resultat: "a_corriger",
         commentaire: "Le numéro de Marie est faux.",
+        // Anomalie (étape 5.1) : gardée pour les statistiques, sans description.
+        anomalies: {
+          create: {
+            causeId: (await migrator.causeAnomalie.findFirstOrThrow()).id,
+            gravite: "mineure",
+            description: "Numéro de Marie à corriger.",
+          },
+        },
       },
     });
     const recent = await deposerDocument(
@@ -720,6 +728,7 @@ describe("nLPD", () => {
         honoraire: 1,
         saisie_temps: 1,
         controle: 1,
+        anomalie: 1,
         evenement_metier: 1,
         declenchement_regle: 1,
         opportunite: 1,
@@ -743,6 +752,9 @@ describe("nLPD", () => {
     // Le contrôle reste pour les statistiques, sans tâche ni commentaire.
     expect(await migrator.controle.findMany({ where: { clientEfface: true } })).toMatchObject([
       { tacheId: null, mandatId: null, commentaire: null, resultat: "a_corriger" },
+    ]);
+    expect(await migrator.anomalie.findMany()).toMatchObject([
+      { description: null, gravite: "mineure", statut: "ouverte" },
     ]);
 
     // Journal : les événements restent, les contenus sont remplacés par leur empreinte.

@@ -18,7 +18,12 @@ import type { TacheStatut } from "@/generated/prisma/enums";
 import { ENTITES_UI } from "@/lib/auth/libelles";
 import { Propositions } from "@/components/affectation/propositions";
 import { EncartControle } from "@/components/qualite/encart-controle";
-import { chargerControleTache, peutChangerControleRequis } from "@/lib/qualite/service";
+import { EncartCorrection } from "@/components/qualite/encart-correction";
+import {
+  chargerControleTache,
+  chargerCorrection,
+  peutChangerControleRequis,
+} from "@/lib/qualite/service";
 import { PROPOSITIONS_MAX } from "@/lib/affectation/regles";
 import { contexteTache, proposerAffectation } from "@/lib/affectation/service";
 import { exiger } from "@/lib/authz";
@@ -50,6 +55,7 @@ import {
   changerStatutTacheAction,
   demanderControleAction,
   enregistrerControleAction,
+  traiterAnomalieAction,
   commenterTacheAction,
   modifierCommentaireAction,
   modifierTacheAction,
@@ -170,8 +176,9 @@ export default async function PageTache({ params, searchParams }: Props) {
 
   // FMS lot 5, étape 5.0 : contrôle à quatre yeux (droits et blocage vérifiés en base).
   const qualite = await transactionPour(utilisateur.contexte, async (tx) => {
-    const [controle, peutChanger] = await Promise.all([
+    const [controle, correction, peutChanger] = await Promise.all([
       chargerControleTache(tx, tache),
+      chargerCorrection(tx, tache.id),
       close ? false : peutChangerControleRequis(tx, tache, utilisateur),
     ]);
     const listes = peutChanger
@@ -183,9 +190,14 @@ export default async function PageTache({ params, searchParams }: Props) {
       : [];
     return {
       controle,
+      correction,
       reglage: peutChanger ? { listes, checklistId: tache.checklistId } : undefined,
     };
   });
+  const traiter = {
+    utilisateurId: utilisateur.id,
+    tout: utilisateur.permissions.includes("qualite.consulter"),
+  };
   const terminaisonBloquee = qualite.controle !== null && qualite.controle.etat !== "valide";
 
   const maintenant = new Date();
@@ -548,6 +560,14 @@ export default async function PageTache({ params, searchParams }: Props) {
         </div>
 
         <div className="space-y-6 self-start">
+          {qualite.correction ? (
+            <EncartCorrection
+              correction={qualite.correction}
+              chemin={chemin}
+              traiter={traiter}
+              action={traiterAnomalieAction}
+            />
+          ) : null}
           <EncartControle
             tacheId={tache.id}
             chemin={chemin}
@@ -555,7 +575,9 @@ export default async function PageTache({ params, searchParams }: Props) {
             estResponsable={tache.responsableId === utilisateur.id}
             close={close}
             reglage={qualite.reglage}
+            traiter={traiter}
             actions={{
+              traiter: traiterAnomalieAction,
               enregistrer: enregistrerControleAction,
               demander: demanderControleAction,
               changer: changerControleRequisAction,

@@ -14,6 +14,7 @@ import {
   Settings,
   Users,
   Workflow,
+  Bug,
   ListChecks,
 } from "lucide-react";
 import type { ReactNode } from "react";
@@ -111,6 +112,12 @@ export default async function PageAdministration() {
                 icone: <ListChecks />,
                 titre: "Listes de contrôle",
                 texte: "Points vérifiés avant de terminer une tâche « contrôle requis ».",
+              },
+              {
+                href: "/administration/causes-anomalie",
+                icone: <Bug />,
+                titre: "Causes d'anomalie",
+                texte: "Référentiel des anomalies relevées par les contrôles.",
               },
             ]
           : []),

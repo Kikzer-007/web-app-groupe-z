@@ -63,6 +63,7 @@ describe("construireMenu", () => {
       "Fiduciaire",
       "Informatique",
       "Cockpit",
+      "Qualité",
       "Journal d'audit",
       "Règles d'automatisation",
       "Pièces du dossier permanent",
