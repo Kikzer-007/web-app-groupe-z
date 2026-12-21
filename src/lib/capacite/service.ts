@@ -3,6 +3,9 @@ import type { DbTransaction } from "@/lib/db";
 import {
   ajouterJours,
   bornesMois,
+  moisPrecedent,
+  SEMAINES_GRILLE,
+  type FiltresGrille,
   bornesSemaine,
   joursFeriesVaud,
   SEUILS_CHARGE,
@@ -199,4 +202,139 @@ export function messageJourFerie(erreur: unknown): string {
     return "Modification refusée.";
   }
   return "L'enregistrement a échoué.";
+}
+
+// ---------------------------------------------------------------------------
+// Grille de capacité (étape 4.1 ; plan § 6). `app_capacite` ne renvoie que
+// les personnes que l'utilisateur peut voir ; les autres sortent de la grille.
+
+export type LigneGrille = {
+  utilisateurId: string;
+  nom: string;
+  prenom: string;
+  equipe: string | null;
+  semaines: Map<string, SemaineCapacite>;
+  /** Mois clos précédent : taux d'occupation (heures validées). */
+  moisPrecedent: SommesCapacite;
+};
+
+export async function chargerGrille(
+  tx: DbTransaction,
+  filtres: FiltresGrille,
+  aujourdhui: Date,
+  plafond = 200,
+): Promise<{ lignes: LigneGrille[]; seuils: SeuilsCharge }> {
+  const fiches = await tx.collaborateur.findMany({
+    where: {
+      statut: { not: "sorti" },
+      utilisateur: { actif: true },
+      ...(filtres.equipe ? { equipeId: filtres.equipe } : {}),
+      ...(filtres.entite ? { equipe: { entite: { code: filtres.entite } } } : {}),
+    },
+    orderBy: [{ utilisateur: { nom: "asc" } }, { utilisateur: { prenom: "asc" } }],
+    select: {
+      utilisateur: { select: { id: true, nom: true, prenom: true } },
+      equipe: { select: { libelle: true } },
+    },
+    take: plafond,
+  });
+  const ids = fiches.map((f) => f.utilisateur.id);
+  const fin = ajouterJours(filtres.debut, 7 * SEMAINES_GRILLE - 1);
+  const precedent = moisPrecedent(aujourdhui);
+  const [semaines, mois, seuils] = await Promise.all([
+    chargerCapacite(tx, ids, filtres.debut, fin),
+    chargerCapacite(tx, ids, precedent.du, precedent.au),
+    chargerSeuilsCharge(tx),
+  ]);
+  const cle = (d: Date) => d.toISOString().slice(0, 10);
+  const lignes = fiches.flatMap((f): LigneGrille[] => {
+    const siennes = semaines.filter((s) => s.utilisateurId === f.utilisateur.id);
+    if (siennes.length === 0) return [];
+    return [
+      {
+        utilisateurId: f.utilisateur.id,
+        nom: f.utilisateur.nom,
+        prenom: f.utilisateur.prenom,
+        equipe: f.equipe?.libelle ?? null,
+        semaines: new Map(siennes.map((s) => [cle(s.semaine), s])),
+        moisPrecedent: sommer(mois.filter((s) => s.utilisateurId === f.utilisateur.id)),
+      },
+    ];
+  });
+  return { lignes, seuils };
+}
+
+/**
+ * Détail d'une case : les sommes et les tâches ouvertes de la semaine que le
+ * lecteur peut ouvrir (règles des tâches inchangées : une tâche sans client
+ * reste à son responsable et à son auteur). Le reste de la charge prévue est
+ * donné en bloc, sans titre.
+ */
+export async function chargerDetailSemaine(
+  tx: DbTransaction,
+  utilisateurId: string,
+  semaine: Date,
+) {
+  const au = ajouterJours(semaine, 6);
+  const [lignes, taches] = await Promise.all([
+    chargerCapacite(tx, [utilisateurId], semaine, au),
+    tx.tache.findMany({
+      where: {
+        responsableId: utilisateurId,
+        echeance: { gte: semaine, lte: au },
+        statut: { in: ["a_faire", "en_cours", "en_attente", "attente_client"] },
+      },
+      orderBy: [{ echeance: "asc" }, { titre: "asc" }],
+      select: { id: true, titre: true, echeance: true, dureePrevueMinutes: true },
+    }),
+  ]);
+  const sommes = lignes[0];
+  if (!sommes) return null;
+  const listees = taches.reduce((t, x) => t + (x.dureePrevueMinutes ?? 0), 0);
+  return { sommes, taches, nonListees: Math.max(0, sommes.prevues - listees) };
+}
+
+/**
+ * Règle les seuils (en %). La base garde la sous-occupation sous la
+ * surcharge à chaque écriture : on écrit d'abord celui qui ne croise pas.
+ */
+export async function enregistrerSeuilsCharge(
+  tx: DbTransaction,
+  s: { surcharge: number; sousOccupation: number; cibleProductif: number },
+): Promise<void> {
+  const ecrire = async (code: string, pourcent: number) => {
+    const { count } = await tx.seuilCharge.updateMany({ where: { code }, data: { pourcent } });
+    if (count === 0) throw new Error("introuvable");
+  };
+  const actuel = await chargerSeuilsCharge(tx);
+  if (s.sousOccupation < Math.round(actuel.surcharge * 100)) {
+    await ecrire("sous_occupation", s.sousOccupation);
+    await ecrire("surcharge", s.surcharge);
+  } else {
+    await ecrire("surcharge", s.surcharge);
+    await ecrire("sous_occupation", s.sousOccupation);
+  }
+  await ecrire("cible_productif", s.cibleProductif);
+}
+
+export function messageSeuilsCharge(erreur: unknown): string {
+  const texte = erreur instanceof Error ? erreur.message : String(erreur);
+  if (texte.includes("La sous-occupation doit rester sous la surcharge.")) {
+    return "La sous-occupation doit rester sous la surcharge.";
+  }
+  if (/row-level security|42501|introuvable/i.test(texte)) {
+    return "Modification refusée : seule la direction règle les seuils.";
+  }
+  return "L'enregistrement a échoué.";
+}
+
+/** Grille ouverte : `capacite.consulter`, ou responsable d'une équipe active (L0-5, L4-3). */
+export async function peutVoirGrille(
+  tx: DbTransaction,
+  utilisateurId: string,
+  permissions: readonly string[],
+): Promise<boolean> {
+  if (!(await cockpitOuvert(tx))) return false;
+  if (permissions.includes("capacite.consulter")) return true;
+  return (await tx.equipe.count({ where: { responsableId: utilisateurId, actif: true } })) > 0;
 }

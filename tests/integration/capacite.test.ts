@@ -4,9 +4,14 @@ import { droitsDeFiche, SELECTION_DROITS } from "@/lib/authz/chargement";
 import { taux } from "@/lib/capacite/regles";
 import {
   chargerCapacite,
+  chargerDetailSemaine,
+  chargerGrille,
   chargerMaCapacite,
   chargerSeuilsCharge,
+  enregistrerSeuilsCharge,
   messageJourFerie,
+  messageSeuilsCharge,
+  peutVoirGrille,
   preremplirJoursFeries,
 } from "@/lib/capacite/service";
 import { transactionPour, type ContexteAcces } from "@/lib/db";
@@ -179,6 +184,13 @@ describe("capacité", () => {
   });
 
   afterAll(async () => {
+    for (const [code, pourcent] of [
+      ["surcharge", 110],
+      ["sous_occupation", 60],
+      ["cible_productif", 75],
+    ] as const) {
+      await migrator.seuilCharge.update({ where: { code }, data: { pourcent } });
+    }
     await migrator.jourFerie.deleteMany();
     await viderTables();
     await fermer();
@@ -286,5 +298,72 @@ describe("capacité", () => {
       tx.seuilCharge.updateMany({ where: { code: "cible_productif" }, data: { pourcent: 50 } }),
     );
     expect(count).toBe(0);
+  });
+
+  it("grille : la direction voit tout le monde, le responsable son équipe, un collègue rien", async () => {
+    const voir = (qui: UtilisateurConnecte) =>
+      lire(qui, (tx) => peutVoirGrille(tx, qui.id, qui.permissions));
+    expect(await voir(u.direction!)).toBe(true);
+    expect(await voir(u.resp!)).toBe(true);
+    expect(await voir(u.collegue!)).toBe(false);
+
+    const filtres = { debut: LUNDI };
+    const aujourdhui = d("2026-03-20");
+    const direction = await lire(u.direction!, (tx) => chargerGrille(tx, filtres, aujourdhui));
+    const membre = direction.lignes.find((l) => l.utilisateurId === u.membre!.id);
+    expect(membre?.equipe).toBe("Comptabilité (test)");
+    expect(membre?.semaines.get("2026-03-02")).toMatchObject({ capacite: 1200, prevues: 600 });
+    expect(membre?.semaines.size).toBe(12);
+    expect(direction.lignes.map((l) => l.utilisateurId)).toContain(u.collegue!.id);
+
+    const resp = await lire(u.resp!, (tx) => chargerGrille(tx, filtres, aujourdhui));
+    const vus = resp.lignes.map((l) => l.utilisateurId);
+    expect(vus).toContain(u.membre!.id);
+    expect(vus).not.toContain(u.collegue!.id);
+
+    // Filtre d'équipe et détail d'une case : sommes et tâches ouvertes de la semaine.
+    const equipe = await migrator.equipe.findFirstOrThrow({
+      where: { libelle: "Comptabilité (test)" },
+    });
+    const filtree = await lire(u.direction!, (tx) =>
+      chargerGrille(tx, { debut: LUNDI, equipe: equipe.id }, aujourdhui),
+    );
+    expect(filtree.lignes.map((l) => l.utilisateurId)).toEqual([u.membre!.id]);
+    const detail = await lire(u.direction!, (tx) => chargerDetailSemaine(tx, u.membre!.id, LUNDI));
+    expect(detail?.sommes.absences).toBe(240);
+    // Les tâches sans client restent à leur responsable : la direction n'en voit que la charge.
+    expect(detail?.taches).toHaveLength(0);
+    expect(detail?.nonListees).toBe(600);
+    const siennes = await lire(u.membre!, (tx) => chargerDetailSemaine(tx, u.membre!.id, LUNDI));
+    expect(siennes?.taches).toHaveLength(2);
+    expect(siennes?.nonListees).toBe(0);
+    expect(
+      await lire(u.collegue!, (tx) => chargerDetailSemaine(tx, u.membre!.id, LUNDI)),
+    ).toBeNull();
+  });
+
+  it("seuils : la direction les règle dans les deux sens ; un fiduciaire est refusé", async () => {
+    await lire(u.direction!, (tx) =>
+      enregistrerSeuilsCharge(tx, { surcharge: 130, sousOccupation: 120, cibleProductif: 80 }),
+    );
+    expect(await lire(u.direction!, (tx) => chargerSeuilsCharge(tx))).toEqual({
+      surcharge: 1.3,
+      sousOccupation: 1.2,
+      cibleProductif: 0.8,
+    });
+    await lire(u.direction!, (tx) =>
+      enregistrerSeuilsCharge(tx, { surcharge: 110, sousOccupation: 60, cibleProductif: 75 }),
+    );
+    expect(await lire(u.direction!, (tx) => chargerSeuilsCharge(tx))).toEqual({
+      surcharge: 1.1,
+      sousOccupation: 0.6,
+      cibleProductif: 0.75,
+    });
+    const refus = await lire(u.membre!, (tx) =>
+      enregistrerSeuilsCharge(tx, { surcharge: 120, sousOccupation: 50, cibleProductif: 70 }),
+    ).catch((e: unknown) => messageSeuilsCharge(e));
+    expect(refus).toBe("Modification refusée : seule la direction règle les seuils.");
+    const journal = await migrator.journalAudit.count({ where: { ressource: "seuil_charge" } });
+    expect(journal).toBeGreaterThanOrEqual(6);
   });
 });
