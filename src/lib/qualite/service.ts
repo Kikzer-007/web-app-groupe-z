@@ -500,3 +500,30 @@ export async function chargerTableauQualite(tx: DbTransaction, f: FiltresQualite
     prestations: filtres[1],
   };
 }
+
+/**
+ * Accueil (étape 5.5) : les contrôles que je peux faire (`app_peut_controler`,
+ * jamais l'auteur), les plus anciens d'abord. Module fermé : aucun.
+ */
+export async function chargerControlesAFaire(tx: DbTransaction, limite = 5) {
+  const ids = await tx.$queryRaw<{ id: string }[]>`
+    SELECT t.id FROM tache t
+    WHERE t.controle_requis AND t.controle_demande_le IS NOT NULL
+      AND t.statut NOT IN ('terminee', 'annulee')
+      AND app_peut_controler(t.id)
+    ORDER BY t.controle_demande_le, t.id
+    LIMIT ${limite}`;
+  if (ids.length === 0) return [];
+  const taches = await tx.tache.findMany({
+    where: { id: { in: ids.map((i) => i.id) } },
+    select: {
+      id: true,
+      titre: true,
+      controleDemandeLe: true,
+      responsable: { select: { prenom: true, nom: true } },
+      client: { select: { nom: true } },
+    },
+  });
+  // Même ordre que la requête ; une tâche que la RLS cache ne s'affiche pas.
+  return ids.flatMap((i) => taches.filter((t) => t.id === i.id));
+}

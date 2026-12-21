@@ -1,6 +1,6 @@
 # FMS, lot 5 — Qualité, demandes clients et CRM — plan
 
-Statut : **validé le 22.12.2026**, en cours (étapes 5.0 à 5.4 faites) ; questions L5-1 à L5-8 tranchées le 22.12.2026 (§ 13). La conception d'ensemble est dans `evolutions/fms-conception.md` (lot 5 dans la partie E ; modèle de données en C.3 ; questions D8 et D13) et dans `evolutions/prospects-et-clients.md` (questions PR-1 à PR-6). Le D1 s'applique : la qualité est propre à la fiduciaire ; les demandes clients et le CRM servent tout le groupe, comme le pipeline actuel.
+Statut : **validé le 22.12.2026**, en cours (étapes 5.0 à 5.5 faites) ; questions L5-1 à L5-8 tranchées le 22.12.2026 (§ 13). La conception d'ensemble est dans `evolutions/fms-conception.md` (lot 5 dans la partie E ; modèle de données en C.3 ; questions D8 et D13) et dans `evolutions/prospects-et-clients.md` (questions PR-1 à PR-6). Le D1 s'applique : la qualité est propre à la fiduciaire ; les demandes clients et le CRM servent tout le groupe, comme le pipeline actuel.
 
 **Réserve, comme aux lots 3 et 4** : les listes de contrôle, les causes d'anomalie et les catégories de demandes sont des exemples fictifs. La fiduciaire fournira les siennes au pilote.
 
@@ -187,7 +187,7 @@ Le seed reçoit :
 | 5.2   | `fms/l5-demandes`    | Module Demandes clients, catégories, saisie, listes, onglets client et mandat, carte d'accueil, exports, nLPD (**fait le 22.12.2026**)    |
 | 5.3   | `fms/l5-prospects`   | Module Prospects, table `prospect`, pipeline client ou prospect, conversion, statut client déduit, reprise, nLPD (**fait le 22.12.2026**) |
 | 5.4   | `fms/l5-offres`      | Offres et lignes, PDF, statuts et relances, mandat préparé depuis l'offre, référentiels du pipeline (**fait le 22.12.2026**)              |
-| 5.5   | `fms/l5-indicateurs` | Indicateurs commerciaux, tuiles Qualité et Commercial du Cockpit, exports                                                                 |
+| 5.5   | `fms/l5-indicateurs` | Indicateurs commerciaux, tuiles Qualité et Commercial du Cockpit, exports (**fait le 22.12.2026**)                                        |
 | 5.6   | `fms/l5-recette`     | Recette du lot 5                                                                                                                          |
 
 Chaque étape est fusionnée seule, avec ses tests (unitaires, intégration, bout en bout) et sa mise à jour de `docs/decisions.md`. Les trois parties (qualité 5.0–5.1, demandes 5.2, CRM 5.3–5.5) sont indépendantes : leur ordre peut changer selon les besoins du pilote.

@@ -140,6 +140,14 @@ export const CODES_INDICATEURS = [
   "cout_interne",
   "minutes_mandats_validees",
   "minutes_sans_tarif",
+  // FMS lot 5, étape 5.5 (`app_indicateurs_cockpit_lot5`), état du jour.
+  "controles_en_attente",
+  "anomalies_ouvertes",
+  "demandes_en_retard",
+  "pipeline_pondere",
+  "offres_attente",
+  "offres_attente_montant",
+  "offres_a_relancer",
 ] as const;
 export type CodeIndicateur = (typeof CODES_INDICATEURS)[number];
 /** Ce que la base a renvoyé : un code absent n'est pas autorisé à l'appelant. */
@@ -239,11 +247,14 @@ export function formaterIndicateur(v: number | null, format: FormatIndicateur): 
 // ---------------------------------------------------------------------------
 // Tuiles (§ 6) : chaque chiffre ouvre la liste qui le compose (principe 2).
 
-export type GroupeTuile = "finances" | "operations" | "capacite" | "portefeuille";
+export type GroupeTuile =
+  "finances" | "operations" | "qualite" | "commercial" | "capacite" | "portefeuille";
 
 export const LIBELLES_GROUPES: Readonly<Record<GroupeTuile, string>> = {
   finances: "Finances",
   operations: "Opérations",
+  qualite: "Qualité",
+  commercial: "Commercial",
   capacite: "Capacité",
   portefeuille: "Portefeuille",
 };
@@ -264,7 +275,8 @@ export type Tuile = {
   /** Indicateur de période, comparé à l'année précédente ; sinon l'état du jour. */
   periode: boolean;
   valeur: (c: ContexteTuile) => number | null | undefined;
-  lien?: (f: FiltresCockpit, equipe: boolean) => string;
+  /** Sans lien (undefined) quand la liste n'est pas ouverte à la portée affichée. */
+  lien?: (f: FiltresCockpit, equipe: boolean) => string | undefined;
   aide?: string;
 };
 
@@ -423,6 +435,63 @@ export const TUILES: readonly Tuile[] = [
     lien: () => "/temps/validation",
   },
   {
+    groupe: "operations",
+    cle: "demandes_en_retard",
+    libelle: "Demandes en retard",
+    format: "nombre",
+    periode: false,
+    valeur: (c) => c.totaux.demandes_en_retard,
+    lien: (_f, equipe) => (equipe ? undefined : url("/demandes", { vue: "toutes", retard: "1" })),
+    aide: "Demandes clients sans réponse à leur échéance.",
+  },
+  {
+    groupe: "qualite",
+    cle: "controles_en_attente",
+    libelle: "Contrôles en attente",
+    format: "nombre",
+    periode: false,
+    valeur: (c) => c.totaux.controles_en_attente,
+    lien: (_f, equipe) => (equipe ? undefined : "/qualite"),
+    aide: "Tâches « contrôle requis » dont le contrôle est demandé.",
+  },
+  {
+    groupe: "qualite",
+    cle: "anomalies_ouvertes",
+    libelle: "Anomalies ouvertes",
+    format: "nombre",
+    periode: false,
+    valeur: (c) => c.totaux.anomalies_ouvertes,
+    lien: () => "/qualite",
+  },
+  {
+    groupe: "commercial",
+    cle: "pipeline_pondere",
+    libelle: "Pipeline pondéré",
+    format: "chf",
+    periode: false,
+    valeur: (c) => c.totaux.pipeline_pondere,
+    lien: (f) => url("/pipeline", { entite: f.entite }),
+    aide: "Montant estimé des opportunités ouvertes × probabilité de l'étape.",
+  },
+  {
+    groupe: "commercial",
+    cle: "offres_attente",
+    libelle: "Offres en attente de réponse",
+    format: "nombre",
+    periode: false,
+    valeur: (c) => c.totaux.offres_attente,
+    lien: (f) => url("/offres", { vue: "toutes", etat: "envoyees", entite: f.entite }),
+  },
+  {
+    groupe: "commercial",
+    cle: "offres_attente_montant",
+    libelle: "Montant des offres en attente",
+    format: "chf",
+    periode: false,
+    valeur: (c) => c.totaux.offres_attente_montant,
+    lien: (f) => url("/offres", { vue: "toutes", etat: "envoyees", entite: f.entite }),
+  },
+  {
     groupe: "capacite",
     cle: "occupation",
     libelle: "Taux d'occupation",
@@ -543,6 +612,12 @@ export const ACTIONS: readonly Action[] = [
     libelle: (n) =>
       `${pluriel(n, "mandat en dépassement a", "mandats en dépassement ont")} encore une tâche ouverte`,
     lien: "/finances/rentabilite?depassement=1",
+  },
+  {
+    cle: "offres_a_relancer",
+    libelle: (n) =>
+      `${pluriel(n, "offre envoyée attend", "offres envoyées attendent")} une relance`,
+    lien: "/offres?vue=toutes&etat=a_relancer",
   },
   {
     cle: "collaborateurs_sans_contrat",

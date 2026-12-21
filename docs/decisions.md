@@ -1028,3 +1028,29 @@ Réponses du 15.12.2026 aux questions sur la saisie des prestations réelles (L1
   - L'alerte « À décider » du Cockpit pour les offres à relancer vient à l'étape 5.5 ; d'ici là, elles sont en tête de la liste des offres.
   - Une offre acceptée s'efface avec le client, comme ses mandats : ses durées de conservation sont celles du dossier.
   - Le texte libre du motif de perte reste, comme précision du motif choisi.
+
+## 22.12.2026 — FMS lot 5, étape 5.5 : indicateurs commerciaux et Cockpit
+
+- **Permission** `crm.consulter` (module Pipeline, « consulter », sensible) pour la direction.
+- **Indicateurs commerciaux** (menu Mon travail, après Offres) :
+  - période (mois, trimestre, année) et entité, comparées à la même période de l'année précédente (L4-7) ;
+  - nouveaux prospects, en tout et par origine ;
+  - taux de conversion : parmi les prospects de la période, la part devenue cliente depuis ;
+  - offres envoyées, acceptées et refusées, en nombre et en montant ; taux d'acceptation (acceptées ÷ répondues) ;
+  - opportunités signées et délai moyen de la détection à la signature ;
+  - pertes par motif, avec leur montant ;
+  - pipeline ouvert du jour par étape et montant pondéré (probabilités de l'entité).
+  - La base calcule et vérifie le droit et les entités (`app_indicateurs_commerciaux`) ; sans droit, rien ne sort.
+- **Export** CSV et Excel : une ligne par indicateur et par détail, avec l'année précédente ; taux en pour cent, délai en jours ; journalisé.
+- **Cockpit** (état du jour, `app_indicateurs_cockpit_lot5`, même portée que le Cockpit du lot 4) :
+  - tuile **Qualité** : contrôles en attente, anomalies ouvertes ;
+  - tuile **Commercial** : pipeline pondéré, offres en attente de réponse et leur montant ;
+  - **Demandes en retard** parmi les opérations ;
+  - « À décider » : les offres envoyées à relancer ;
+  - le responsable d'équipe voit les contrôles en attente et les demandes en retard de son équipe, sans le commercial ni les anomalies.
+- **Accueil** : carte « Contrôles à faire » (ceux que la base me laisse faire, jamais mon propre travail), seulement si elle n'est pas vide. La carte « Mes demandes en retard » existait depuis l'étape 5.2.
+- **Offres** : nouvel état de liste « Envoyées, sans réponse », ouvert depuis la tuile Commercial.
+- **Correction de l'étape 5.4** : la base exigeait encore un motif de perte en texte ; marquer une opportunité perdue avec le seul motif du référentiel échouait. La contrainte accepte désormais le motif du référentiel ou le texte.
+- **Écarts au plan** :
+  - le taux de conversion suit la cohorte des prospects de la période (pas les conversions de la période), pour rester entre 0 et 100 % ;
+  - le pipeline pondéré est l'état du jour, sans comparaison à l'année précédente (pas d'historique des étapes).

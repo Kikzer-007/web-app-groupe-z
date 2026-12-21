@@ -65,6 +65,7 @@ export type Permission =
   | "demande.parametrer"
   | "prospect.gerer"
   | "offre.gerer"
+  | "crm.consulter"
   | "crm.parametrer"
   | "document.lire"
   | "document.ecrire"
@@ -303,6 +304,7 @@ export const ROLES_DE_DEPART: Readonly<Record<CodeRoleDepart, readonly Permissio
     "demande.consulter_tout",
     "demande.parametrer",
     // Étape 5.4 : étapes du pipeline, origines, motifs de perte.
+    "crm.consulter",
     "crm.parametrer",
   ],
   administrateur: [
