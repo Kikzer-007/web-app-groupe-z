@@ -862,3 +862,40 @@ Réponses du 15.12.2026 aux questions sur la saisie des prestations réelles (L1
   - deux listes d'exemple (bouclement, décompte TVA) ;
   - une étape « contrôle requis » dans deux modèles ;
   - deux tâches du compte fiduciaire, l'une en attente de contrôle, l'autre renvoyée « à corriger ».
+
+## 22.12.2026 — FMS lot 5, étape 5.1 : anomalies et tâche de correction
+
+- **Causes d'anomalie** : un référentiel (`cause_anomalie`), tenu par la direction (`qualite.parametrer`) sur une page Administration, accessible aussi depuis les listes de contrôle.
+  - La migration pose six causes d'exemple : erreur de saisie, pièce manquante, mauvaise imputation, délai non tenu, erreur de calcul, autre.
+  - Une cause déjà utilisée ne s'efface pas : elle se désactive.
+- **Anomalies** (`anomalie`) : relevées avec le contrôle, par `app_enregistrer_controle`, qui prend maintenant un cinquième paramètre.
+  - Chaque point non conforme devient une anomalie et demande une cause. Le champ Cause n'apparaît que si le point est coché « non conforme » ; c'est du CSS (`:has`), sans JavaScript.
+  - La gravité par défaut suit le point : majeure s'il est obligatoire, mineure sinon. Le contrôleur peut la changer.
+  - Une anomalie libre, hors liste, peut s'ajouter.
+  - Une anomalie majeure interdit « Valider ».
+  - Les anomalies d'un contrôle validé sont « acceptées ». Un contrôle validé clôt aussi, comme « corrigées », les anomalies encore ouvertes des contrôles précédents de la même tâche.
+  - Pas d'écriture directe : la RLS lit à travers le contrôle ; seule l'effacement nLPD peut modifier une anomalie.
+- **Tâche de correction** (L5-3), créée par la base pour un contrôle « à corriger » :
+  - pour le responsable de la tâche, priorité haute, échéance à trois jours ouvrables ;
+  - titre « Corriger : … », avec le commentaire et la liste des anomalies dans sa description ;
+  - liée au contrôle (`controle.tache_correction_id`).
+
+  La terminer marque ses anomalies ouvertes « corrigées ». Sa fiche montre un encart Correction, avec la tâche d'origine et les anomalies.
+
+- **Traiter une anomalie à la main** (`app_traiter_anomalie`) : « corrigée » ou « acceptée telle quelle ». Réservé à la direction (`qualite.consulter`) et au contrôleur qui l'a relevée ; jamais à l'auteur du travail.
+- **Prestation du contrôle** (`controle.prestation_id`) : celle de l'étape, sinon celle de la liste. Elle sert aux filtres et aux statistiques ; les contrôles déjà faits ont été repris.
+- **Page Qualité** (menu Gestion, `qualite.consulter`, direction), sur une période (mois, trimestre, année) avec des filtres prestation et contrôleur :
+  - les tâches qui attendent un contrôle, les plus anciennes d'abord, avec le nombre de jours ;
+  - les anomalies par cause et par mois, avec le nombre de majeures et d'ouvertes ;
+  - les anomalies ouvertes, à traiter ;
+  - les contrôles faits.
+
+  La page ne classe aucune personne (principe 3).
+
+  **Écart au plan** : le responsable de mandat n'a pas encore cette page pour ses mandats. Il voit les contrôles et les anomalies sur les fiches des tâches. Sa vue d'équipe viendra avec la tuile Qualité du Cockpit (étape 5.5).
+
+- **Exports** CSV et Excel des contrôles et des anomalies (`qualite.exporter`), journalisés et plafonnés. L'export des anomalies n'a aucune colonne de personne.
+- **nLPD** : les anomalies entrent dans l'export du client. À l'effacement, elles restent pour les statistiques par cause, sans description. La tâche de correction s'efface avec les tâches du client.
+- **Seed** :
+  - les anomalies du contrôle « à corriger » d'exemple et sa tâche de correction ;
+  - deux tâches contrôlées et terminées les mois passés, avec des anomalies corrigées et acceptées.

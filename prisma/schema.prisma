@@ -309,6 +309,7 @@ model Utilisateur {
   membreDeMandats            MandatMembre[]          @relation("MandatMembreUtilisateur")
   contactsCrees              Contact[]               @relation("ContactCreePar")
   controlesFaits             Controle[]              @relation("ControleControleur")
+  anomaliesTraitees          Anomalie[]              @relation("AnomalieTraiteePar")
 
   @@map("utilisateur")
 }
@@ -770,6 +771,8 @@ model Tache {
   /// Le responsable a demandé le contrôle ; remis à nul par un contrôle « à corriger ».
   controleDemandeLe DateTime?           @map("controle_demande_le")
   controles         Controle[]
+  /// Étape 5.1 : le contrôle « à corriger » dont cette tâche est la correction.
+  correctionDe      Controle?           @relation("ControleCorrection")
 
   @@unique([processusId, etapeId])
   @@index([responsableId, statut, echeance])
@@ -1771,6 +1774,7 @@ model Prestation {
   budgets           BudgetMandat[]
   honoraires        Honoraire[]
   checklists        ChecklistModele[]
+  controles         Controle[]              @relation("ControlePrestation")
 
   @@index([entiteId, actif, ordre])
   @@map("prestation")
@@ -2526,24 +2530,31 @@ model ChecklistPoint {
 /// Contrôle à quatre yeux d'une tâche. Écrit seulement par
 /// `app_enregistrer_controle` ; détaché du client à l'effacement nLPD.
 model Controle {
-  id               String           @id @default(uuid(7))
-  tacheId          String?          @map("tache_id")
-  mandatId         String?          @map("mandat_id")
-  entiteId         String?          @map("entite_id")
-  checklistId      String?          @map("checklist_id")
-  checklistLibelle String?          @map("checklist_libelle")
-  controleurId     String           @map("controleur_id")
-  resultat         ResultatControle
-  commentaire      String?
-  clientEfface     Boolean          @default(false) @map("client_efface")
-  createdAt        DateTime         @default(now()) @map("created_at")
+  id                String           @id @default(uuid(7))
+  tacheId           String?          @map("tache_id")
+  mandatId          String?          @map("mandat_id")
+  entiteId          String?          @map("entite_id")
+  checklistId       String?          @map("checklist_id")
+  checklistLibelle  String?          @map("checklist_libelle")
+  /// Étape 5.1 : prestation contrôlée (de l'étape, sinon de la liste), pour les statistiques.
+  prestationId      String?          @map("prestation_id")
+  /// Étape 5.1 (L5-3) : tâche de correction créée par un contrôle « à corriger ».
+  tacheCorrectionId String?          @unique @map("tache_correction_id")
+  controleurId      String           @map("controleur_id")
+  resultat          ResultatControle
+  commentaire       String?
+  clientEfface      Boolean          @default(false) @map("client_efface")
+  createdAt         DateTime         @default(now()) @map("created_at")
 
-  tache      Tache?           @relation(fields: [tacheId], references: [id], onDelete: SetNull)
-  mandat     Mandat?          @relation(fields: [mandatId], references: [id], onDelete: SetNull)
-  entite     Entite?          @relation(fields: [entiteId], references: [id], onDelete: Restrict)
-  checklist  ChecklistModele? @relation(fields: [checklistId], references: [id], onDelete: SetNull)
-  controleur Utilisateur      @relation("ControleControleur", fields: [controleurId], references: [id], onDelete: Restrict)
-  points     ControlePoint[]
+  tache           Tache?           @relation(fields: [tacheId], references: [id], onDelete: SetNull)
+  mandat          Mandat?          @relation(fields: [mandatId], references: [id], onDelete: SetNull)
+  entite          Entite?          @relation(fields: [entiteId], references: [id], onDelete: Restrict)
+  checklist       ChecklistModele? @relation(fields: [checklistId], references: [id], onDelete: SetNull)
+  controleur      Utilisateur      @relation("ControleControleur", fields: [controleurId], references: [id], onDelete: Restrict)
+  prestation      Prestation?      @relation("ControlePrestation", fields: [prestationId], references: [id], onDelete: SetNull)
+  tacheCorrection Tache?           @relation("ControleCorrection", fields: [tacheCorrectionId], references: [id], onDelete: SetNull)
+  points          ControlePoint[]
+  anomalies       Anomalie[]
 
   @@index([tacheId, createdAt])
   @@index([mandatId])
@@ -2559,8 +2570,59 @@ model ControlePoint {
   obligatoire Boolean
   reponse     ReponsePoint
 
-  controle Controle @relation(fields: [controleId], references: [id], onDelete: Cascade)
+  controle  Controle   @relation(fields: [controleId], references: [id], onDelete: Cascade)
+  anomalies Anomalie[]
 
   @@index([controleId, ordre])
   @@map("controle_point")
+}
+
+enum GraviteAnomalie {
+  mineure
+  majeure
+}
+
+enum StatutAnomalie {
+  ouverte
+  corrigee
+  acceptee
+}
+
+/// Causes d'anomalie (FMS lot 5, étape 5.1) : référentiel, exemples fictifs.
+model CauseAnomalie {
+  id           String   @id @default(uuid(7))
+  libelle      String   @unique
+  ordre        Int      @default(0)
+  actif        Boolean  @default(true)
+  modifieParId String?  @map("modifie_par_id")
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  anomalies Anomalie[]
+
+  @@map("cause_anomalie")
+}
+
+/// Anomalie relevée par un contrôle (étape 5.1) : un fait, pas une faute.
+model Anomalie {
+  id              String          @id @default(uuid(7))
+  controleId      String          @map("controle_id")
+  controlePointId String?         @map("controle_point_id")
+  causeId         String          @map("cause_id")
+  description     String?
+  gravite         GraviteAnomalie
+  statut          StatutAnomalie  @default(ouverte)
+  traiteeLe       DateTime?       @map("traitee_le")
+  traiteeParId    String?         @map("traitee_par_id")
+  createdAt       DateTime        @default(now()) @map("created_at")
+
+  controle      Controle       @relation(fields: [controleId], references: [id], onDelete: Cascade)
+  controlePoint ControlePoint? @relation(fields: [controlePointId], references: [id], onDelete: SetNull)
+  cause         CauseAnomalie  @relation(fields: [causeId], references: [id], onDelete: Restrict)
+  traiteePar    Utilisateur?   @relation("AnomalieTraiteePar", fields: [traiteeParId], references: [id], onDelete: SetNull)
+
+  @@index([controleId])
+  @@index([statut, createdAt])
+  @@index([causeId, createdAt])
+  @@map("anomalie")
 }

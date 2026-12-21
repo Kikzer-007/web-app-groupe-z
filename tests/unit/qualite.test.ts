@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
 import {
+  compterParCause,
   etatControle,
+  joursDepuis,
+  lireAnomalies,
+  lireFiltresQualite,
+  moisDe,
+  parametresQualite,
   lireReponses,
   messageQualite,
   schemaChecklist,
@@ -43,5 +49,82 @@ describe("qualité : contrôle à quatre yeux (FMS lot 5, étape 5.0)", () => {
       "Dites ce qui est à corriger.",
     );
     expect(messageQualite(new Error("duplicate key value"))).toBeNull();
+  });
+
+  it("lit les anomalies par point et la libre ; ignore le vide et l'inconnu", () => {
+    const CAUSE = "01a27a52-72de-779d-8650-34bffe546400";
+    expect(
+      lireAnomalies({
+        [`cause-${ID}`]: CAUSE,
+        [`gravite-${ID}`]: "majeure",
+        [`description-${ID}`]: "  Relevé manquant  ",
+        "cause-libre": CAUSE,
+        "gravite-libre": "enorme",
+        "description-libre": " ",
+        "cause-pas-un-id": CAUSE,
+        [`cause-${ID.replace("a", "c")}`]: "pas-une-cause",
+      }),
+    ).toEqual({
+      [ID]: { cause: CAUSE, gravite: "majeure", description: "Relevé manquant" },
+      libre: { cause: CAUSE },
+    });
+  });
+});
+
+describe("page Qualité (FMS lot 5, étape 5.1)", () => {
+  const aujourdhui = new Date("2026-12-22T00:00:00Z");
+  it("filtres : l'année en cours par défaut, une période et des identifiants valides", () => {
+    const f = lireFiltresQualite({}, aujourdhui);
+    expect([f.periode.type, f.periode.code]).toEqual(["annee", "2026"]);
+    const g = lireFiltresQualite(
+      { type: "trimestre", p: "2026-T3", prestation: ID, controleur: "x" },
+      aujourdhui,
+    );
+    expect(g).toMatchObject({ prestation: ID, periode: { code: "2026-T3" } });
+    expect(g.controleur).toBeUndefined();
+    expect(parametresQualite(g, { p: "2026-T2" })).toEqual({
+      type: "trimestre",
+      p: "2026-T2",
+      prestation: ID,
+    });
+    expect(moisDe(g.periode)).toEqual(["2026-07", "2026-08", "2026-09"]);
+    expect(moisDe(f.periode)).toHaveLength(12);
+  });
+  it("compte par cause et par mois, hors période exclue ; les plus fréquentes d'abord", () => {
+    const a = (cause: string, iso: string, gravite = "mineure", statut = "ouverte") => ({
+      cause,
+      createdAt: new Date(iso),
+      gravite: gravite as "mineure" | "majeure",
+      statut: statut as "ouverte" | "corrigee" | "acceptee",
+    });
+    const lignes = compterParCause(
+      [
+        a("Pièce manquante", "2026-07-03T10:00:00Z", "majeure"),
+        a("Erreur de saisie", "2026-07-04T10:00:00Z", "mineure", "corrigee"),
+        a("Pièce manquante", "2026-09-30T23:00:00Z", "mineure", "acceptee"),
+        a("Délai non tenu", "2026-10-01T00:00:00Z"),
+      ],
+      ["2026-07", "2026-08", "2026-09"],
+    );
+    expect(lignes).toEqual([
+      {
+        cause: "Pièce manquante",
+        parMois: { "2026-07": 1, "2026-08": 0, "2026-09": 1 },
+        total: 2,
+        majeures: 1,
+        ouvertes: 1,
+      },
+      {
+        cause: "Erreur de saisie",
+        parMois: { "2026-07": 1, "2026-08": 0, "2026-09": 0 },
+        total: 1,
+        majeures: 0,
+        ouvertes: 0,
+      },
+    ]);
+  });
+  it("jours d'attente, jamais négatifs", () => {
+    expect(joursDepuis(new Date("2026-12-19T15:00:00Z"), new Date("2026-12-22T09:00:00Z"))).toBe(2);
+    expect(joursDepuis(new Date("2026-12-23T00:00:00Z"), aujourdhui)).toBe(0);
   });
 });

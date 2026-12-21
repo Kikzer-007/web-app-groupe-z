@@ -35,6 +35,7 @@ export type ElementMenu = {
     | "mandats"
     | "finances"
     | "listes_controle"
+    | "qualite"
     | "acces";
 };
 
@@ -102,6 +103,10 @@ export function construireMenu(acteur: Acteur): SectionMenu[] {
   if (decider(acteur, "cockpit.consulter").ok) {
     // FMS lot 4, étape 4.2 : la direction arrive sur l'accueil, le Cockpit est au menu (L4-8).
     gestion.push({ href: "/cockpit", libelle: "Cockpit", icone: "cockpit" });
+  }
+  if (decider(acteur, "qualite.consulter").ok) {
+    // FMS lot 5, étape 5.1 : contrôles et anomalies (direction).
+    gestion.push({ href: "/qualite", libelle: "Qualité", icone: "qualite" });
   }
   if (decider(acteur, "audit.lire_tout").ok) {
     gestion.push({ href: "/journal", libelle: "Journal d'audit", icone: "journal" });

@@ -246,8 +246,11 @@ describe("écrans d'administration des accès", () => {
         checklist_modele: ["qualite"],
         checklist_point: ["qualite"],
         controle: ["qualite"],
+        // Anomalies (FMS lot 5, étape 5.1).
+        cause_anomalie: ["qualite"],
+        anomalie: ["qualite"],
       });
-      expect(Object.keys(modules)).toHaveLength(39);
+      expect(Object.keys(modules)).toHaveLength(41);
       // Le socle reste lisible : clients, journal, administration.
       expect(modules).not.toHaveProperty("client");
       expect(modules).not.toHaveProperty("journal_audit");

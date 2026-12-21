@@ -2,7 +2,18 @@ import "server-only";
 import type { ReponsePoint, ResultatControle } from "@/generated/prisma/enums";
 import type { UtilisateurConnecte } from "@/lib/auth/session";
 import { transactionPour, type DbTransaction } from "@/lib/db";
-import { etatControle, messageQualite, type SaisieChecklist, type SaisiePoint } from "./regles";
+import type { Prisma } from "@/lib/db";
+import {
+  compterParCause,
+  etatControle,
+  moisDe,
+  type FiltresQualite,
+  messageQualite,
+  type SaisieAnomalie,
+  type SaisieCause,
+  type SaisieChecklist,
+  type SaisiePoint,
+} from "./regles";
 
 export type Resultat = { ok: true; id: string } | { ok: false; erreur: string };
 
@@ -108,6 +119,89 @@ export async function retirerPoint(
   }
 }
 
+// --- Causes d'anomalie (qualite.parametrer, RLS) ----------------------------------------
+
+export async function chargerCauses(tx: DbTransaction) {
+  return tx.causeAnomalie.findMany({
+    orderBy: [{ actif: "desc" }, { ordre: "asc" }, { libelle: "asc" }],
+    select: {
+      id: true,
+      libelle: true,
+      ordre: true,
+      actif: true,
+      _count: { select: { anomalies: true } },
+    },
+  });
+}
+
+export async function enregistrerCause(
+  utilisateur: UtilisateurConnecte,
+  saisie: SaisieCause,
+): Promise<Resultat> {
+  try {
+    return await transactionPour(utilisateur.contexte, async (tx) => {
+      const data = { libelle: saisie.libelle, ordre: saisie.ordre, actif: saisie.actif };
+      const ligne = saisie.causeId
+        ? await tx.causeAnomalie.update({
+            where: { id: saisie.causeId },
+            data,
+            select: { id: true },
+          })
+        : await tx.causeAnomalie.create({ data, select: { id: true } });
+      return { ok: true as const, id: ligne.id };
+    });
+  } catch (erreur) {
+    const texte = erreur instanceof Error ? erreur.message : "";
+    return {
+      ok: false,
+      erreur: /unique|P2002/i.test(texte)
+        ? "Une cause porte déjà ce libellé."
+        : "La cause n'a pas pu être enregistrée.",
+    };
+  }
+}
+
+// --- Anomalies --------------------------------------------------------------------------
+
+export const SELECTION_ANOMALIE = {
+  id: true,
+  gravite: true,
+  statut: true,
+  description: true,
+  createdAt: true,
+  traiteeLe: true,
+  cause: { select: { libelle: true } },
+  controlePoint: { select: { libelle: true } },
+} as const;
+
+/** Corrigée ou acceptée, à la main (direction, ou le contrôleur qui l'a relevée). */
+export async function traiterAnomalie(
+  utilisateur: UtilisateurConnecte,
+  saisie: { anomalieId: string; statut: "corrigee" | "acceptee" },
+): Promise<Resultat> {
+  try {
+    return await transactionPour(utilisateur.contexte, async (tx) => {
+      await tx.$executeRaw`SELECT app_traiter_anomalie(${saisie.anomalieId}, ${saisie.statut})`;
+      return { ok: true as const, id: saisie.anomalieId };
+    });
+  } catch (erreur) {
+    return echec(erreur, "L'anomalie n'a pas pu être traitée.");
+  }
+}
+
+/** Tâche de correction (L5-3) : le contrôle dont elle découle, ses anomalies. */
+export async function chargerCorrection(tx: DbTransaction, tacheId: string) {
+  return tx.controle.findUnique({
+    where: { tacheCorrectionId: tacheId },
+    select: {
+      id: true,
+      createdAt: true,
+      tache: { select: { id: true, titre: true } },
+      anomalies: { orderBy: { createdAt: "asc" }, select: SELECTION_ANOMALIE },
+    },
+  });
+}
+
 // --- Contrôle d'une tâche ----------------------------------------------------------------
 
 /**
@@ -126,7 +220,7 @@ export async function chargerControleTache(
   },
 ) {
   if (!tache.controleRequis) return null;
-  const [checklist, controles, [droit]] = await Promise.all([
+  const [checklist, controles, causes, [droit]] = await Promise.all([
     tache.checklistId
       ? tx.checklistModele.findUnique({
           where: { id: tache.checklistId },
@@ -148,12 +242,20 @@ export async function chargerControleTache(
         commentaire: true,
         checklistLibelle: true,
         createdAt: true,
+        controleurId: true,
         controleur: { select: { prenom: true, nom: true } },
         points: {
           orderBy: { ordre: "asc" },
           select: { libelle: true, obligatoire: true, reponse: true },
         },
+        anomalies: { orderBy: { createdAt: "asc" }, select: SELECTION_ANOMALIE },
+        tacheCorrection: { select: { id: true, titre: true, statut: true } },
       },
+    }),
+    tx.causeAnomalie.findMany({
+      where: { actif: true },
+      orderBy: [{ ordre: "asc" }, { libelle: "asc" }],
+      select: { id: true, libelle: true },
     }),
     tx.$queryRaw<{ peut: boolean; module: boolean }[]>`
       SELECT app_peut_controler(${tache.id}) AS peut, app_module_ouvert('qualite') AS module`,
@@ -163,6 +265,7 @@ export async function chargerControleTache(
   return {
     checklist,
     controles,
+    causes,
     peutControler: Boolean(droit.peut),
     etat: etatControle(dernier, tache.controleDemandeLe),
   };
@@ -177,13 +280,15 @@ export async function enregistrerControle(
     resultat: ResultatControle;
     commentaire?: string | undefined;
     reponses: Record<string, ReponsePoint>;
+    anomalies?: Record<string, SaisieAnomalie>;
   },
 ): Promise<Resultat> {
   try {
     return await transactionPour(utilisateur.contexte, async (tx) => {
       const [ligne] = await tx.$queryRaw<{ id: string }[]>`
         SELECT app_enregistrer_controle(${saisie.tacheId}, ${saisie.resultat},
-          ${saisie.commentaire ?? null}, ${JSON.stringify(saisie.reponses)}::jsonb) AS id`;
+          ${saisie.commentaire ?? null}, ${JSON.stringify(saisie.reponses)}::jsonb,
+          ${JSON.stringify(saisie.anomalies ?? {})}::jsonb) AS id`;
       return { ok: true as const, id: ligne!.id };
     });
   } catch (erreur) {
@@ -255,4 +360,143 @@ export async function peutChangerControleRequis(
           AND ${tache.responsableId}::text <> ${utilisateur.id}::text)
     ) AS ok`;
   return Boolean(ligne?.ok);
+}
+
+// --- Page Qualité (qualite.consulter ; RLS) ------------------------------------------------
+
+/** Filtres communs aux contrôles et aux anomalies : période, prestation, contrôleur. */
+function filtreControles(f: FiltresQualite, avecPeriode: boolean): Prisma.ControleWhereInput {
+  return {
+    ...(avecPeriode
+      ? { createdAt: { gte: f.periode.du, lt: new Date(f.periode.au.getTime() + 86_400_000) } }
+      : {}),
+    ...(f.prestation ? { prestationId: f.prestation } : {}),
+    ...(f.controleur ? { controleurId: f.controleur } : {}),
+  };
+}
+
+export const PLAFOND_LISTE = 200;
+
+/** Contrôles faits dans la période (aussi pour l'export). */
+export async function chargerControles(tx: DbTransaction, f: FiltresQualite, plafond: number) {
+  return tx.controle.findMany({
+    where: filtreControles(f, true),
+    orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+    take: plafond,
+    select: {
+      id: true,
+      createdAt: true,
+      resultat: true,
+      checklistLibelle: true,
+      clientEfface: true,
+      tache: { select: { id: true, titre: true } },
+      mandat: { select: { numero: true, client: { select: { nom: true, numeroGroupe: true } } } },
+      prestation: { select: { libelle: true } },
+      controleur: { select: { prenom: true, nom: true } },
+      _count: { select: { anomalies: true } },
+    },
+  });
+}
+
+/** Anomalies : celles de la période, ou toutes les ouvertes (aussi pour l'export). */
+export async function chargerAnomalies(
+  tx: DbTransaction,
+  f: FiltresQualite,
+  plafond: number,
+  ouvertesSeules: boolean,
+) {
+  return tx.anomalie.findMany({
+    where: {
+      ...(ouvertesSeules ? { statut: "ouverte" as const } : {}),
+      controle: filtreControles(f, !ouvertesSeules),
+    },
+    orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+    take: plafond,
+    select: {
+      ...SELECTION_ANOMALIE,
+      controle: {
+        select: {
+          createdAt: true,
+          tache: { select: { id: true, titre: true } },
+          tacheCorrection: { select: { id: true, statut: true } },
+          mandat: { select: { numero: true } },
+          prestation: { select: { libelle: true } },
+        },
+      },
+    },
+  });
+}
+
+/**
+ * Page Qualité : tâches qui attendent un contrôle, contrôles faits,
+ * anomalies ouvertes, anomalies par cause et par mois. Les contrôleurs et
+ * prestations proposés en filtre sont ceux des contrôles lisibles.
+ */
+export async function chargerTableauQualite(tx: DbTransaction, f: FiltresQualite) {
+  const [enAttente, controles, ouvertes, periode, filtres] = await Promise.all([
+    tx.tache.findMany({
+      where: {
+        controleRequis: true,
+        controleDemandeLe: { not: null },
+        statut: { notIn: ["terminee", "annulee"] },
+        ...(f.prestation
+          ? {
+              OR: [
+                { etape: { prestationId: f.prestation } },
+                { checklist: { prestationId: f.prestation } },
+              ],
+            }
+          : {}),
+      },
+      orderBy: [{ controleDemandeLe: "asc" }, { id: "asc" }],
+      take: PLAFOND_LISTE,
+      select: {
+        id: true,
+        titre: true,
+        echeance: true,
+        controleDemandeLe: true,
+        responsable: { select: { prenom: true, nom: true } },
+        mandat: { select: { numero: true } },
+        client: { select: { nom: true, numeroGroupe: true } },
+      },
+    }),
+    chargerControles(tx, f, PLAFOND_LISTE),
+    chargerAnomalies(tx, f, PLAFOND_LISTE, true),
+    tx.anomalie.findMany({
+      where: { controle: filtreControles(f, true) },
+      take: 5000,
+      select: {
+        createdAt: true,
+        gravite: true,
+        statut: true,
+        cause: { select: { libelle: true } },
+      },
+    }),
+    Promise.all([
+      tx.controle.findMany({
+        distinct: ["controleurId"],
+        select: { controleur: { select: { id: true, prenom: true, nom: true } } },
+      }),
+      tx.prestation.findMany({
+        where: { controles: { some: {} } },
+        orderBy: { libelle: "asc" },
+        select: { id: true, libelle: true },
+      }),
+    ]),
+  ]);
+  const mois = moisDe(f.periode);
+  return {
+    enAttente,
+    controles,
+    ouvertes,
+    mois,
+    parCause: compterParCause(
+      periode.map((a) => ({ ...a, cause: a.cause.libelle })),
+      mois,
+    ),
+    controleurs: filtres[0]
+      .map((c) => c.controleur)
+      .sort((a, b) => `${a.nom} ${a.prenom}`.localeCompare(`${b.nom} ${b.prenom}`, "fr")),
+    prestations: filtres[1],
+  };
 }

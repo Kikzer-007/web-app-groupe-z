@@ -1469,6 +1469,7 @@ export async function chargerQualiteFictive(entites: Map<EntiteCode, string>) {
       entiteId,
       checklistId: tva,
       checklistLibelle: "Décompte TVA (exemple)",
+      prestationId: prestations.get("comptabilite") ?? null,
       controleurId: direction.id,
       resultat: "a_corriger",
       commentaire: "L'impôt préalable de mars n'est pas justifié (exemple).",
@@ -1482,6 +1483,142 @@ export async function chargerQualiteFictive(entites: Map<EntiteCode, string>) {
       },
     },
   });
+}
+
+/**
+ * Anomalies fictives (FMS lot 5, étape 5.1) : celles du contrôle « à corriger »
+ * d'exemple et sa tâche de correction ; un historique de deux tâches
+ * contrôlées les mois passés (anomalies corrigées et acceptées) pour les
+ * statistiques par cause. Inventé ; idempotent.
+ */
+export async function chargerAnomaliesFictives() {
+  if (await prisma.anomalie.count()) return;
+  const causes = new Map(
+    (await prisma.causeAnomalie.findMany({ select: { id: true, libelle: true } })).map((c) => [
+      c.libelle,
+      c.id,
+    ]),
+  );
+  const cause = (libelle: string) => causes.get(libelle)!;
+  const direction = await prisma.utilisateur.findUnique({
+    where: { email: "direction@groupe-z.test" },
+  });
+  const aCorriger = await prisma.controle.findFirst({
+    where: { resultat: "a_corriger", tache: { titre: "Décompte TVA à revoir (exemple)" } },
+    include: { tache: true, points: { orderBy: { ordre: "asc" } } },
+  });
+  if (!direction || !aCorriger?.tache || causes.size === 0) return;
+  const tache = aCorriger.tache;
+  const point = aCorriger.points.find((p) => p.reponse === "non_conforme");
+  await prisma.anomalie.create({
+    data: {
+      controleId: aCorriger.id,
+      controlePointId: point?.id ?? null,
+      causeId: cause("Pièce manquante"),
+      gravite: "majeure",
+      description: "Deux factures fournisseurs de mars manquent (exemple).",
+    },
+  });
+  const correction = await prisma.tache.create({
+    data: {
+      titre: `Corriger : ${tache.titre}`,
+      description:
+        "Contrôle « à corriger » de la tâche « Décompte TVA à revoir (exemple) ».\n\n- Pièce manquante (majeure)",
+      responsableId: tache.responsableId,
+      creeParId: direction.id,
+      clientId: tache.clientId,
+      entiteId: tache.entiteId,
+      mandatId: tache.mandatId,
+      priorite: "haute",
+      echeance: tache.echeance,
+    },
+  });
+  await prisma.controle.update({
+    where: { id: aCorriger.id },
+    data: { tacheCorrectionId: correction.id },
+  });
+
+  // Historique : deux tâches contrôlées et terminées les mois passés.
+  const ilYa = (mois: number) => {
+    const d = new Date();
+    d.setUTCDate(15);
+    d.setUTCMonth(d.getUTCMonth() - mois);
+    return d;
+  };
+  const historique = [
+    {
+      titre: "Comptes annuels 2025 établis (exemple)",
+      corriger: { mois: 4, cause: "Mauvaise imputation", gravite: "majeure" as const },
+      valider: { mois: 3, cause: "Erreur de saisie", gravite: "mineure" as const },
+    },
+    {
+      titre: "Décompte TVA du troisième trimestre (exemple)",
+      corriger: { mois: 2, cause: "Erreur de calcul", gravite: "majeure" as const },
+      valider: { mois: 1, cause: null, gravite: "mineure" as const },
+    },
+  ];
+  for (const h of historique) {
+    const t = await prisma.tache.create({
+      data: {
+        titre: h.titre,
+        responsableId: tache.responsableId,
+        creeParId: tache.responsableId,
+        clientId: tache.clientId,
+        entiteId: tache.entiteId,
+        mandatId: tache.mandatId,
+        statut: "en_cours",
+        controleRequis: true,
+        echeance: ilYa(h.corriger.mois),
+      },
+    });
+    const commun = {
+      tacheId: t.id,
+      mandatId: t.mandatId,
+      entiteId: t.entiteId,
+      prestationId: aCorriger.prestationId,
+      controleurId: direction.id,
+    };
+    await prisma.controle.create({
+      data: {
+        ...commun,
+        resultat: "a_corriger",
+        commentaire: "À reprendre avant envoi (exemple).",
+        createdAt: ilYa(h.corriger.mois),
+        anomalies: {
+          create: {
+            causeId: cause(h.corriger.cause),
+            gravite: h.corriger.gravite,
+            statut: "corrigee",
+            createdAt: ilYa(h.corriger.mois),
+            traiteeLe: ilYa(h.valider.mois),
+            traiteeParId: direction.id,
+          },
+        },
+      },
+    });
+    await prisma.controle.create({
+      data: {
+        ...commun,
+        resultat: "valide",
+        createdAt: ilYa(h.valider.mois),
+        ...(h.valider.cause
+          ? {
+              anomalies: {
+                create: {
+                  causeId: cause(h.valider.cause),
+                  gravite: h.valider.gravite,
+                  statut: "acceptee" as const,
+                  createdAt: ilYa(h.valider.mois),
+                  traiteeLe: ilYa(h.valider.mois),
+                  traiteeParId: direction.id,
+                },
+              },
+            }
+          : {}),
+      },
+    });
+    await prisma.tache.update({ where: { id: t.id }, data: { statut: "terminee" } });
+  }
 }
 
 /**
@@ -1861,6 +1998,7 @@ export async function seed() {
   await chargerCapaciteFictive();
   await chargerModelesProcessusFictifs(entites);
   await chargerQualiteFictive(entites);
+  await chargerAnomaliesFictives();
   await chargerContactsFictifs();
   await chargerCorrespondanceFictive(entites);
   return jeu;

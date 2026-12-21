@@ -107,6 +107,7 @@ test("la direction voit les trois entités, le journal, les règles et les pièc
     "Fiduciaire",
     "Informatique",
     "Cockpit",
+    "Qualité",
     "Journal d'audit",
     "Règles d'automatisation",
     "Pièces du dossier permanent",
