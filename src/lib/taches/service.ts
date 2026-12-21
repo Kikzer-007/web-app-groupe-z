@@ -127,6 +127,21 @@ export async function changerStatutTache(
   utilisateur: UtilisateurConnecte,
   saisie: SaisieChangementStatut,
 ): Promise<Resultat> {
+  try {
+    return await changerStatutTacheDansTransaction(utilisateur, saisie);
+  } catch (erreur) {
+    const message = messageBase(erreur);
+    if (message) {
+      return { ok: false, erreur: message };
+    }
+    throw erreur;
+  }
+}
+
+function changerStatutTacheDansTransaction(
+  utilisateur: UtilisateurConnecte,
+  saisie: SaisieChangementStatut,
+): Promise<Resultat> {
   return transactionPour(utilisateur.contexte, async (tx) => {
     const tache = await tx.tache.findUnique({
       where: { id: saisie.tacheId },
@@ -163,6 +178,8 @@ const MESSAGES_BASE = [
   "Cette dépendance créerait une boucle entre les tâches.",
   "Une tâche terminée ou annulée ne peut plus être bloquée.",
   "Une tâche ne passe « en attente » que si une autre tâche la bloque.",
+  // FMS lot 5, étape 5.0 : contrôle à quatre yeux.
+  "Cette tâche demande un contrôle validé avant d'être terminée.",
 ] as const;
 function messageBase(erreur: unknown): string | null {
   const texte = erreur instanceof Error ? erreur.message : String(erreur);
