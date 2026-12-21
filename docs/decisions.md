@@ -773,3 +773,23 @@ Réponses du 15.12.2026 aux questions sur la saisie des prestations réelles (L1
 - **Seuils de charge** : formulaire sur la même page pour `cockpit.parametrer` (surcharge, sous-occupation, cible du taux productif, en %) ; les autres lisent les valeurs. L'ordre des écritures évite que la base refuse un passage valide (sous-occupation toujours sous la surcharge) ; journalisé.
 - **Export** `/api/cockpit/capacite/export` (`capacite.exporter`, CSV ou Excel, journalisé) : une ligne par personne et par semaine, en heures décimales, avec la mesure (occupation ou charge prévue), le taux et la surcharge ; aucun motif d'absence.
 - **Seed** : 8 semaines passées d'heures internes validées, à des taux différents (une personne sous-occupée), pour que la grille ait un passé.
+
+## 22.12.2026 — FMS lot 4, étape 4.2 : Cockpit
+
+- **Calcul en base** : `app_indicateurs_cockpit(entités, personnes, du, au, aujourd'hui)` renvoie des totaux seulement (code, valeur), jamais une ligne. Elle décide elle-même de la portée :
+  - **direction** (`cockpit.consulter`) : ses entités autorisées (toutes, ou celle filtrée), et les personnes d'une équipe si la direction en choisit une. Finances (avec `rentabilite.consulter`, reprises de `app_rentabilite_mandats`), opérations, capacité (reprise de `app_capacite`), portefeuille et actions ;
+  - **responsable d'équipe** (L4-3) : les membres de ses équipes actives, et personne d'autre (un appel qui ajoute une personne hors de son équipe ne renvoie rien). Opérations et capacité seulement ;
+  - module Cockpit fermé ou appelant sans droit : rien.
+- **Périodes** (L4-7) : mois, trimestre ou année civile, avec navigation ; chaque indicateur de période est comparé à la même période de l'année précédente (écart en % ; en points pour un taux). Les chiffres « Aujourd'hui » (tâches ouvertes et en retard, échéances, semaines à valider, portefeuille) sont l'état du jour, sans comparaison. Période close : seules les heures validées comptent ; période en cours : les heures en attente aussi (§ 3.5).
+- **Définitions** :
+  - tâche en retard : à faire ou en cours, échéance passée (comme « Mes tâches » ; ni bloquée ni en attente du client) ; processus en retard : en cours, avec une telle tâche ;
+  - échéances : à venir ou en cours, dans les 30 jours, ou dépassées ;
+  - semaines à valider : une par personne et par semaine soumise ;
+  - mandat à compléter : la même définition que le portefeuille (un test le vérifie) ; sans budget : en cours, sans budget pour l'année de la période ;
+  - mandats en avertissement et en dépassement : les alertes de l'année de la période (lot 3) ;
+  - capacité : personnes en surcharge sur une des 4 semaines à venir, et sous-occupées le dernier mois clos (grille de l'étape 4.1).
+- **Liens** : chaque chiffre ouvre la liste existante filtrée (tâches en retard, processus en retard, échéances, validation des temps, rentabilité en dépassement, honoraires, budgets, mandats à compléter, grille de capacité). La liste applique ses propres droits : une tâche sans client reste à son responsable et à son auteur, la liste peut donc en montrer moins que le chiffre.
+- **À décider** (direction) : semaines soumises depuis plus de 7 jours, mois passés (12 derniers) non verrouillés, mandats en cours sans responsable, mandats à compléter, mandats en dépassement dont la tâche est encore ouverte, collaborateurs actifs sans contrat ou sans coût horaire. Seuls les comptes non nuls s'affichent.
+- **Accès** : menu « Cockpit » (Gestion) pour la direction ; la direction arrive toujours sur l'accueil (L4-8). Le responsable d'équipe ouvre « Cockpit de l'équipe » depuis l'annuaire ; s'il tient plusieurs équipes, il les voit ensemble ou en choisit une.
+- **Export** `/api/cockpit/export` (`cockpit.consulter`, CSV ou Excel, journalisé) : une ligne par indicateur, avec la période et l'année précédente, puis les actions. Écart au plan : pas de permission d'export dédiée ; le cockpit ne contient que des totaux que la direction voit déjà.
+- **Écart au plan** : sans `rentabilite.consulter`, le plan montrait les honoraires sans coût ni marge ; aucun rôle n'a le cockpit sans cette permission, la tuile Finances est donc masquée dans ce cas.

@@ -4,6 +4,7 @@ import type { CSSProperties } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
+  LayoutDashboard,
   Gauge,
   CalendarOff,
   Briefcase,
@@ -49,6 +50,7 @@ const ICONES = {
   referentiels: ListTree,
   jours_feries: CalendarOff,
   capacite: Gauge,
+  cockpit: LayoutDashboard,
   processus: Route,
   avancement: ChartGantt,
   collaborateurs: Contact,
@@ -82,6 +84,7 @@ const MODULE: Record<ElementMenu["icone"], string> = {
   referentiels: "gestion",
   jours_feries: "gestion",
   capacite: "equipe",
+  cockpit: "gestion",
   processus: "gestion",
   finances: "gestion",
   acces: "gestion",

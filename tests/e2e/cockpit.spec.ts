@@ -130,3 +130,61 @@ test("un responsable d'équipe voit la capacité de son équipe, sans export ni 
   await attendreAccueil(page, "Bastien");
   expect((await page.request.get("/collaborateurs/capacite")).url()).toMatch(/acces-refuse/);
 });
+
+test("la direction ouvre le Cockpit : tuiles, année précédente, période, export", async ({
+  page,
+}) => {
+  await seConnecter(page, "direction@groupe-z.test");
+  await attendreAccueil(page, "Dominique");
+  await page
+    .getByRole("navigation", { name: "Navigation principale" })
+    .getByRole("link", { name: "Cockpit" })
+    .click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Cockpit");
+  for (const groupe of ["Finances", "Opérations", "Capacité", "Portefeuille"]) {
+    await expect(page.getByRole("heading", { level: 2, name: groupe })).toBeVisible();
+  }
+  await expect(
+    page.getByRole("link", { name: /^Tâches en retard : .*, ouvrir la liste$/ }),
+  ).toBeVisible();
+  await expect(page.getByText(/cible 75 %/)).toBeVisible();
+  await accessible(page);
+
+  await page.getByLabel("Période", { exact: true }).selectOption("trimestre");
+  await page.getByRole("button", { name: "Afficher" }).click();
+  await expect(page).toHaveURL(/type=trimestre/);
+  await expect(page.getByRole("heading", { level: 2, name: /trimestre/ })).toBeVisible();
+  await page.getByRole("link", { name: /^Période précédente/ }).click();
+  await expect(page.getByText(/trimestre \d{4} : /).first()).toBeVisible();
+
+  await page.getByRole("link", { name: /^Mandats à compléter : / }).click();
+  await expect(page).toHaveURL(/\/mandats\?vue=tous&incomplets=1/);
+
+  const export_ = await page.request.get("/api/cockpit/export?format=csv&type=annee");
+  expect(export_.status()).toBe(200);
+  const csv = await export_.text();
+  expect(csv).toContain("Valeur année précédente");
+  expect(csv).toContain("Taux productif");
+});
+
+test("un responsable d'équipe voit le cockpit de son équipe, sans finances ; les autres non", async ({
+  page,
+}) => {
+  await seConnecter(page, "fiduciaire@groupe-z.test");
+  await attendreAccueil(page, "Fabien");
+  await page.goto("/collaborateurs");
+  await page.getByRole("link", { name: "Cockpit de l'équipe" }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Cockpit");
+  await expect(page.getByRole("heading", { level: 2, name: "Opérations" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 2, name: "Capacité" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 2, name: "Finances" })).toHaveCount(0);
+  await expect(page.getByRole("heading", { level: 2, name: "Portefeuille" })).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "À décider" })).toHaveCount(0);
+  await accessible(page);
+  expect((await page.request.get("/api/cockpit/export")).status()).toBe(403);
+
+  await page.context().clearCookies();
+  await seConnecter(page, "backoffice@groupe-z.test");
+  await attendreAccueil(page, "Bastien");
+  expect((await page.request.get("/cockpit")).url()).toMatch(/acces-refuse/);
+});
