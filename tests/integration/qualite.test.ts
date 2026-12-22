@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { UtilisateurConnecte } from "@/lib/auth/session";
 import { droitsDeFiche, SELECTION_DROITS } from "@/lib/authz/chargement";
-import { transactionPour, type ContexteAcces } from "@/lib/db";
+import { dbPour, transactionPour, type ContexteAcces } from "@/lib/db";
 import {
   changerControleRequis,
   chargerControleTache,
@@ -14,7 +14,7 @@ import {
 } from "@/lib/qualite/service";
 import { proposerControleurs } from "@/lib/affectation/service";
 import { lireFiltresQualite } from "@/lib/qualite/regles";
-import { changerStatutTache } from "@/lib/taches/service";
+import { changerStatutTache, chargerMesTaches } from "@/lib/taches/service";
 import { fermer, insererReferentiels, migrator, viderTables } from "./aide";
 
 /**
@@ -525,9 +525,21 @@ describe("qualité : contrôle à quatre yeux", () => {
       erreur: "Cette tâche demande un contrôle validé avant d'être terminée.",
     };
 
+    // Listes de tâches : pas de « Terminer » tant qu'un contrôle est attendu.
+    const attendu = async () => {
+      const auteur = await connecte(u.auteur!.id);
+      const mes = await chargerMesTaches(dbPour(auteur.contexte), auteur.id);
+      return mes.miennes.find((t) => t.id === id)?.controleAttendu;
+    };
+
     expect((await demanderControle(u.auteur!, id)).ok).toBe(true);
     expect(await enAttente()).toBe(true);
+    expect(await attendu()).toBe(true);
+    await migrator.module.update({ where: { code: "qualite" }, data: { actif: false } });
+    expect(await attendu()).toBe(false);
+    await migrator.module.update({ where: { code: "qualite" }, data: { actif: true } });
     expect((await valider()).ok).toBe(true);
+    expect(await attendu()).toBe(false);
     // Validée mais pas encore terminée : plus en attente d'un contrôle.
     expect(await enAttente()).toBe(false);
     expect(await etat()).toEqual({ etat: "valide", perime: false });

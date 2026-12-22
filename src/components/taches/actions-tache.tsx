@@ -1,6 +1,9 @@
-import { Ban, Check, Ellipsis, RotateCcw } from "lucide-react";
+import Link from "next/link";
+import { Ban, Check, Ellipsis, RotateCcw, ShieldCheck } from "lucide-react";
 import type { TacheStatut } from "@/generated/prisma/enums";
 import { BoutonEnvoi } from "@/components/ui/bouton-envoi";
+import { buttonVariants } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 import { Confirmation } from "@/components/ui/confirmation";
 import { estClose, libelleTransition, transitionsDepuis } from "@/lib/taches/regles";
 
@@ -63,9 +66,25 @@ export function AnnulerTache({
   );
 }
 
+/** Mène à l'encart Contrôle : remplace « Terminer » tant que le contrôle n'est pas validé. */
+export function LienControle({ tache }: { tache: Pick<TacheAgie, "id" | "titre"> }) {
+  return (
+    <Link
+      href={`/taches/${tache.id}#controle`}
+      className={cn(buttonVariants({ size: "sm", variant: "outline" }))}
+      title="À contrôler avant de pouvoir terminer"
+    >
+      <ShieldCheck aria-hidden="true" />
+      Voir le contrôle
+      <span className="sr-only"> de la tâche {tache.titre}</span>
+    </Link>
+  );
+}
+
 /**
  * Actions d'une ligne de tâche (refonte UX) : une seule action visible,
- * « Terminer » (ou « Réouvrir » pour une tâche close), à droite ; les autres
+ * « Terminer » (« Voir le contrôle » si un contrôle est attendu, « Réouvrir »
+ * pour une tâche close), à droite ; les autres
  * changements de statut dans le menu « ⋯ » (sans JavaScript, sauf
  * l'annulation, confirmée dans une fenêtre). Chaque bouton est un formulaire.
  */
@@ -74,7 +93,7 @@ export function ActionsTache({
   retour,
   action,
 }: {
-  tache: TacheAgie;
+  tache: TacheAgie & { controleAttendu: boolean };
   retour: string;
   action: Action;
 }) {
@@ -90,7 +109,9 @@ export function ActionsTache({
 
   return (
     <div className="flex shrink-0 items-center gap-1 self-center">
-      {principale ? (
+      {principale === "terminee" && tache.controleAttendu ? (
+        <LienControle tache={tache} />
+      ) : principale ? (
         <form action={action}>
           <ChampsStatut tache={tache} retour={retour} vers={principale} />
           <BoutonEnvoi

@@ -1064,3 +1064,9 @@ Réponses du 15.12.2026 aux questions sur la saisie des prestations réelles (L1
 - **Tests ajoutés** : refus des exports du CRM, module Prospects fermé pour les offres, effacement nLPD des offres, perte avec le seul motif de la liste.
 - **Temps de réponse** : indicateurs commerciaux et tuiles du Cockpit en moins de 40 ms, « Contrôles à faire » en 238 ms avec 1 000 contrôles en attente. Aucun index ajouté.
 - **Reste à décider** : la page Qualité pour le responsable de mandat, limitée à ses mandats (plan § 6), n'est pas faite.
+
+## 22.12.2026 — Listes de tâches : « Voir le contrôle » avant « Terminer »
+
+**Décision :** une tâche dont le contrôle à quatre yeux n'est pas validé ne propose plus « Terminer » dans les listes (Mes tâches, accueil, fiche client) ni dans le tableau (menu et glisser-déposer). Un lien « Voir le contrôle » mène à l'encart Contrôle de la fiche.
+**Raison :** la base refusait déjà l'action ; le bouton ne menait qu'à un message d'erreur. L'état est calculé avec `etatControle`, comme sur la fiche, et suit le module Qualité (fermé : « Terminer » revient).
+**Écarté :** griser le bouton : il n'explique pas quoi faire, et la fiche ne le fait plus.

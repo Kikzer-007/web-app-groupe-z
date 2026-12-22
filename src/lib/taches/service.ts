@@ -1,7 +1,8 @@
 import "server-only";
-import type { EntiteCode } from "@/generated/prisma/enums";
+import type { EntiteCode, ResultatControle } from "@/generated/prisma/enums";
 import type { UtilisateurConnecte } from "@/lib/auth/session";
 import { transactionPour, type DbContextuel, type Prisma } from "@/lib/db";
+import { etatControle } from "@/lib/qualite/regles";
 import {
   LIBELLES_STATUT_TACHE,
   STATUTS_NON_CLOS,
@@ -347,6 +348,40 @@ const INCLUSION_TACHE = {
   declenchement: { select: { regle: { select: { code: true, libelle: true } } } },
 } as const;
 
+/** Listes : avec le dernier contrôle, pour ne pas proposer « Terminer » trop tôt. */
+const INCLUSION_LISTE = {
+  ...INCLUSION_TACHE,
+  controles: {
+    select: { resultat: true, createdAt: true },
+    orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+    take: 1,
+  },
+} satisfies Prisma.TacheInclude;
+
+/**
+ * Marque les tâches que la base refuserait de terminer : « contrôle requis »
+ * sans contrôle validé qui vaut encore. Module Qualité fermé : aucune.
+ */
+async function marquerControle<
+  T extends {
+    controleRequis: boolean;
+    controleDemandeLe: Date | null;
+    controlePerimeLe: Date | null;
+    controles: { resultat: ResultatControle; createdAt: Date }[];
+  },
+>(db: DbContextuel, taches: readonly T[]): Promise<(T & { controleAttendu: boolean })[]> {
+  const qualite = taches.some((t) => t.controleRequis)
+    ? await db.module.findUnique({ where: { code: "qualite" }, select: { actif: true } })
+    : null;
+  return taches.map((t) => ({
+    ...t,
+    controleAttendu:
+      Boolean(qualite?.actif) &&
+      t.controleRequis &&
+      etatControle(t.controles[0] ?? null, t.controleDemandeLe, t.controlePerimeLe) !== "valide",
+  }));
+}
+
 /**
  * Tâches de « Mes tâches » : les miennes (ouvertes), celles qui attendent
  * d'autres tâches, celles que j'ai confiées, les closes récentes.
@@ -355,12 +390,12 @@ export async function chargerMesTaches(db: DbContextuel, utilisateurId: string) 
   const [miennes, bloquees, confiees, closes] = await Promise.all([
     db.tache.findMany({
       where: { responsableId: utilisateurId, statut: { in: [...STATUTS_OUVERTS] } },
-      include: INCLUSION_TACHE,
+      include: INCLUSION_LISTE,
       take: 200,
     }),
     db.tache.findMany({
       where: { responsableId: utilisateurId, statut: "en_attente" },
-      include: INCLUSION_TACHE,
+      include: INCLUSION_LISTE,
       take: 200,
     }),
     db.tache.findMany({
@@ -369,7 +404,7 @@ export async function chargerMesTaches(db: DbContextuel, utilisateurId: string) 
         responsableId: { not: utilisateurId },
         statut: { in: [...STATUTS_NON_CLOS] },
       },
-      include: INCLUSION_TACHE,
+      include: INCLUSION_LISTE,
       take: 200,
     }),
     db.tache.findMany({
@@ -377,12 +412,15 @@ export async function chargerMesTaches(db: DbContextuel, utilisateurId: string) 
         OR: [{ responsableId: utilisateurId }, { creeParId: utilisateurId }],
         statut: { in: ["terminee", "annulee"] },
       },
-      include: INCLUSION_TACHE,
+      include: INCLUSION_LISTE,
       orderBy: { updatedAt: "desc" },
       take: 20,
     }),
   ]);
-  return { miennes, bloquees, confiees, closes };
+  const [m, b, c, f] = await Promise.all(
+    [miennes, bloquees, confiees, closes].map((liste) => marquerControle(db, liste)),
+  );
+  return { miennes: m!, bloquees: b!, confiees: c!, closes: f! };
 }
 
 const RESUME_TACHE = {
@@ -455,12 +493,13 @@ export type TacheChargee = Omit<TacheBrute, "responsable" | "creePar"> & {
 
 /** Tâches d'un client, ouvertes d'abord (RLS : entité visible ou tâche groupe). */
 export async function chargerTachesClient(db: DbContextuel, clientId: string) {
-  return db.tache.findMany({
+  const taches = await db.tache.findMany({
     where: { clientId },
-    include: INCLUSION_TACHE,
+    include: INCLUSION_LISTE,
     orderBy: [{ statut: "asc" }, { echeance: "asc" }],
     take: 200,
   });
+  return marquerControle(db, taches);
 }
 
 /**
@@ -584,10 +623,11 @@ export async function chargerTachesVue(
   if (filtres.processus) et.push({ processusId: filtres.processus });
   if (bornes) et.push({ echeance: { gte: bornes.du, lt: bornes.au } });
 
-  return db.tache.findMany({
+  const taches = await db.tache.findMany({
     where: { AND: et },
-    include: { ...INCLUSION_TACHE, mandat: { select: { id: true, numero: true } } },
+    include: { ...INCLUSION_LISTE, mandat: { select: { id: true, numero: true } } },
     orderBy: [{ echeance: { sort: "asc", nulls: "last" } }, { createdAt: "asc" }],
     take: plafond,
   });
+  return marquerControle(db, taches);
 }

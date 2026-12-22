@@ -59,7 +59,7 @@ export function EncartControle({
         ? "destructive"
         : "secondary";
   return (
-    <Card>
+    <Card id="controle" className="scroll-mt-20">
       <CardHeader>
         <CardTitle className="flex items-center gap-2">
           <ShieldCheck aria-hidden="true" className="size-5" />

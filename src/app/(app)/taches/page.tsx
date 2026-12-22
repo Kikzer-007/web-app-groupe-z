@@ -395,6 +395,7 @@ function colonnesTableau(taches: readonly TacheChargee[], aujourdhui: Date): Col
         client: t.client ? `${t.client.nom} (${t.client.numeroGroupe})` : null,
         responsable: nomCollaborateur(t.responsable),
         dureePrevueMinutes: t.dureePrevueMinutes,
+        controleAttendu: t.controleAttendu,
       })),
   }));
 }
