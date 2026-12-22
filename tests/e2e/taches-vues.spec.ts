@@ -16,9 +16,11 @@ test("un courtier passe d'une vue à l'autre ; la vue est mémorisée et l'expor
   await seConnecter(page, "courtier@groupe-z.test");
   await attendreAccueil(page, "Claire");
   await page.goto("/taches");
-  await page.getByLabel("Titre de la tâche").fill("Carte du tableau (e2e 2.2)");
-  await page.getByRole("button", { name: "Créer la tâche" }).click();
-  await expect(page.getByRole("status")).toHaveText("Tâche créée.");
+  await page.getByRole("button", { name: "Nouvelle tâche", exact: true }).click();
+  await page.getByRole("dialog").getByLabel("Titre de la tâche").fill("Carte du tableau (e2e 2.2)");
+  await page.getByRole("dialog").getByRole("button", { name: "Continuer" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Créer la tâche" }).click();
+  await expect(page.getByRole("status")).toHaveText("« Carte du tableau (e2e 2.2) » créée.");
 
   // Tableau : la carte se déplace par son menu.
   const vues = page.getByRole("navigation", { name: "Vues des tâches" });
@@ -33,7 +35,7 @@ test("un courtier passe d'une vue à l'autre ; la vue est mémorisée et l'expor
   await carte
     .getByRole("button", { name: "Commencer la tâche Carte du tableau (e2e 2.2)" })
     .click();
-  await expect(page.getByRole("status")).toHaveText("Tâche mise à jour.");
+  await expect(page.getByRole("status")).toHaveText("« Carte du tableau (e2e 2.2) » en cours.");
   await expect(
     page
       .getByRole("list", { name: "Tâches En cours" })

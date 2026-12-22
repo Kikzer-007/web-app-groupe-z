@@ -58,5 +58,11 @@ export async function activerRegleAction(formData: FormData): Promise<void> {
   if (!resultat.ok) {
     retour(codeRegle, "erreur", resultat.erreur);
   }
-  retour(codeRegle, "message", active ? "Règle activée." : "Règle désactivée.");
+  retour(
+    codeRegle,
+    "message",
+    active
+      ? "Règle activée : elle agit dès le prochain événement."
+      : "Règle désactivée : elle ne crée plus de tâches, d'alertes ni d'opportunités.",
+  );
 }

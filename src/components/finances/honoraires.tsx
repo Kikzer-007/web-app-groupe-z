@@ -1,11 +1,14 @@
-import { ChevronLeft, ChevronRight, Receipt } from "lucide-react";
+import { ChevronLeft, ChevronRight, Pencil, Plus, Receipt } from "lucide-react";
 import Link from "next/link";
 import {
   changerStatutHonoraireAction,
   enregistrerHonoraireAction,
 } from "@/app/(app)/finances/honoraires/actions";
 import { Badge } from "@/components/ui/badge";
+import { BoutonEnvoi } from "@/components/ui/bouton-envoi";
 import { Button, buttonVariants } from "@/components/ui/button";
+import { Confirmation } from "@/components/ui/confirmation";
+import { Fenetre } from "@/components/ui/fenetre";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -62,99 +65,139 @@ export function FormulaireHonoraire({
   prestations?: readonly Prestation[];
   titre: string;
 }) {
-  const h = honoraire;
-  const id = (n: string) => `${prefixe}-${n}`;
   return (
     <form action={enregistrerHonoraireAction} className="space-y-3" aria-label={titre}>
+      <CacheHonoraire retour={retour} mandatId={mandatId} honoraire={honoraire} />
+      <ChampsHonoraire
+        prefixe={prefixe}
+        avecNumeroMandat={!mandatId && !honoraire}
+        honoraire={honoraire}
+        prestations={prestations}
+      />
+      <BoutonEnvoi libelleEnCours="Enregistrement…">
+        {honoraire ? "Corriger" : "Enregistrer"}
+      </BoutonEnvoi>
+    </form>
+  );
+}
+
+/** Champs cachés d'un honoraire : où revenir, mandat, et pour une correction l'identifiant. */
+function CacheHonoraire({
+  retour,
+  mandatId,
+  honoraire: h,
+}: {
+  retour: "liste" | "mandat";
+  mandatId?: string;
+  honoraire?: HonoraireMandat;
+}) {
+  return (
+    <>
       <input type="hidden" name="retour" value={retour} />
       {mandatId ? <input type="hidden" name="mandatId" value={mandatId} /> : null}
       {h ? <input type="hidden" name="id" value={h.id} /> : null}
       {h ? <input type="hidden" name="statut" value={h.statut} /> : null}
-      <div className="grid items-end gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        {!mandatId && !h ? (
-          <div className="space-y-1.5">
-            <Label htmlFor={id("mandat")}>N° de mandat</Label>
-            <Input id={id("mandat")} name="mandatNumero" placeholder="M-000123" required />
-          </div>
-        ) : null}
+    </>
+  );
+}
+
+/** Champs d'un honoraire, pour la liste (formulaire) et la fiche mandat (fenêtre). */
+export function ChampsHonoraire({
+  prefixe,
+  avecNumeroMandat = false,
+  honoraire: h,
+  prestations = [],
+}: {
+  prefixe: string;
+  avecNumeroMandat?: boolean;
+  honoraire?: HonoraireMandat;
+  prestations?: readonly Prestation[];
+}) {
+  const id = (n: string) => `${prefixe}-${n}`;
+  return (
+    <div className="grid items-end gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      {avecNumeroMandat ? (
         <div className="space-y-1.5">
-          <Label htmlFor={id("date")}>Date de facture</Label>
-          <Input
-            id={id("date")}
-            name="dateFacture"
-            type="date"
-            required
-            defaultValue={iso(h?.dateFacture ?? null)}
-          />
+          <Label htmlFor={id("mandat")}>N° de mandat</Label>
+          <Input id={id("mandat")} name="mandatNumero" placeholder="M-000123" required />
         </div>
-        <div className="space-y-1.5">
-          <Label htmlFor={id("montant")}>Montant HT (CHF)</Label>
-          <Input
-            id={id("montant")}
-            name="montant"
-            inputMode="decimal"
-            required
-            placeholder="1200 ou -150"
-            defaultValue={h ? h.montant.toString() : undefined}
-          />
-        </div>
-        <div className="space-y-1.5">
-          <Label htmlFor={id("numero")}>N° de facture</Label>
-          <Input
-            id={id("numero")}
-            name="numeroFacture"
-            maxLength={60}
-            defaultValue={h?.numeroFacture ?? undefined}
-          />
-        </div>
-        {prestations.length > 0 ? (
-          <div className="space-y-1.5">
-            <Label htmlFor={id("prestation")}>Prestation</Label>
-            <NativeSelect
-              id={id("prestation")}
-              name="prestationId"
-              defaultValue={h?.prestation?.id ?? ""}
-              className="w-full"
-            >
-              <NativeSelectOption value="">Tout le mandat</NativeSelectOption>
-              {prestations.map((p) => (
-                <NativeSelectOption key={p.id} value={p.id}>
-                  {p.libelle}
-                </NativeSelectOption>
-              ))}
-            </NativeSelect>
-          </div>
-        ) : null}
-        <div className="space-y-1.5">
-          <Label htmlFor={id("du")}>Période du</Label>
-          <Input
-            id={id("du")}
-            name="periodeDu"
-            type="date"
-            defaultValue={iso(h?.periodeDu ?? null)}
-          />
-        </div>
-        <div className="space-y-1.5">
-          <Label htmlFor={id("au")}>Période au</Label>
-          <Input
-            id={id("au")}
-            name="periodeAu"
-            type="date"
-            defaultValue={iso(h?.periodeAu ?? null)}
-          />
-        </div>
-        <div className="space-y-1.5 sm:col-span-2">
-          <Label htmlFor={id("remarque")}>Remarque</Label>
-          <Input
-            id={id("remarque")}
-            name="remarque"
-            maxLength={500}
-            defaultValue={h?.remarque ?? undefined}
-          />
-        </div>
+      ) : null}
+      <div className="space-y-1.5">
+        <Label htmlFor={id("date")}>Date de facture</Label>
+        <Input
+          id={id("date")}
+          name="dateFacture"
+          type="date"
+          required
+          defaultValue={iso(h?.dateFacture ?? null)}
+        />
       </div>
-      <Button type="submit">{h ? "Corriger" : "Enregistrer"}</Button>
-    </form>
+      <div className="space-y-1.5">
+        <Label htmlFor={id("montant")}>Montant HT (CHF)</Label>
+        <Input
+          id={id("montant")}
+          name="montant"
+          inputMode="decimal"
+          required
+          placeholder="ex. 1200 ou -150"
+          defaultValue={h ? h.montant.toString() : undefined}
+        />
+      </div>
+      <div className="space-y-1.5">
+        <Label htmlFor={id("numero")}>N° de facture</Label>
+        <Input
+          id={id("numero")}
+          name="numeroFacture"
+          maxLength={60}
+          defaultValue={h?.numeroFacture ?? undefined}
+        />
+      </div>
+      {prestations.length > 0 ? (
+        <div className="space-y-1.5">
+          <Label htmlFor={id("prestation")}>Prestation</Label>
+          <NativeSelect
+            id={id("prestation")}
+            name="prestationId"
+            defaultValue={h?.prestation?.id ?? ""}
+            className="w-full"
+          >
+            <NativeSelectOption value="">Tout le mandat</NativeSelectOption>
+            {prestations.map((p) => (
+              <NativeSelectOption key={p.id} value={p.id}>
+                {p.libelle}
+              </NativeSelectOption>
+            ))}
+          </NativeSelect>
+        </div>
+      ) : null}
+      <div className="space-y-1.5">
+        <Label htmlFor={id("du")}>Période du</Label>
+        <Input
+          id={id("du")}
+          name="periodeDu"
+          type="date"
+          defaultValue={iso(h?.periodeDu ?? null)}
+        />
+      </div>
+      <div className="space-y-1.5">
+        <Label htmlFor={id("au")}>Période au</Label>
+        <Input
+          id={id("au")}
+          name="periodeAu"
+          type="date"
+          defaultValue={iso(h?.periodeAu ?? null)}
+        />
+      </div>
+      <div className="space-y-1.5 sm:col-span-2">
+        <Label htmlFor={id("remarque")}>Remarque</Label>
+        <Input
+          id={id("remarque")}
+          name="remarque"
+          maxLength={500}
+          defaultValue={h?.remarque ?? undefined}
+        />
+      </div>
+    </div>
   );
 }
 
@@ -333,29 +376,13 @@ export function HonorairesMandat({
                       </td>
                       {peutSaisir ? (
                         <td className="py-2 pl-2">
-                          <BoutonsStatut
-                            id={h.id}
-                            statut={h.statut}
+                          <ActionsHonoraireMandat
+                            honoraire={h}
                             annee={annee}
-                            retour="mandat"
                             mandatId={mandatId}
-                            libelle={`Statut de la facture du ${nom}`}
+                            nom={nom}
+                            prestations={prestations}
                           />
-                          <details className="mt-2">
-                            <summary className="text-primary cursor-pointer text-xs">
-                              Corriger
-                            </summary>
-                            <div className="mt-2 rounded-lg border p-3">
-                              <FormulaireHonoraire
-                                prefixe={`hon-${h.id}`}
-                                retour="mandat"
-                                mandatId={mandatId}
-                                honoraire={h}
-                                prestations={prestations}
-                                titre={`Correction de la facture du ${nom}`}
-                              />
-                            </div>
-                          </details>
                         </td>
                       ) : null}
                     </tr>
@@ -367,18 +394,18 @@ export function HonorairesMandat({
         )}
 
         {peutSaisir ? (
-          <div className="rounded-lg border border-dashed p-4">
-            <h3 className="mb-3 font-medium" id="titre-ajout-honoraire">
-              Ajouter un honoraire
-            </h3>
-            <FormulaireHonoraire
-              prefixe="hon-nouveau"
-              retour="mandat"
-              mandatId={mandatId}
-              prestations={prestations}
-              titre="Nouvel honoraire"
-            />
-          </div>
+          <Fenetre
+            declencheur={{ libelle: "Ajouter un honoraire", icone: <Plus aria-hidden="true" /> }}
+            titre="Nouvel honoraire"
+            description="Une facture ou, en négatif, une note de crédit, hors TVA."
+            action={enregistrerHonoraireAction}
+            cache={<CacheHonoraire retour="mandat" mandatId={mandatId} />}
+            libelleValider="Enregistrer l'honoraire"
+            libelleEnCours="Enregistrement…"
+            large
+          >
+            <ChampsHonoraire prefixe="hon-nouveau" prestations={prestations} />
+          </Fenetre>
         ) : (
           <p className="text-muted-foreground text-xs">
             La saisie des honoraires est réservée à la direction et au back-office.
@@ -386,5 +413,84 @@ export function HonorairesMandat({
         )}
       </CardContent>
     </Card>
+  );
+}
+
+/**
+ * Actions d'une facture dans l'onglet Finances du mandat (refonte UX) :
+ * encaissé en un clic, annulation confirmée, correction dans une fenêtre.
+ */
+function ActionsHonoraireMandat({
+  honoraire: h,
+  annee,
+  mandatId,
+  nom,
+  prestations,
+}: {
+  honoraire: HonoraireMandat;
+  annee: number;
+  mandatId: string;
+  nom: string;
+  prestations: readonly Prestation[];
+}) {
+  const cache = (statut: StatutHonoraire) => (
+    <>
+      <input type="hidden" name="id" value={h.id} />
+      <input type="hidden" name="annee" value={annee} />
+      <input type="hidden" name="retour" value="mandat" />
+      <input type="hidden" name="mandatId" value={mandatId} />
+      <input type="hidden" name="statut" value={statut} />
+    </>
+  );
+  return (
+    <div className="flex flex-wrap items-center justify-end gap-1">
+      {h.statut === "facture" ? (
+        <>
+          <form action={changerStatutHonoraireAction} aria-label={`Encaisser la facture du ${nom}`}>
+            {cache("encaisse")}
+            <BoutonEnvoi size="sm" variant="outline">
+              Encaissé<span className="sr-only"> : facture du {nom}</span>
+            </BoutonEnvoi>
+          </form>
+          <Confirmation
+            declencheur={{
+              libelle: "Annuler la facture…",
+              variante: "ghost",
+              taille: "sm",
+              className: "text-danger",
+            }}
+            titre={`Annuler la facture du ${nom} ?`}
+            message="Elle reste visible, barrée, et sort des totaux. Vous pourrez la rétablir."
+            action={changerStatutHonoraireAction}
+            cache={cache("annule")}
+            libelleConfirmer="Annuler la facture"
+            libelleEnCours="Annulation…"
+          />
+        </>
+      ) : (
+        <form action={changerStatutHonoraireAction} aria-label={`Rétablir la facture du ${nom}`}>
+          {cache("facture")}
+          <BoutonEnvoi size="sm" variant="outline">
+            Rétablir<span className="sr-only"> : facture du {nom}</span>
+          </BoutonEnvoi>
+        </form>
+      )}
+      <Fenetre
+        declencheur={{
+          libelle: `Corriger la facture du ${nom}`,
+          icone: <Pencil aria-hidden="true" />,
+          variante: "ghost",
+          iconeSeule: true,
+        }}
+        titre={`Correction de la facture du ${nom}`}
+        action={enregistrerHonoraireAction}
+        cache={<CacheHonoraire retour="mandat" mandatId={mandatId} honoraire={h} />}
+        libelleValider="Corriger"
+        libelleEnCours="Enregistrement…"
+        large
+      >
+        <ChampsHonoraire prefixe={`hon-${h.id}`} honoraire={h} prestations={prestations} />
+      </Fenetre>
+    </div>
   );
 }

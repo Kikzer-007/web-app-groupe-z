@@ -3,11 +3,13 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
-import { perimetreAdmis } from "@/lib/administration/acces";
+import { LIBELLES_PERIMETRES, perimetreAdmis } from "@/lib/administration/acces";
 import { MESSAGES_REFUS, peutAttribuer, type Attribution } from "@/lib/administration/regles";
 import { avecAutorisation } from "@/lib/authz";
 import { SELECTION_DROITS } from "@/lib/authz/chargement";
-import { ENTITES, estPermission } from "@/lib/authz/permissions";
+import { ENTITES_UI } from "@/lib/auth/libelles";
+import { MODULES, type CodeModule } from "@/lib/authz/catalogue";
+import { ENTITES, estPermission, LIBELLES_PERMISSIONS } from "@/lib/authz/permissions";
 import { transactionPour, type DbContextuel } from "@/lib/db";
 
 /**
@@ -17,6 +19,11 @@ import { transactionPour, type DbContextuel } from "@/lib/db";
  * peutAttribuer (la base applique les mêmes règles en RLS), écriture
  * journalisée par les triggers d'audit, retour sur la fiche.
  */
+
+/** Libellé d'une permission pour les messages (« Consulter les collaborateurs »). */
+function libellePermission(code: string): string {
+  return estPermission(code) ? LIBELLES_PERMISSIONS[code] : code;
+}
 
 function retour(utilisateurId: string, cle: "message" | "erreur", texte: string): never {
   revalidatePath("/administration/utilisateurs");
@@ -127,7 +134,11 @@ export async function restreindrePermission(formData: FormData): Promise<void> {
     },
     `/administration/utilisateurs/${saisie.utilisateurId}`,
   );
-  retour(saisie.utilisateurId, erreur ? "erreur" : "message", erreur ?? "Permission restreinte.");
+  retour(
+    saisie.utilisateurId,
+    erreur ? "erreur" : "message",
+    erreur ?? `Permission « ${libellePermission(saisie.permission)} » restreinte.`,
+  );
 }
 
 // --- Entités ajoutées --------------------------------------------------------
@@ -172,7 +183,12 @@ export async function ajouterEntite(formData: FormData): Promise<void> {
     },
     `/administration/utilisateurs/${saisie.utilisateurId}`,
   );
-  retour(saisie.utilisateurId, erreur ? "erreur" : "message", erreur ?? "Entité ajoutée.");
+  retour(
+    saisie.utilisateurId,
+    erreur ? "erreur" : "message",
+    erreur ??
+      `Entité « ${ENTITES_UI[saisie.entite as (typeof ENTITES)[number]].libelle} » ajoutée.`,
+  );
 }
 
 const schemaRetrait = z.object({ utilisateurId: z.string().min(1), id: z.string().min(1) });
@@ -247,7 +263,13 @@ export async function definirPerimetre(formData: FormData): Promise<void> {
     },
     `/administration/utilisateurs/${saisie.utilisateurId}`,
   );
-  retour(saisie.utilisateurId, erreur ? "erreur" : "message", erreur ?? "Périmètre enregistré.");
+  const nomModule = MODULES[saisie.module as CodeModule]?.libelle ?? saisie.module;
+  retour(
+    saisie.utilisateurId,
+    erreur ? "erreur" : "message",
+    erreur ??
+      `Périmètre enregistré : ${nomModule}, ${LIBELLES_PERIMETRES[perimetre].toLowerCase()}.`,
+  );
 }
 
 export async function retirerPerimetre(formData: FormData): Promise<void> {
@@ -338,7 +360,7 @@ export async function dupliquerAcces(formData: FormData): Promise<void> {
             peutAttribuer(utilisateur, source, a.type === "perimetre" ? { type: "role" } : a) ??
             peutAttribuer(utilisateur, destination, a);
           if (refus) {
-            return `Copie annulée : ${MESSAGES_REFUS[refus]}${"permission" in a ? ` (${a.permission})` : ""}`;
+            return `Copie annulée : ${MESSAGES_REFUS[refus]}${"permission" in a ? ` (« ${libellePermission(a.permission)} »)` : ""}`;
           }
         }
         const motifCopie = `Copie des accès de ${source.prenom} ${source.nom} : ${saisie.motif}`;

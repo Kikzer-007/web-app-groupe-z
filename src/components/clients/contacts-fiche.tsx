@@ -1,8 +1,12 @@
 import Link from "next/link";
-import { UserPlus } from "lucide-react";
+import { Link2, Pencil, Search, Trash2, UserPlus } from "lucide-react";
 import { FenetreGuidee } from "@/components/ui/fenetre-guidee";
+import { Fenetre } from "@/components/ui/fenetre";
+import { Confirmation } from "@/components/ui/confirmation";
+import { BoutonEnvoi } from "@/components/ui/bouton-envoi";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { FenetreRecherche } from "@/components/clients/fenetre-recherche";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -23,11 +27,13 @@ type Props = {
   peutGerer: boolean;
   recherche: string | undefined;
   trouves: ContactTrouve[];
+  /** Ouvre la fenêtre « Nouveau contact » au chargement (bandeau « Prochaine étape »). */
+  ouvrirAjout?: boolean;
   actions: {
     creer: Action;
     lier: Action;
+    /** Coordonnées et rôle pour ce client (fenêtre « Modifier »). */
     modifier: Action;
-    changerRole: Action;
     definirPrincipal: Action;
     retirer: Action;
   };
@@ -36,7 +42,8 @@ type Props = {
 /**
  * Bloc « Contacts » de la fiche client (FMS lot 1, étape 1.7) : visible de
  * toutes les entités du client ; ajout, lien d'un contact existant, contact
- * principal, avec `contact.gerer`.
+ * principal, avec `contact.gerer`. Lecture d'abord : ajout, lien et
+ * modification s'ouvrent dans des fenêtres ; le retrait se confirme.
  */
 export function ContactsFiche({
   clientId,
@@ -44,6 +51,7 @@ export function ContactsFiche({
   peutGerer,
   recherche,
   trouves,
+  ouvrirAjout = false,
   actions,
 }: Props) {
   return (
@@ -100,60 +108,73 @@ export function ContactsFiche({
                       ) : null}
                     </div>
                     {peutGerer ? (
-                      <div className="flex flex-wrap gap-1">
+                      <div className="flex flex-wrap items-center gap-1">
                         {l.principal ? null : (
                           <form action={actions.definirPrincipal}>
                             <input type="hidden" name="clientId" value={clientId} />
                             <input type="hidden" name="lienId" value={l.id} />
-                            <Button type="submit" variant="ghost" size="sm">
+                            <BoutonEnvoi variant="ghost" size="sm">
                               Principal<span className="sr-only"> : {nom}</span>
-                            </Button>
+                            </BoutonEnvoi>
                           </form>
                         )}
-                        <form action={actions.retirer}>
-                          <input type="hidden" name="clientId" value={clientId} />
-                          <input type="hidden" name="lienId" value={l.id} />
-                          <Button type="submit" variant="ghost" size="sm">
-                            Retirer<span className="sr-only"> {nom}</span>
-                          </Button>
-                        </form>
+                        <Fenetre
+                          declencheur={{
+                            libelle: `Modifier ${nom}`,
+                            icone: <Pencil aria-hidden="true" />,
+                            variante: "ghost",
+                            iconeSeule: true,
+                          }}
+                          titre={`Modifier ${nom}`}
+                          description={
+                            c.autresClients.length > 0
+                              ? "Ces coordonnées valent aussi pour les autres clients du contact."
+                              : undefined
+                          }
+                          action={actions.modifier}
+                          cache={
+                            <>
+                              <input type="hidden" name="clientId" value={clientId} />
+                              <input type="hidden" name="contactId" value={c.id} />
+                              <input type="hidden" name="lienId" value={l.id} />
+                            </>
+                          }
+                          libelleValider="Enregistrer le contact"
+                          libelleEnCours="Enregistrement…"
+                          large
+                        >
+                          <div className="space-y-1">
+                            <Label htmlFor={`role-${l.id}`}>Rôle pour ce client</Label>
+                            <ChoixRole id={`role-${l.id}`} defaut={l.role} />
+                          </div>
+                          <ChampsContact prefixe={`c-${l.id}`} valeurs={c} />
+                        </Fenetre>
+                        <Confirmation
+                          declencheur={{
+                            libelle: `Retirer ${nom}`,
+                            icone: <Trash2 aria-hidden="true" />,
+                            variante: "ghost",
+                            iconeSeule: true,
+                          }}
+                          titre="Retirer ce contact de la fiche ?"
+                          message={
+                            c.autresClients.length > 0
+                              ? `${nom} ne sera plus contact de ce client, mais restera lié à ses autres clients.`
+                              : `${nom} ne sera plus contact de ce client. Le contact, lié à aucun autre client, sera effacé.`
+                          }
+                          action={actions.retirer}
+                          cache={
+                            <>
+                              <input type="hidden" name="clientId" value={clientId} />
+                              <input type="hidden" name="lienId" value={l.id} />
+                            </>
+                          }
+                          libelleConfirmer="Retirer le contact"
+                          libelleEnCours="Retrait…"
+                        />
                       </div>
                     ) : null}
                   </div>
-                  {peutGerer ? (
-                    <details className="border-border rounded-lg border px-3 py-2">
-                      <summary className="cursor-pointer">
-                        Modifier<span className="sr-only"> {nom}</span>
-                      </summary>
-                      <form
-                        action={actions.changerRole}
-                        className="mt-3 flex flex-wrap items-end gap-2"
-                      >
-                        <input type="hidden" name="clientId" value={clientId} />
-                        <input type="hidden" name="lienId" value={l.id} />
-                        <div className="space-y-1">
-                          <Label htmlFor={`role-${l.id}`}>Rôle pour ce client</Label>
-                          <ChoixRole id={`role-${l.id}`} defaut={l.role} />
-                        </div>
-                        <Button type="submit" variant="outline" size="sm">
-                          Changer le rôle
-                        </Button>
-                      </form>
-                      <form action={actions.modifier} className="mt-3 space-y-3">
-                        <input type="hidden" name="clientId" value={clientId} />
-                        <input type="hidden" name="contactId" value={c.id} />
-                        <ChampsContact prefixe={`c-${l.id}`} valeurs={c} />
-                        {c.autresClients.length > 0 ? (
-                          <p className="text-muted-foreground text-xs">
-                            Ces coordonnées valent aussi pour les autres clients du contact.
-                          </p>
-                        ) : null}
-                        <Button type="submit" variant="outline" size="sm">
-                          Enregistrer le contact
-                        </Button>
-                      </form>
-                    </details>
-                  ) : null}
                 </li>
               );
             })}
@@ -162,129 +183,155 @@ export function ContactsFiche({
 
         {peutGerer ? (
           <>
-            <FenetreGuidee
-              libelleOuvrir="Ajouter un contact"
-              iconeOuvrir={<UserPlus aria-hidden="true" />}
-              titre="Nouveau contact"
-              action={actions.creer}
-              cache={<input type="hidden" name="clientId" value={clientId} />}
-              libelleValider="Ajouter le contact"
-              etapes={[
-                {
-                  titre: "Qui est-ce ?",
-                  explication: "Le nom suffit ; le reste peut être ajouté plus tard.",
-                  contenu: (
-                    <div className="grid gap-3 sm:grid-cols-2">
-                      <Champ prefixe="nouveau" nom="prenom" libelle="Prénom" />
-                      <Champ prefixe="nouveau" nom="nom" libelle="Nom" props={{ required: true }} />
-                      <div className="sm:col-span-2">
-                        <Champ prefixe="nouveau" nom="fonction" libelle="Fonction (facultatif)" />
-                      </div>
-                    </div>
-                  ),
-                },
-                {
-                  titre: "Comment le joindre ?",
-                  explication: "Tout est facultatif.",
-                  contenu: (
-                    <div className="grid gap-3 sm:grid-cols-2">
-                      <div className="sm:col-span-2">
+            <div className="flex flex-wrap gap-2">
+              <FenetreGuidee
+                // Clé liée à `?ajouter=contact` : le lien du bandeau (navigation sur la
+                // même page) remonte la fenêtre, qui s'ouvre alors d'elle-même.
+                key={ouvrirAjout ? "ajout" : "fiche"}
+                libelleOuvrir="Ajouter un contact"
+                iconeOuvrir={<UserPlus aria-hidden="true" />}
+                varianteOuvrir={ouvrirAjout ? "default" : "outline"}
+                ouvrirAuChargement={ouvrirAjout}
+                titre="Nouveau contact"
+                action={actions.creer}
+                cache={<input type="hidden" name="clientId" value={clientId} />}
+                libelleValider="Ajouter le contact"
+                etapes={[
+                  {
+                    titre: "Qui est-ce ?",
+                    explication: "Le nom suffit ; le reste peut être ajouté plus tard.",
+                    contenu: (
+                      <div className="grid gap-3 sm:grid-cols-2">
+                        <Champ prefixe="nouveau" nom="prenom" libelle="Prénom" />
                         <Champ
                           prefixe="nouveau"
-                          nom="email"
-                          libelle="E-mail"
-                          props={{ type: "email", maxLength: 200 }}
+                          nom="nom"
+                          libelle="Nom"
+                          props={{ required: true }}
+                        />
+                        <div className="sm:col-span-2">
+                          <Champ prefixe="nouveau" nom="fonction" libelle="Fonction (facultatif)" />
+                        </div>
+                      </div>
+                    ),
+                  },
+                  {
+                    titre: "Comment le joindre ?",
+                    explication: "Tout est facultatif.",
+                    contenu: (
+                      <div className="grid gap-3 sm:grid-cols-2">
+                        <div className="sm:col-span-2">
+                          <Champ
+                            prefixe="nouveau"
+                            nom="email"
+                            libelle="E-mail"
+                            props={{ type: "email", maxLength: 200 }}
+                          />
+                        </div>
+                        <Champ
+                          prefixe="nouveau"
+                          nom="telephone"
+                          libelle="Téléphone"
+                          props={{ type: "tel", maxLength: 30 }}
+                        />
+                        <Champ
+                          prefixe="nouveau"
+                          nom="mobile"
+                          libelle="Mobile"
+                          props={{ type: "tel", maxLength: 30 }}
+                        />
+                        <ChoixLangue prefixe="nouveau" />
+                      </div>
+                    ),
+                  },
+                  {
+                    titre: "Quel est son rôle ?",
+                    explication: "Cela aide vos collègues à savoir qui appeler.",
+                    contenu: (
+                      <div className="space-y-4">
+                        <LienContact prefixe="nouveau" />
+                        <Champ
+                          prefixe="nouveau"
+                          nom="remarque"
+                          libelle="Remarque (facultatif)"
+                          props={{ maxLength: 500 }}
                         />
                       </div>
-                      <Champ
-                        prefixe="nouveau"
-                        nom="telephone"
-                        libelle="Téléphone"
-                        props={{ type: "tel", maxLength: 30 }}
-                      />
-                      <Champ
-                        prefixe="nouveau"
-                        nom="mobile"
-                        libelle="Mobile"
-                        props={{ type: "tel", maxLength: 30 }}
-                      />
-                      <ChoixLangue prefixe="nouveau" />
-                    </div>
-                  ),
-                },
-                {
-                  titre: "Quel est son rôle ?",
-                  explication: "Cela aide vos collègues à savoir qui appeler.",
-                  contenu: (
-                    <div className="space-y-4">
-                      <LienContact prefixe="nouveau" />
-                      <Champ
-                        prefixe="nouveau"
-                        nom="remarque"
-                        libelle="Remarque (facultatif)"
-                        props={{ maxLength: 500 }}
-                      />
-                    </div>
-                  ),
-                },
-              ]}
-            />
+                    ),
+                  },
+                ]}
+              />
 
-            <div className="border-border space-y-3 rounded-lg border p-3">
-              <form method="get" className="flex flex-wrap items-end gap-2" role="search">
-                <input type="hidden" name="onglet" value="apercu" />
-                <div className="space-y-1">
-                  <Label htmlFor="recherche-contact">Lier un contact existant</Label>
-                  <Input
-                    id="recherche-contact"
-                    name="contact"
-                    defaultValue={recherche ?? ""}
-                    minLength={2}
-                    maxLength={100}
-                    placeholder="Nom ou e-mail"
-                  />
-                </div>
-                <Button type="submit" variant="outline">
-                  Chercher
-                </Button>
-              </form>
-              {recherche ? (
-                trouves.length === 0 ? (
-                  <p className="text-muted-foreground text-sm">
-                    Aucun contact trouvé parmi ceux des clients que vous voyez.
-                  </p>
-                ) : (
-                  <ul className="divide-border divide-y" aria-label="Contacts trouvés">
-                    {trouves.map((t) => (
-                      <li key={t.id} className="py-2 text-sm">
-                        <form
-                          action={actions.lier}
-                          className="flex flex-wrap items-center justify-between gap-2"
-                        >
-                          <input type="hidden" name="clientId" value={clientId} />
-                          <input type="hidden" name="contactId" value={t.id} />
-                          <span>
-                            <span className="font-medium">{nomContact(t)}</span>
-                            {t.email ? (
-                              <span className="text-muted-foreground"> · {t.email}</span>
-                            ) : null}
-                            <span className="text-muted-foreground"> · {t.clients.join(", ")}</span>
-                          </span>
-                          <span className="flex items-center gap-2">
-                            <Label htmlFor={`lier-role-${t.id}`} className="sr-only">
-                              Rôle de {nomContact(t)}
-                            </Label>
-                            <ChoixRole id={`lier-role-${t.id}`} />
-                            <Button type="submit" variant="outline" size="sm">
-                              Lier<span className="sr-only"> {nomContact(t)}</span>
-                            </Button>
-                          </span>
-                        </form>
-                      </li>
-                    ))}
-                  </ul>
-                )
-              ) : null}
+              <FenetreRecherche
+                key={recherche ?? ""}
+                declencheur={{
+                  libelle: "Lier un contact existant",
+                  icone: <Link2 aria-hidden="true" />,
+                }}
+                titre="Lier un contact existant"
+                description="Un contact déjà connu d'un autre client (fiduciaire précédente, gérant…)."
+                ouvrirAuChargement={Boolean(recherche)}
+              >
+                <form method="get" className="flex flex-wrap items-end gap-2" role="search">
+                  <input type="hidden" name="onglet" value="apercu" />
+                  <div className="min-w-48 flex-1 space-y-1">
+                    <Label htmlFor="recherche-contact">Nom ou e-mail du contact</Label>
+                    <Input
+                      id="recherche-contact"
+                      name="contact"
+                      defaultValue={recherche ?? ""}
+                      required
+                      minLength={2}
+                      maxLength={100}
+                      placeholder="Nom ou e-mail"
+                    />
+                  </div>
+                  <Button type="submit" variant="outline">
+                    <Search aria-hidden="true" />
+                    Chercher
+                  </Button>
+                </form>
+                {recherche ? (
+                  trouves.length === 0 ? (
+                    <p className="text-muted-foreground text-sm">
+                      Aucun contact trouvé parmi ceux des clients que vous voyez.
+                    </p>
+                  ) : (
+                    <ul className="divide-border divide-y" aria-label="Contacts trouvés">
+                      {trouves.map((t) => (
+                        <li key={t.id} className="py-2 text-sm">
+                          <form
+                            action={actions.lier}
+                            className="flex flex-wrap items-center justify-between gap-2"
+                          >
+                            <input type="hidden" name="clientId" value={clientId} />
+                            <input type="hidden" name="contactId" value={t.id} />
+                            <span>
+                              <span className="font-medium">{nomContact(t)}</span>
+                              {t.email ? (
+                                <span className="text-muted-foreground"> · {t.email}</span>
+                              ) : null}
+                              <span className="text-muted-foreground">
+                                {" "}
+                                · {t.clients.join(", ")}
+                              </span>
+                            </span>
+                            <span className="flex items-center gap-2">
+                              <Label htmlFor={`lier-role-${t.id}`} className="sr-only">
+                                Rôle de {nomContact(t)}
+                              </Label>
+                              <ChoixRole id={`lier-role-${t.id}`} />
+                              <BoutonEnvoi size="sm" libelleEnCours="Lien…">
+                                Lier<span className="sr-only"> {nomContact(t)}</span>
+                              </BoutonEnvoi>
+                            </span>
+                          </form>
+                        </li>
+                      ))}
+                    </ul>
+                  )
+                ) : null}
+              </FenetreRecherche>
             </div>
           </>
         ) : null}

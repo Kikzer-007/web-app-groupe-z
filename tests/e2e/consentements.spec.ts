@@ -33,8 +33,10 @@ test("un courtier crée un consentement, imprime le PDF, enregistre la signature
     .getByRole("link", { name: "Confidentialité" })
     .click();
   await page.getByRole("link", { name: "Consentements", exact: true }).click();
-  await page.getByLabel("Texte").selectOption("traitement_donnees");
-  await page.getByRole("button", { name: "Créer le consentement" }).click();
+  await page.getByRole("button", { name: "Nouveau consentement" }).click();
+  const nouveau = page.getByRole("dialog", { name: "Nouveau consentement" });
+  await nouveau.getByLabel("Texte").selectOption("traitement_donnees");
+  await nouveau.getByRole("button", { name: "Créer le consentement" }).click();
   await expect(page.getByRole("status")).toContainText("Consentement créé");
   const liste = page.getByRole("list", { name: "Consentements" });
   await expect(liste).toContainText("Traitement des données personnelles");
@@ -63,7 +65,17 @@ test("un courtier crée un consentement, imprime le PDF, enregistre la signature
   await expect(liste).toContainText("Signé");
   await expect(enTete).toContainText(/Signé · v1 · \d{2}\.\d{2}\.\d{4}/);
   // Le texte signé n'est plus proposé ; les autres textes le restent.
-  await expect(page.getByLabel("Texte").locator("option")).toHaveCount(2);
+  await page.getByRole("button", { name: "Nouveau consentement" }).click();
+  await expect(
+    page
+      .getByRole("dialog", { name: "Nouveau consentement" })
+      .getByLabel("Texte")
+      .locator("option"),
+  ).toHaveCount(2);
+  await page
+    .getByRole("dialog", { name: "Nouveau consentement" })
+    .getByRole("button", { name: "Annuler" })
+    .click();
 
   // Révocation : motif obligatoire.
   await page.getByLabel("Motif de la révocation").fill("Demande écrite du client (e2e)");

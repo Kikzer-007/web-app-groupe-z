@@ -3,7 +3,7 @@ import Link from "next/link";
 import { lireRetours, Retours } from "@/components/administration/retours";
 import { OngletsMandats } from "@/components/mandats/onglets-mandats";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { BoutonEnvoi } from "@/components/ui/bouton-envoi";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
@@ -219,10 +219,10 @@ export default async function PagePrestations({ searchParams }: Props) {
                           </div>
                         )}
                       </fieldset>
-                      <Button type="submit" size="sm" variant="outline">
+                      <BoutonEnvoi size="sm" variant="outline">
                         Enregistrer
                         <span className="sr-only"> la correspondance de {s.libelle}</span>
-                      </Button>
+                      </BoutonEnvoi>
                     </form>
                   ) : (
                     <p className="text-sm">
@@ -367,9 +367,9 @@ function FormPrestation({
         <Label htmlFor={`${p}-actif`}>Active</Label>
       </div>
       <div className="sm:col-span-4">
-        <Button type="submit" size="sm">
+        <BoutonEnvoi size="sm">
           {prestation ? "Enregistrer la prestation" : "Ajouter la prestation"}
-        </Button>
+        </BoutonEnvoi>
       </div>
     </form>
   );

@@ -1,11 +1,13 @@
-import { ChevronLeft, ChevronRight, PiggyBank } from "lucide-react";
+import { ChevronLeft, ChevronRight, Copy, Pencil, PiggyBank, Plus, Trash2 } from "lucide-react";
 import Link from "next/link";
 import {
   copierBudgetAction,
   enregistrerLigneBudgetAction,
   supprimerLigneBudgetAction,
 } from "@/app/(app)/mandats/[id]/actions-finances";
-import { Button, buttonVariants } from "@/components/ui/button";
+import { buttonVariants } from "@/components/ui/button";
+import { Confirmation } from "@/components/ui/confirmation";
+import { Fenetre } from "@/components/ui/fenetre";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -14,7 +16,6 @@ import type { ModeFacturation } from "@/generated/prisma/enums";
 import { formaterMontant } from "@/lib/format";
 import { heuresEnTexte, tarifRetenu, totalBudget } from "@/lib/finances/regles";
 import type { BudgetMandat as Budget } from "@/lib/finances/service";
-import { cn } from "@/lib/utils";
 
 const chf = (v: { toString(): string } | number | null | undefined) =>
   v === null || v === undefined ? "—" : formaterMontant(Number(v.toString()), { devise: true });
@@ -99,105 +100,100 @@ export function BudgetMandat({
         {budget.lignes.length === 0 ? (
           <p className="text-muted-foreground">
             Aucun budget pour {annee}.
-            {peutGerer
-              ? " Ajoutez une ligne ci-dessous, ou reprenez celui d'une autre année."
-              : null}
+            {peutGerer ? " Ajoutez une ligne, ou reprenez celui d'une autre année." : null}
           </p>
-        ) : peutGerer ? (
-          <ul className="space-y-3" aria-label={`Lignes du budget ${annee}`}>
-            {budget.lignes.map((l) => (
-              <li key={l.id}>
-                <LigneModifiable mandatId={mandatId} annee={annee} ligne={l} />
-              </li>
-            ))}
-          </ul>
         ) : (
-          <TableauLecture lignes={budget.lignes} />
+          <TableauLignes
+            lignes={budget.lignes}
+            mandatId={mandatId}
+            annee={annee}
+            peutGerer={peutGerer}
+          />
         )}
 
-        {peutGerer && (disponibles.length > 0 || !prises.has(null)) ? (
-          <form
-            action={enregistrerLigneBudgetAction}
-            className="space-y-3 rounded-lg border border-dashed p-4"
-            aria-labelledby="titre-ajout-budget"
-          >
-            <h3 id="titre-ajout-budget" className="font-medium">
-              Ajouter une ligne
-            </h3>
-            <input type="hidden" name="mandatId" value={mandatId} />
-            <input type="hidden" name="annee" value={annee} />
-            <div className="grid items-end gap-3 sm:grid-cols-2 lg:grid-cols-5">
-              <div className="space-y-1.5 lg:col-span-2">
-                <Label htmlFor="budget-prestation">Prestation</Label>
-                <NativeSelect id="budget-prestation" name="prestationId" className="w-full">
-                  {!prises.has(null) ? (
-                    <NativeSelectOption value="">Tout le mandat</NativeSelectOption>
-                  ) : null}
-                  {disponibles.map((p) => (
-                    <NativeSelectOption key={p.id} value={p.id}>
-                      {p.libelle}
-                      {p.tarifHoraireVente ? ` (${chf(p.tarifHoraireVente)}/h)` : ""}
-                    </NativeSelectOption>
-                  ))}
-                </NativeSelect>
-              </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="budget-heures">Heures</Label>
-                <Input id="budget-heures" name="heures" inputMode="decimal" placeholder="40" />
-              </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="budget-montant">Honoraires prévus (CHF)</Label>
-                <Input id="budget-montant" name="montant" inputMode="decimal" placeholder="6000" />
-              </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="budget-tarif">Tarif horaire (CHF)</Label>
-                <Input
-                  id="budget-tarif"
-                  name="tarifHoraire"
-                  inputMode="decimal"
-                  placeholder="Celui de la prestation"
-                  aria-describedby="aide-budget-tarif"
-                />
-              </div>
-            </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="budget-remarque">Remarque</Label>
-              <Input id="budget-remarque" name="remarque" maxLength={500} />
-            </div>
-            <p id="aide-budget-tarif" className="text-muted-foreground text-xs">
-              Le tarif horaire est facultatif : sans lui, les heures de l&apos;année sont valorisées
-              au tarif de la prestation.
-            </p>
-            <Button type="submit">Ajouter</Button>
-          </form>
-        ) : null}
-
-        {peutGerer && autresAnnees.length > 0 ? (
-          <form
-            action={copierBudgetAction}
-            className="flex flex-wrap items-end gap-3"
-            aria-label="Reprendre un budget"
-          >
-            <input type="hidden" name="mandatId" value={mandatId} />
-            <input type="hidden" name="vers" value={annee} />
-            <div className="space-y-1.5">
-              <Label htmlFor="budget-copie">Reprendre le budget de</Label>
-              <NativeSelect id="budget-copie" name="de" defaultValue={String(autresAnnees[0])}>
-                {autresAnnees.map((a) => (
-                  <NativeSelectOption key={a} value={String(a)}>
-                    {a}
-                  </NativeSelectOption>
-                ))}
-              </NativeSelect>
-            </div>
-            <Button type="submit" variant="outline">
-              Reprendre pour {annee}
-            </Button>
-            <p className="text-muted-foreground w-full text-xs">
-              Seules les lignes absentes de {annee} sont reprises ; les autres restent telles
-              quelles.
-            </p>
-          </form>
+        {peutGerer ? (
+          <div className="flex flex-wrap gap-2">
+            {disponibles.length > 0 || !prises.has(null) ? (
+              <Fenetre
+                declencheur={{
+                  libelle: "Ajouter une ligne",
+                  icone: <Plus aria-hidden="true" />,
+                }}
+                titre={`Ajouter une ligne au budget ${annee}`}
+                description="Indiquez les heures, les honoraires prévus, ou les deux."
+                action={enregistrerLigneBudgetAction}
+                cache={
+                  <>
+                    <input type="hidden" name="mandatId" value={mandatId} />
+                    <input type="hidden" name="annee" value={annee} />
+                  </>
+                }
+                libelleValider="Ajouter la ligne"
+                libelleEnCours="Ajout…"
+              >
+                <div className="space-y-1.5">
+                  <Label htmlFor="budget-prestation">Prestation</Label>
+                  <NativeSelect
+                    id="budget-prestation"
+                    name="prestationId"
+                    className="w-full"
+                    required={prises.has(null)}
+                    defaultValue=""
+                  >
+                    {!prises.has(null) ? (
+                      <NativeSelectOption value="">Tout le mandat</NativeSelectOption>
+                    ) : (
+                      <NativeSelectOption value="" disabled>
+                        Choisir…
+                      </NativeSelectOption>
+                    )}
+                    {disponibles.map((p) => (
+                      <NativeSelectOption key={p.id} value={p.id}>
+                        {p.libelle}
+                        {p.tarifHoraireVente ? ` (${chf(p.tarifHoraireVente)}/h)` : ""}
+                      </NativeSelectOption>
+                    ))}
+                  </NativeSelect>
+                </div>
+                <ChampsLigne prefixe="budget" />
+              </Fenetre>
+            ) : null}
+            {autresAnnees.length > 0 ? (
+              <Fenetre
+                declencheur={{
+                  libelle: "Reprendre un budget…",
+                  icone: <Copy aria-hidden="true" />,
+                }}
+                titre={`Reprendre un budget pour ${annee}`}
+                description={`Seules les lignes absentes de ${annee} sont reprises ; les autres restent telles quelles.`}
+                action={copierBudgetAction}
+                cache={
+                  <>
+                    <input type="hidden" name="mandatId" value={mandatId} />
+                    <input type="hidden" name="vers" value={annee} />
+                  </>
+                }
+                libelleValider={`Reprendre pour ${annee}`}
+                libelleEnCours="Reprise…"
+              >
+                <div className="space-y-1.5">
+                  <Label htmlFor="budget-copie">Reprendre le budget de</Label>
+                  <NativeSelect
+                    id="budget-copie"
+                    name="de"
+                    defaultValue={String(autresAnnees[0])}
+                    className="w-full"
+                  >
+                    {autresAnnees.map((a) => (
+                      <NativeSelectOption key={a} value={String(a)}>
+                        {a}
+                      </NativeSelectOption>
+                    ))}
+                  </NativeSelect>
+                </div>
+              </Fenetre>
+            ) : null}
+          </div>
         ) : null}
       </CardContent>
     </Card>
@@ -208,9 +204,79 @@ type Ligne = Budget["lignes"][number];
 
 const libelleLigne = (l: Ligne) => l.prestation?.libelle ?? "Tout le mandat";
 
-function TableauLecture({ lignes }: { lignes: Ligne[] }) {
+/** Champs d'une ligne (ajout ou modification), valeurs de la ligne s'il y en a une. */
+function ChampsLigne({ prefixe, ligne }: { prefixe: string; ligne?: Ligne }) {
+  const id = (champ: string) => `${prefixe}-${champ}`;
+  return (
+    <>
+      <div className="grid gap-3 sm:grid-cols-3">
+        <div className="space-y-1.5">
+          <Label htmlFor={id("heures")}>Heures</Label>
+          <Input
+            id={id("heures")}
+            name="heures"
+            inputMode="decimal"
+            placeholder="ex. 40"
+            defaultValue={ligne ? heuresEnTexte(ligne.minutes) : undefined}
+          />
+        </div>
+        <div className="space-y-1.5">
+          <Label htmlFor={id("montant")}>Honoraires prévus (CHF)</Label>
+          <Input
+            id={id("montant")}
+            name="montant"
+            inputMode="decimal"
+            placeholder="ex. 6000"
+            defaultValue={ligne?.montant?.toString() ?? undefined}
+          />
+        </div>
+        <div className="space-y-1.5">
+          <Label htmlFor={id("tarif")}>Tarif horaire (CHF)</Label>
+          <Input
+            id={id("tarif")}
+            name="tarifHoraire"
+            inputMode="decimal"
+            aria-describedby={id("aide-tarif")}
+            defaultValue={ligne?.tarifHoraire?.toString() ?? undefined}
+            placeholder={
+              ligne?.prestation?.tarifHoraireVente
+                ? `${ligne.prestation.tarifHoraireVente.toString()} (prestation)`
+                : "ex. 150"
+            }
+          />
+        </div>
+      </div>
+      <p id={id("aide-tarif")} className="text-muted-foreground text-xs">
+        Le tarif horaire est facultatif : sans lui, les heures de l&apos;année sont valorisées au
+        tarif de la prestation.
+      </p>
+      <div className="space-y-1.5">
+        <Label htmlFor={id("remarque")}>Remarque</Label>
+        <Input
+          id={id("remarque")}
+          name="remarque"
+          maxLength={500}
+          defaultValue={ligne?.remarque ?? undefined}
+        />
+      </div>
+    </>
+  );
+}
+
+function TableauLignes({
+  lignes,
+  mandatId,
+  annee,
+  peutGerer,
+}: {
+  lignes: Ligne[];
+  mandatId: string;
+  annee: number;
+  peutGerer: boolean;
+}) {
   return (
     <table className="w-full">
+      <caption className="sr-only">Lignes du budget {annee}</caption>
       <thead>
         <tr className="text-muted-foreground text-left text-xs">
           <th scope="col" className="py-1.5 font-medium">
@@ -228,15 +294,26 @@ function TableauLecture({ lignes }: { lignes: Ligne[] }) {
           <th scope="col" className="py-1.5 pl-4 font-medium">
             Remarque
           </th>
+          {peutGerer ? (
+            <th scope="col" className="py-1.5 font-medium">
+              <span className="sr-only">Actions</span>
+            </th>
+          ) : null}
         </tr>
       </thead>
       <tbody>
         {lignes.map((l) => {
           const tarif = tarifRetenu(l, l.prestation);
+          const libelle = libelleLigne(l);
           return (
-            <tr key={l.id} className="border-t">
+            <tr key={l.id} className="border-t align-top">
               <th scope="row" className="py-1.5 text-left font-normal">
-                {libelleLigne(l)}
+                {libelle}
+                {peutGerer && l.modifiePar ? (
+                  <span className="text-muted-foreground block text-xs">
+                    Modifiée par {l.modifiePar.prenom} {l.modifiePar.nom}
+                  </span>
+                ) : null}
               </th>
               <td className="py-1.5 text-right tabular-nums">
                 {l.minutes === null ? "—" : `${heuresEnTexte(l.minutes)} h`}
@@ -249,98 +326,58 @@ function TableauLecture({ lignes }: { lignes: Ligne[] }) {
                 ) : null}
               </td>
               <td className="text-muted-foreground py-1.5 pl-4">{l.remarque ?? ""}</td>
+              {peutGerer ? (
+                <td className="py-1 pl-2">
+                  <div className="flex justify-end gap-1">
+                    <Fenetre
+                      declencheur={{
+                        libelle: `Modifier la ligne : ${libelle}`,
+                        icone: <Pencil aria-hidden="true" />,
+                        variante: "ghost",
+                        iconeSeule: true,
+                      }}
+                      titre={`Budget ${annee} : ${libelle}`}
+                      action={enregistrerLigneBudgetAction}
+                      cache={
+                        <>
+                          <input type="hidden" name="id" value={l.id} />
+                          <input type="hidden" name="mandatId" value={mandatId} />
+                          <input type="hidden" name="annee" value={annee} />
+                          <input type="hidden" name="prestationId" value={l.prestation?.id ?? ""} />
+                        </>
+                      }
+                      libelleValider="Enregistrer la ligne"
+                      libelleEnCours="Enregistrement…"
+                    >
+                      <ChampsLigne prefixe={`budget-${l.id}`} ligne={l} />
+                    </Fenetre>
+                    <Confirmation
+                      declencheur={{
+                        libelle: `Supprimer la ligne : ${libelle}`,
+                        icone: <Trash2 aria-hidden="true" />,
+                        variante: "ghost",
+                        iconeSeule: true,
+                      }}
+                      titre="Supprimer cette ligne du budget ?"
+                      message={`La ligne « ${libelle} » du budget ${annee} (heures et honoraires prévus) sera supprimée. Les heures saisies et les honoraires facturés ne changent pas.`}
+                      action={supprimerLigneBudgetAction}
+                      cache={
+                        <>
+                          <input type="hidden" name="id" value={l.id} />
+                          <input type="hidden" name="mandatId" value={mandatId} />
+                          <input type="hidden" name="annee" value={annee} />
+                        </>
+                      }
+                      libelleConfirmer="Supprimer la ligne"
+                      libelleEnCours="Suppression…"
+                    />
+                  </div>
+                </td>
+              ) : null}
             </tr>
           );
         })}
       </tbody>
     </table>
-  );
-}
-
-function LigneModifiable({
-  mandatId,
-  annee,
-  ligne,
-}: {
-  mandatId: string;
-  annee: number;
-  ligne: Ligne;
-}) {
-  const libelle = libelleLigne(ligne);
-  const id = (champ: string) => `budget-${ligne.id}-${champ}`;
-  return (
-    <form
-      action={enregistrerLigneBudgetAction}
-      className="bg-muted/30 space-y-3 rounded-lg p-4"
-      aria-label={`Budget ${annee} : ${libelle}`}
-    >
-      <input type="hidden" name="id" value={ligne.id} />
-      <input type="hidden" name="mandatId" value={mandatId} />
-      <input type="hidden" name="annee" value={annee} />
-      <input type="hidden" name="prestationId" value={ligne.prestation?.id ?? ""} />
-      <p className="font-medium">{libelle}</p>
-      <div className="grid items-end gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <div className="space-y-1.5">
-          <Label htmlFor={id("heures")}>Heures</Label>
-          <Input
-            id={id("heures")}
-            name="heures"
-            inputMode="decimal"
-            defaultValue={heuresEnTexte(ligne.minutes)}
-          />
-        </div>
-        <div className="space-y-1.5">
-          <Label htmlFor={id("montant")}>Honoraires prévus (CHF)</Label>
-          <Input
-            id={id("montant")}
-            name="montant"
-            inputMode="decimal"
-            defaultValue={ligne.montant?.toString() ?? ""}
-          />
-        </div>
-        <div className="space-y-1.5">
-          <Label htmlFor={id("tarif")}>Tarif horaire (CHF)</Label>
-          <Input
-            id={id("tarif")}
-            name="tarifHoraire"
-            inputMode="decimal"
-            defaultValue={ligne.tarifHoraire?.toString() ?? ""}
-            placeholder={
-              ligne.prestation?.tarifHoraireVente
-                ? `${ligne.prestation.tarifHoraireVente.toString()} (prestation)`
-                : "Aucun"
-            }
-          />
-        </div>
-        <div className="space-y-1.5">
-          <Label htmlFor={id("remarque")}>Remarque</Label>
-          <Input
-            id={id("remarque")}
-            name="remarque"
-            maxLength={500}
-            defaultValue={ligne.remarque ?? ""}
-          />
-        </div>
-      </div>
-      <div className="flex flex-wrap items-center gap-2">
-        <Button type="submit" size="sm">
-          Enregistrer
-        </Button>
-        <Button
-          type="submit"
-          size="sm"
-          variant="ghost"
-          formAction={supprimerLigneBudgetAction}
-          className={cn("text-destructive")}
-        >
-          Supprimer
-        </Button>
-        {ligne.modifiePar ? (
-          <span className="text-muted-foreground text-xs">
-            Modifiée par {ligne.modifiePar.prenom} {ligne.modifiePar.nom}
-          </span>
-        ) : null}
-      </div>
-    </form>
   );
 }

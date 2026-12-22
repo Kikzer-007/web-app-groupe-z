@@ -1,9 +1,8 @@
 import type { Metadata } from "next";
-import { Propositions } from "@/components/affectation/propositions";
-import { PROPOSITIONS_MAX, type Candidat } from "@/lib/affectation/regles";
+import { PROPOSITIONS_MAX } from "@/lib/affectation/regles";
 import { equipeDe, proposerAffectation } from "@/lib/affectation/service";
 import { aCompleter } from "@/lib/mandats/portefeuille";
-import { Briefcase } from "lucide-react";
+import { Briefcase, Lock } from "lucide-react";
 import { CompletudeMandat } from "@/components/mandats/completude-mandat";
 import { ParcoursMandat } from "@/components/mandats/parcours-mandat";
 import { PastilleModule } from "@/components/ui/module";
@@ -13,11 +12,7 @@ import { notFound } from "next/navigation";
 import { z } from "zod";
 import { lireRetours, Retours } from "@/components/administration/retours";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import {
   Table,
   TableBody,
@@ -26,7 +21,6 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { Textarea } from "@/components/ui/textarea";
 import type { StatutMandat } from "@/generated/prisma/enums";
 import { ENTITES_UI } from "@/lib/auth/libelles";
 import { exiger } from "@/lib/authz";
@@ -34,19 +28,14 @@ import { transactionPour } from "@/lib/db";
 import { formaterDate, formaterDateHeure, nomCollaborateur } from "@/lib/format";
 import {
   champsModifies,
-  estEnCours,
   libelleExercice,
-  LIBELLES_ACTION_STATUT,
   LIBELLES_ASSURANCES,
   LIBELLES_CONTRE_PRESTATIONS,
   LIBELLES_METHODE_TVA,
   LIBELLES_MODE_FACTURATION,
   LIBELLES_PERIODICITE,
   LIBELLES_REALISE_PAR,
-  LIBELLES_ROLE_MEMBRE,
   LIBELLES_STATUT_MANDAT,
-  MOIS,
-  motifRequis,
   nousNousOccuponsDe,
   TRANSITIONS_MANDAT,
 } from "@/lib/mandats/regles";
@@ -81,44 +70,39 @@ import {
   lire,
   previsualiserLancement,
 } from "@/lib/processus/service";
-import {
-  ajouterMembre,
-  ajouterPrestation,
-  changerStatut,
-  designerResponsable,
-  enregistrerApercu,
-  modifierPrestation,
-  retirerMembre,
-  retirerPrestation,
-} from "./actions";
+import { EquipeMandat } from "@/components/mandats/equipe-mandat";
+import { ModifierMandat } from "@/components/mandats/modifier-mandat";
+import { PrestationsMandat } from "@/components/mandats/prestations-mandat";
+import { ProchaineEtapeMandat } from "@/components/mandats/prochaine-etape-mandat";
+import { StatutMandatCarte } from "@/components/mandats/statut-mandat";
 
 export const metadata: Metadata = { title: "Mandat" };
 
-const ONGLETS = [
-  "apercu",
-  "prestations",
-  "equipe",
-  "suivi",
-  "demandes",
-  "finances",
-  "historique",
-] as const;
+// MAN-16 : cinq onglets. Les demandes rejoignent le suivi, l'historique l'aperçu ;
+// les anciennes adresses (`?onglet=demandes`, `?onglet=historique`) y mènent encore.
+const ONGLETS = ["apercu", "prestations", "equipe", "suivi", "finances"] as const;
 type Onglet = (typeof ONGLETS)[number];
 const LIBELLES_ONGLET: Record<Onglet, string> = {
   apercu: "Aperçu",
   prestations: "Prestations",
   equipe: "Équipe",
-  suivi: "Tâches et échéances",
-  demandes: "Demandes",
+  suivi: "Suivi",
   finances: "Finances",
-  historique: "Historique",
+};
+const ANCIENS_ONGLETS: Readonly<Record<string, Onglet>> = {
+  demandes: "suivi",
+  historique: "apercu",
 };
 
 const schemaParams = z.object({ id: z.uuid() });
 const schemaRecherche = z.object({
-  onglet: z.enum(ONGLETS).catch("apercu"),
+  onglet: z
+    .preprocess((v) => (typeof v === "string" ? (ANCIENS_ONGLETS[v] ?? v) : v), z.enum(ONGLETS))
+    .catch("apercu"),
   /** FMS lot 4, étape 4.3 : personne présélectionnée par l'aide à l'affectation. */
   propose: z.uuid().optional().catch(undefined),
+  /** « Compléter les informations » : ouvre la fenêtre de modification au chargement. */
+  modifier: z.literal("1").optional().catch(undefined),
 });
 /** Lancement d'un processus (onglet suivi) : modèle choisi, puis période. */
 const schemaLancer = z.object({
@@ -138,61 +122,6 @@ const VARIANTE_STATUT: Record<StatutMandat, "default" | "secondary" | "outline" 
   en_resiliation: "destructive",
   termine: "outline",
 };
-
-const jour = (d: Date | null) => (d ? d.toISOString().slice(0, 10) : "");
-
-function Champ({
-  id,
-  libelle,
-  children,
-  aide,
-}: {
-  id: string;
-  libelle: string;
-  children: React.ReactNode;
-  aide?: string;
-}) {
-  return (
-    <div className="space-y-1.5">
-      <Label htmlFor={id}>{libelle}</Label>
-      {children}
-      {aide ? <p className="text-muted-foreground text-xs">{aide}</p> : null}
-    </div>
-  );
-}
-
-function Choix<T extends string>({
-  id,
-  name,
-  valeur,
-  libelles,
-  vide,
-  disabled,
-}: {
-  id: string;
-  name: string;
-  valeur: T | null;
-  libelles: Readonly<Record<T, string>>;
-  vide?: string;
-  disabled?: boolean;
-}) {
-  return (
-    <NativeSelect
-      id={id}
-      name={name}
-      defaultValue={valeur ?? ""}
-      className="w-full"
-      disabled={disabled}
-    >
-      {vide !== undefined ? <NativeSelectOption value="">{vide}</NativeSelectOption> : null}
-      {(Object.entries(libelles) as [T, string][]).map(([code, libelle]) => (
-        <NativeSelectOption key={code} value={code}>
-          {libelle}
-        </NativeSelectOption>
-      ))}
-    </NativeSelect>
-  );
-}
 
 function Ligne({ terme, children }: { terme: string; children: React.ReactNode }) {
   return (
@@ -219,7 +148,7 @@ export default async function PageMandat({ params, searchParams }: Props) {
     notFound();
   }
   const recherche = await searchParams;
-  const { onglet, propose } = schemaRecherche.parse(recherche);
+  const { onglet, propose, modifier } = schemaRecherche.parse(recherche);
   const { message, erreur } = lireRetours(recherche);
 
   const a = (p: Parameters<typeof utilisateur.permissions.includes>[0]) =>
@@ -241,10 +170,22 @@ export default async function PageMandat({ params, searchParams }: Props) {
     (s) => s !== "termine" || peutTerminer,
   );
 
+  const manque = aCompleter(mandat);
+  // MAN-19 : dire pourquoi la fiche est en lecture seule.
+  const lectureSeule = termine
+    ? "Mandat terminé : il ne se modifie plus."
+    : peutModifier
+      ? null
+      : estMembre
+        ? "Lecture seule : votre rôle ne permet pas de modifier ce mandat."
+        : `Lecture seule : vous n'êtes pas dans l'équipe de ce mandat. Responsable : ${
+            responsable ? nomCollaborateur(responsable.utilisateur) : "à désigner"
+          }.`;
+
   const [prestations, collaborateurs, historique] = await Promise.all([
     onglet === "prestations" && peutModifier ? prestationsEntite(db, mandat.entiteId) : [],
     onglet === "equipe" && peutAttribuer ? collaborateursEntite(db, mandat.entiteId) : [],
-    onglet === "historique" ? chargerHistoriqueMandat(db, mandat.id) : [],
+    onglet === "apercu" ? chargerHistoriqueMandat(db, mandat.id) : [],
   ]);
   const suivi = onglet === "suivi" ? await chargerSuiviMandat(db, mandat.id) : null;
   // FMS lot 4, étape 4.3 : aide à l'affectation (prestations réalisées par nous, équipe du responsable).
@@ -308,11 +249,7 @@ export default async function PageMandat({ params, searchParams }: Props) {
           ).map((p) => p.prestation),
         }))
       : null;
-  const onglets = ONGLETS.filter(
-    (o) =>
-      (o !== "finances" || voitFinances) &&
-      (o !== "demandes" || utilisateur.permissions.includes("demande.saisir")),
-  );
+  const onglets = ONGLETS.filter((o) => o !== "finances" || voitFinances);
 
   return (
     <section aria-labelledby="titre" className="mx-auto max-w-6xl space-y-6">
@@ -364,7 +301,19 @@ export default async function PageMandat({ params, searchParams }: Props) {
           </div>
         </div>
         <ParcoursMandat statut={mandat.statut} />
+        {lectureSeule ? (
+          <p className="text-muted-foreground flex items-center gap-2 text-sm">
+            <Lock aria-hidden="true" className="size-4 shrink-0" />
+            {lectureSeule}
+          </p>
+        ) : null}
       </header>
+      <ProchaineEtapeMandat
+        mandat={mandat}
+        peutActiver={peutModifier && transitions.includes("actif")}
+        peutModifier={peutModifier}
+        manque={manque}
+      />
       <Retours message={message} erreur={erreur} />
 
       <nav aria-label="Sections du mandat">
@@ -391,26 +340,33 @@ export default async function PageMandat({ params, searchParams }: Props) {
       </nav>
 
       {onglet === "apercu" && mandat.statut !== "termine" ? (
-        <CompletudeMandat
-          mandatId={mandat.id}
-          manque={aCompleter(mandat)}
-          peutModifier={peutModifier}
-        />
+        <CompletudeMandat mandatId={mandat.id} manque={manque} peutModifier={peutModifier} />
       ) : null}
       {onglet === "apercu" ? (
         <>
-          <Resume mandat={mandat} />
+          <Resume
+            mandat={mandat}
+            modifier={
+              peutModifier ? (
+                // Remontée quand « Compléter » ajoute `?modifier=1` : la fenêtre s'ouvre alors.
+                <ModifierMandat
+                  key={modifier ? "ouvert" : "ferme"}
+                  mandat={mandat}
+                  ouvrirAuChargement={modifier === "1"}
+                />
+              ) : null
+            }
+          />
           {peutModifier && transitions.length > 0 ? (
-            <CycleDeVie mandat={mandat} transitions={transitions} />
+            <StatutMandatCarte mandat={mandat} transitions={transitions} />
           ) : null}
-          {peutModifier ? <FormulaireApercu mandat={mandat} /> : null}
         </>
       ) : null}
       {onglet === "prestations" ? (
-        <Prestations mandat={mandat} peutModifier={peutModifier} catalogue={prestations} />
+        <PrestationsMandat mandat={mandat} peutModifier={peutModifier} catalogue={prestations} />
       ) : null}
       {onglet === "equipe" ? (
-        <Equipe
+        <EquipeMandat
           mandat={mandat}
           peutAttribuer={peutAttribuer}
           collaborateurs={collaborateurs}
@@ -441,6 +397,14 @@ export default async function PageMandat({ params, searchParams }: Props) {
       ) : null}
       {heures ? <HeuresMandat heures={heures} equipeComplete={equipeComplete} /> : null}
       {suivi ? <Suivi suivi={suivi} clientId={mandat.client.id} /> : null}
+      {onglet === "suivi" && utilisateur.permissions.includes("demande.saisir") ? (
+        <DemandesFiche
+          cible={{ mandatId: mandat.id }}
+          clientId={mandat.client.id}
+          retour={`/mandats/${mandat.id}?onglet=suivi`}
+          utilisateur={utilisateur}
+        />
+      ) : null}
       {finances?.rentabilite ? (
         <RentabiliteMandat annee={annee} rentabilite={finances.rentabilite} />
       ) : null}
@@ -468,41 +432,36 @@ export default async function PageMandat({ params, searchParams }: Props) {
           back-office.
         </p>
       ) : null}
-      {onglet === "demandes" ? (
-        <DemandesFiche
-          cible={{ mandatId: mandat.id }}
-          clientId={mandat.client.id}
-          retour={`/mandats/${mandat.id}?onglet=demandes`}
-          utilisateur={utilisateur}
-        />
-      ) : null}
-      {onglet === "historique" ? <Historique lignes={historique} /> : null}
+      {onglet === "apercu" ? <Historique lignes={historique} /> : null}
     </section>
   );
 }
 
-function Resume({ mandat }: { mandat: FicheMandat }) {
+function Resume({ mandat, modifier }: { mandat: FicheMandat; modifier: React.ReactNode }) {
   const nous = nousNousOccuponsDe(
     mandat.prestations.map((p) => ({ realisePar: p.realisePar, libelle: p.prestation.libelle })),
   );
   const autres = mandat.prestations.filter((p) => p.realisePar !== "nous");
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Pour ce mandat, nous nous occupons de</CardTitle>
-        <CardDescription>
-          {nous.length > 0
-            ? nous.join(", ")
-            : "Aucune prestation réalisée par nous pour l'instant."}
-          {autres.length > 0
-            ? ` — par ailleurs : ${autres
-                .map(
-                  (p) =>
-                    `${p.prestation.libelle} (${LIBELLES_REALISE_PAR[p.realisePar].toLowerCase()})`,
-                )
-                .join(", ")}.`
-            : null}
-        </CardDescription>
+    <Card id="apercu">
+      <CardHeader className="flex flex-row flex-wrap items-start justify-between gap-4">
+        <div className="min-w-0 flex-1 space-y-1.5">
+          <CardTitle>Pour ce mandat, nous nous occupons de</CardTitle>
+          <CardDescription>
+            {nous.length > 0
+              ? nous.join(", ")
+              : "Aucune prestation réalisée par nous pour l'instant."}
+            {autres.length > 0
+              ? ` — par ailleurs : ${autres
+                  .map(
+                    (p) =>
+                      `${p.prestation.libelle} (${LIBELLES_REALISE_PAR[p.realisePar].toLowerCase()})`,
+                  )
+                  .join(", ")}.`
+              : null}
+          </CardDescription>
+        </div>
+        {modifier}
       </CardHeader>
       <CardContent>
         <dl className="text-sm">
@@ -551,529 +510,6 @@ function Resume({ mandat }: { mandat: FicheMandat }) {
             {mandat.creePar ? ` par ${nomCollaborateur(mandat.creePar)}` : null}
           </Ligne>
         </dl>
-      </CardContent>
-    </Card>
-  );
-}
-
-function CycleDeVie({
-  mandat,
-  transitions,
-}: {
-  mandat: FicheMandat;
-  transitions: readonly StatutMandat[];
-}) {
-  const aujourdhui = jour(new Date());
-  return (
-    <Card id="statut">
-      <CardHeader>
-        <CardTitle>Statut</CardTitle>
-        <CardDescription>
-          {mandat.statut === "en_preparation"
-            ? "Activer le mandat exige un responsable et une date de début."
-            : "Suspendre, résilier ou terminer exige un motif ; terminer, une date de fin."}
-        </CardDescription>
-      </CardHeader>
-      <CardContent className="space-y-4">
-        {transitions.map((statut) => (
-          <form
-            key={statut}
-            action={changerStatut}
-            className="grid items-end gap-3 sm:grid-cols-[1fr_10rem_auto]"
-            aria-label={LIBELLES_ACTION_STATUT[statut]}
-          >
-            <input type="hidden" name="mandatId" value={mandat.id} />
-            <input type="hidden" name="statut" value={statut} />
-            {motifRequis(statut) ? (
-              <Champ id={`motif-${statut}`} libelle={`Motif (${LIBELLES_STATUT_MANDAT[statut]})`}>
-                <Input id={`motif-${statut}`} name="motif" required minLength={3} maxLength={500} />
-              </Champ>
-            ) : (
-              <div />
-            )}
-            {statut === "actif" ? (
-              <Champ id={`debut-${statut}`} libelle="Début">
-                <Input
-                  id={`debut-${statut}`}
-                  name="debut"
-                  type="date"
-                  required
-                  defaultValue={jour(mandat.debut) || aujourdhui}
-                />
-              </Champ>
-            ) : statut === "termine" ? (
-              <Champ id={`fin-${statut}`} libelle="Fin">
-                <Input
-                  id={`fin-${statut}`}
-                  name="fin"
-                  type="date"
-                  required
-                  defaultValue={aujourdhui}
-                />
-              </Champ>
-            ) : (
-              <div />
-            )}
-            <Button
-              type="submit"
-              variant={statut === "termine" || statut === "en_resiliation" ? "outline" : "default"}
-            >
-              {LIBELLES_ACTION_STATUT[statut]}
-            </Button>
-          </form>
-        ))}
-      </CardContent>
-    </Card>
-  );
-}
-
-function FormulaireApercu({ mandat }: { mandat: FicheMandat }) {
-  return (
-    <Card id="apercu">
-      <CardHeader>
-        <CardTitle>Modifier le mandat</CardTitle>
-      </CardHeader>
-      <CardContent>
-        <form action={enregistrerApercu} className="grid items-end gap-4 sm:grid-cols-2">
-          <input type="hidden" name="mandatId" value={mandat.id} />
-          <Champ id="modeFacturation" libelle="Mode de facturation">
-            <Choix
-              id="modeFacturation"
-              name="modeFacturation"
-              valeur={mandat.modeFacturation}
-              libelles={LIBELLES_MODE_FACTURATION}
-              vide="Non renseigné"
-            />
-          </Champ>
-          <Champ id="exerciceMoisDebut" libelle="Début de l'exercice">
-            <NativeSelect
-              id="exerciceMoisDebut"
-              name="exerciceMoisDebut"
-              defaultValue={String(mandat.exerciceMoisDebut)}
-              className="w-full"
-            >
-              {MOIS.map((m, i) => (
-                <NativeSelectOption key={m} value={String(i + 1)}>
-                  {m}
-                </NativeSelectOption>
-              ))}
-            </NativeSelect>
-          </Champ>
-          <Champ id="frequenceComptable" libelle="Fréquence comptable">
-            <Choix
-              id="frequenceComptable"
-              name="frequenceComptable"
-              valeur={mandat.frequenceComptable}
-              libelles={LIBELLES_PERIODICITE}
-              vide="Non renseignée"
-            />
-          </Champ>
-          <Champ id="assurances" libelle="Assurances">
-            <Choix
-              id="assurances"
-              name="assurances"
-              valeur={mandat.assurances}
-              libelles={LIBELLES_ASSURANCES}
-            />
-          </Champ>
-          <fieldset className="border-border grid gap-4 rounded-lg border p-3 sm:col-span-2 sm:grid-cols-2">
-            <legend className="px-1 text-sm font-medium">TVA</legend>
-            <Champ id="tvaAssujetti" libelle="Assujetti">
-              <NativeSelect
-                id="tvaAssujetti"
-                name="tvaAssujetti"
-                defaultValue={
-                  mandat.tvaAssujetti === null ? "" : mandat.tvaAssujetti ? "oui" : "non"
-                }
-                className="w-full"
-              >
-                <NativeSelectOption value="">Non renseigné</NativeSelectOption>
-                <NativeSelectOption value="oui">Oui</NativeSelectOption>
-                <NativeSelectOption value="non">Non</NativeSelectOption>
-              </NativeSelect>
-            </Champ>
-            <Champ id="tvaMethode" libelle="Méthode" aide="Seulement pour un client assujetti.">
-              <Choix
-                id="tvaMethode"
-                name="tvaMethode"
-                valeur={mandat.tvaMethode}
-                libelles={LIBELLES_METHODE_TVA}
-                vide="—"
-              />
-            </Champ>
-            <Champ id="tvaContrePrestations" libelle="Contre-prestations">
-              <Choix
-                id="tvaContrePrestations"
-                name="tvaContrePrestations"
-                valeur={mandat.tvaContrePrestations}
-                libelles={LIBELLES_CONTRE_PRESTATIONS}
-                vide="—"
-              />
-            </Champ>
-            <Champ id="tvaPeriodicite" libelle="Périodicité des décomptes">
-              <Choix
-                id="tvaPeriodicite"
-                name="tvaPeriodicite"
-                valeur={mandat.tvaPeriodicite}
-                libelles={LIBELLES_PERIODICITE}
-                vide="—"
-              />
-            </Champ>
-          </fieldset>
-          <Champ id="logicielClient" libelle="Logiciel du client">
-            <Input
-              id="logicielClient"
-              name="logicielClient"
-              defaultValue={mandat.logicielClient ?? ""}
-              maxLength={120}
-            />
-          </Champ>
-          <Champ id="logicielTenue" libelle="Logiciel de tenue (chez nous)">
-            <Input
-              id="logicielTenue"
-              name="logicielTenue"
-              defaultValue={mandat.logicielTenue ?? ""}
-              maxLength={120}
-            />
-          </Champ>
-          <div className="sm:col-span-2">
-            <Champ id="logicielsRemarque" libelle="Remarque sur les logiciels">
-              <Input
-                id="logicielsRemarque"
-                name="logicielsRemarque"
-                defaultValue={mandat.logicielsRemarque ?? ""}
-                maxLength={500}
-              />
-            </Champ>
-          </div>
-          <div className="sm:col-span-2">
-            <Champ id="remarques" libelle="Remarques">
-              <Textarea
-                id="remarques"
-                name="remarques"
-                defaultValue={mandat.remarques ?? ""}
-                maxLength={2000}
-                rows={3}
-              />
-            </Champ>
-          </div>
-          <div>
-            <Button type="submit">Enregistrer</Button>
-          </div>
-        </form>
-      </CardContent>
-    </Card>
-  );
-}
-
-function Prestations({
-  mandat,
-  peutModifier,
-  catalogue,
-}: {
-  mandat: FicheMandat;
-  peutModifier: boolean;
-  catalogue: readonly { id: string; libelle: string }[];
-}) {
-  const presentes = new Set(mandat.prestations.map((p) => p.prestationId));
-  const ajoutables = catalogue.filter((p) => !presentes.has(p.id));
-  return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Prestations</CardTitle>
-        <CardDescription>
-          Ce que couvre le mandat et qui le fait : nous, le client ou un tiers.
-        </CardDescription>
-      </CardHeader>
-      <CardContent className="space-y-4">
-        {mandat.prestations.length === 0 ? (
-          <p className="text-muted-foreground text-sm">Aucune prestation.</p>
-        ) : (
-          <Table aria-label="Prestations du mandat" className="[&_td]:whitespace-normal">
-            <TableHeader>
-              <TableRow>
-                <TableHead>Prestation</TableHead>
-                <TableHead>Réalisée par</TableHead>
-                <TableHead>Fréquence</TableHead>
-                <TableHead>Remarque</TableHead>
-                {peutModifier ? <TableHead className="sr-only">Actions</TableHead> : null}
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {mandat.prestations.map((p) =>
-                peutModifier ? (
-                  <TableRow key={p.id}>
-                    <TableCell>{p.prestation.libelle}</TableCell>
-                    <TableCell colSpan={3}>
-                      <form
-                        action={modifierPrestation}
-                        className="grid items-center gap-2 sm:grid-cols-[10rem_10rem_1fr_auto]"
-                      >
-                        <input type="hidden" name="mandatId" value={mandat.id} />
-                        <input type="hidden" name="prestationId" value={p.prestationId} />
-                        <NativeSelect
-                          name="realisePar"
-                          defaultValue={p.realisePar}
-                          aria-label={`Réalisée par : ${p.prestation.libelle}`}
-                        >
-                          {Object.entries(LIBELLES_REALISE_PAR).map(([code, libelle]) => (
-                            <NativeSelectOption key={code} value={code}>
-                              {libelle}
-                            </NativeSelectOption>
-                          ))}
-                        </NativeSelect>
-                        <NativeSelect
-                          name="frequence"
-                          defaultValue={p.frequence ?? ""}
-                          aria-label={`Fréquence : ${p.prestation.libelle}`}
-                        >
-                          <NativeSelectOption value="">—</NativeSelectOption>
-                          {Object.entries(LIBELLES_PERIODICITE).map(([code, libelle]) => (
-                            <NativeSelectOption key={code} value={code}>
-                              {libelle}
-                            </NativeSelectOption>
-                          ))}
-                        </NativeSelect>
-                        <Input
-                          name="remarque"
-                          defaultValue={p.remarque ?? ""}
-                          maxLength={500}
-                          aria-label={`Remarque : ${p.prestation.libelle}`}
-                        />
-                        <Button type="submit" variant="outline" size="sm">
-                          Enregistrer
-                        </Button>
-                      </form>
-                    </TableCell>
-                    <TableCell>
-                      <form action={retirerPrestation}>
-                        <input type="hidden" name="mandatId" value={mandat.id} />
-                        <input type="hidden" name="id" value={p.id} />
-                        <Button
-                          type="submit"
-                          variant="ghost"
-                          size="sm"
-                          aria-label={`Retirer ${p.prestation.libelle}`}
-                        >
-                          Retirer
-                        </Button>
-                      </form>
-                    </TableCell>
-                  </TableRow>
-                ) : (
-                  <TableRow key={p.id}>
-                    <TableCell>{p.prestation.libelle}</TableCell>
-                    <TableCell>{LIBELLES_REALISE_PAR[p.realisePar]}</TableCell>
-                    <TableCell>{p.frequence ? LIBELLES_PERIODICITE[p.frequence] : "—"}</TableCell>
-                    <TableCell>{p.remarque ?? "—"}</TableCell>
-                  </TableRow>
-                ),
-              )}
-            </TableBody>
-          </Table>
-        )}
-        {peutModifier && ajoutables.length > 0 ? (
-          <form
-            action={ajouterPrestation}
-            className="grid items-end gap-3 sm:grid-cols-[1fr_10rem_10rem_auto]"
-            aria-label="Ajouter une prestation"
-          >
-            <input type="hidden" name="mandatId" value={mandat.id} />
-            <Champ id="nouvelle-prestation" libelle="Ajouter une prestation">
-              <NativeSelect
-                id="nouvelle-prestation"
-                name="prestationId"
-                className="w-full"
-                required
-              >
-                {ajoutables.map((p) => (
-                  <NativeSelectOption key={p.id} value={p.id}>
-                    {p.libelle}
-                  </NativeSelectOption>
-                ))}
-              </NativeSelect>
-            </Champ>
-            <Champ id="nouvelle-realise-par" libelle="Réalisée par">
-              <Choix
-                id="nouvelle-realise-par"
-                name="realisePar"
-                valeur="nous"
-                libelles={LIBELLES_REALISE_PAR}
-              />
-            </Champ>
-            <Champ id="nouvelle-frequence" libelle="Fréquence">
-              <Choix
-                id="nouvelle-frequence"
-                name="frequence"
-                valeur={null}
-                libelles={LIBELLES_PERIODICITE}
-                vide="—"
-              />
-            </Champ>
-            <Button type="submit">Ajouter</Button>
-          </form>
-        ) : null}
-      </CardContent>
-    </Card>
-  );
-}
-
-function Equipe({
-  mandat,
-  peutAttribuer,
-  collaborateurs,
-  propositions,
-  sansPrestation,
-  propose,
-}: {
-  mandat: FicheMandat;
-  peutAttribuer: boolean;
-  collaborateurs: readonly { id: string; prenom: string; nom: string }[];
-  propositions: readonly Candidat[];
-  sansPrestation: boolean;
-  propose: string | undefined;
-}) {
-  const membres = new Set(mandat.membres.map((m) => m.utilisateurId));
-  const ajoutables = collaborateurs.filter((c) => !membres.has(c.id));
-  const enCours = estEnCours(mandat.statut);
-  return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Équipe</CardTitle>
-        <CardDescription>
-          L&apos;équipe modifie le mandat ; le responsable et la direction changent l&apos;équipe et
-          le clôturent.
-        </CardDescription>
-      </CardHeader>
-      <CardContent className="space-y-4">
-        {mandat.membres.length === 0 ? (
-          <p className="text-muted-foreground text-sm">Aucun membre.</p>
-        ) : (
-          <Table aria-label="Équipe du mandat">
-            <TableHeader>
-              <TableRow>
-                <TableHead>Collaborateur</TableHead>
-                <TableHead>Rôle</TableHead>
-                <TableHead>Depuis</TableHead>
-                {peutAttribuer ? <TableHead className="sr-only">Actions</TableHead> : null}
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {mandat.membres.map((m) => (
-                <TableRow key={m.id}>
-                  <TableCell>
-                    <Link href={`/collaborateurs/${m.utilisateurId}`} className="hover:underline">
-                      {nomCollaborateur(m.utilisateur)}
-                    </Link>
-                    {m.utilisateur.actif ? null : (
-                      <Badge variant="outline" className="ml-2">
-                        Inactif
-                      </Badge>
-                    )}
-                  </TableCell>
-                  <TableCell>{LIBELLES_ROLE_MEMBRE[m.role]}</TableCell>
-                  <TableCell>{formaterDate(m.depuis)}</TableCell>
-                  {peutAttribuer ? (
-                    <TableCell className="text-right">
-                      {m.role === "responsable" && enCours ? null : (
-                        <form action={retirerMembre}>
-                          <input type="hidden" name="mandatId" value={mandat.id} />
-                          <input type="hidden" name="id" value={m.id} />
-                          <Button
-                            type="submit"
-                            variant="ghost"
-                            size="sm"
-                            aria-label={`Retirer ${nomCollaborateur(m.utilisateur)}`}
-                          >
-                            Retirer
-                          </Button>
-                        </form>
-                      )}
-                    </TableCell>
-                  ) : null}
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        )}
-        {peutAttribuer && collaborateurs.length > 0 ? (
-          <div className="grid gap-6 sm:grid-cols-2">
-            {ajoutables.length > 0 ? (
-              <form action={ajouterMembre} className="space-y-3" aria-label="Ajouter un membre">
-                <input type="hidden" name="mandatId" value={mandat.id} />
-                <Champ id="nouveau-membre" libelle="Ajouter un membre">
-                  <NativeSelect
-                    // Remonté quand « Proposer » change la présélection (navigation sur la même page).
-                    key={propose ?? "aucun"}
-                    id="nouveau-membre"
-                    name="utilisateurId"
-                    className="w-full"
-                    defaultValue={
-                      propose && ajoutables.some((c) => c.id === propose) ? propose : undefined
-                    }
-                    required
-                  >
-                    {ajoutables.map((c) => (
-                      <NativeSelectOption key={c.id} value={c.id}>
-                        {c.nom} {c.prenom}
-                      </NativeSelectOption>
-                    ))}
-                  </NativeSelect>
-                </Champ>
-                <Champ id="nouveau-role" libelle="Rôle">
-                  <NativeSelect
-                    id="nouveau-role"
-                    name="role"
-                    defaultValue="collaborateur"
-                    className="w-full"
-                  >
-                    <NativeSelectOption value="gestionnaire">Gestionnaire</NativeSelectOption>
-                    <NativeSelectOption value="collaborateur">Collaborateur</NativeSelectOption>
-                    <NativeSelectOption value="controleur">Contrôleur</NativeSelectOption>
-                  </NativeSelect>
-                </Champ>
-                <Button type="submit">Ajouter</Button>
-                <Propositions
-                  id="propositions-membre"
-                  candidats={propositions}
-                  sansPrestation={sansPrestation}
-                  lien={(uid) =>
-                    `/mandats/${mandat.id}?onglet=equipe&propose=${uid}#nouveau-membre`
-                  }
-                />
-              </form>
-            ) : null}
-            <form
-              action={designerResponsable}
-              className="space-y-3"
-              aria-label="Désigner le responsable"
-            >
-              <input type="hidden" name="mandatId" value={mandat.id} />
-              <Champ
-                id="nouveau-responsable"
-                libelle="Désigner le responsable"
-                aide="L'ancien responsable reste dans l'équipe comme gestionnaire."
-              >
-                <NativeSelect
-                  id="nouveau-responsable"
-                  name="utilisateurId"
-                  className="w-full"
-                  defaultValue={mandat.membres.find((m) => m.role === "responsable")?.utilisateurId}
-                  required
-                >
-                  {collaborateurs.map((c) => (
-                    <NativeSelectOption key={c.id} value={c.id}>
-                      {c.nom} {c.prenom}
-                    </NativeSelectOption>
-                  ))}
-                </NativeSelect>
-              </Champ>
-              <Button type="submit" variant="outline">
-                Désigner
-              </Button>
-            </form>
-          </div>
-        ) : null}
       </CardContent>
     </Card>
   );

@@ -52,26 +52,43 @@ test("la direction tient le budget d'un mandat et le retrouve dans la liste", as
   await accessible(page);
 
   // Une ligne pour tout le mandat, puis sa modification et sa suppression.
-  const ajout = page.getByRole("form", { name: "Ajouter une ligne" });
+  await page.getByRole("button", { name: "Ajouter une ligne" }).click();
+  const ajout = page.getByRole("dialog", { name: /^Ajouter une ligne au budget/ });
   await ajout.getByLabel("Prestation").selectOption({ label: "Tout le mandat" });
   await ajout.getByLabel("Honoraires prévus (CHF)").fill("1'250");
-  await ajout.getByRole("button", { name: "Ajouter", exact: true }).click();
-  await expect(messages(page)).toHaveText("Ligne de budget ajoutée.");
-  const ligne = page.getByRole("form", { name: /: Tout le mandat$/ });
-  await expect(ligne.getByLabel("Honoraires prévus (CHF)")).toHaveValue("1250");
-  await ligne.getByLabel("Heures").fill("1,1");
-  await ligne.getByRole("button", { name: "Enregistrer" }).click();
+  await accessible(page);
+  await ajout.getByRole("button", { name: "Ajouter la ligne" }).click();
+  await expect(messages(page)).toHaveText(/^Ligne « Tout le mandat » ajoutée au budget \d{4}\.$/);
+  const lignes = page.getByRole("table", { name: /^Lignes du budget/ });
+  const ligne = lignes.getByRole("row", { name: /Tout le mandat/ });
+  await expect(ligne).toContainText("1'250");
+  await ligne.getByRole("button", { name: "Modifier la ligne : Tout le mandat" }).click();
+  const edition = page.getByRole("dialog", { name: /: Tout le mandat$/ });
+  await expect(edition.getByLabel("Honoraires prévus (CHF)")).toHaveValue("1250");
+  await edition.getByLabel("Heures").fill("1,1");
+  await edition.getByRole("button", { name: "Enregistrer la ligne" }).click();
   await expect(page.getByRole("main").getByRole("alert")).toHaveText(
     "Heures au quart d'heure, par exemple 40, 12,5 ou 12:30.",
   );
-  await ligne.getByLabel("Heures").fill("10");
-  await ligne.getByRole("button", { name: "Enregistrer" }).click();
-  await expect(messages(page)).toHaveText("Ligne de budget modifiée.");
-  await page
-    .getByRole("form", { name: /: Tout le mandat$/ })
-    .getByRole("button", { name: "Supprimer" })
+  await lignes
+    .getByRole("row", { name: /Tout le mandat/ })
+    .getByRole("button", { name: "Modifier la ligne : Tout le mandat" })
     .click();
-  await expect(messages(page)).toHaveText("Ligne de budget supprimée.");
+  await page
+    .getByRole("dialog", { name: /: Tout le mandat$/ })
+    .getByLabel("Heures")
+    .fill("10");
+  await page
+    .getByRole("dialog", { name: /: Tout le mandat$/ })
+    .getByRole("button", { name: "Enregistrer la ligne" })
+    .click();
+  await expect(messages(page)).toHaveText(/^Ligne « Tout le mandat » du budget \d{4} modifiée\.$/);
+  await lignes
+    .getByRole("row", { name: /Tout le mandat/ })
+    .getByRole("button", { name: "Supprimer la ligne : Tout le mandat" })
+    .click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Supprimer la ligne" }).click();
+  await expect(messages(page)).toHaveText(/^Ligne « Tout le mandat » supprimée du budget \d{4}\.$/);
 });
 
 test("un courtier n'a ni le menu ni la liste des budgets", async ({ page }) => {
@@ -135,8 +152,12 @@ test("le back-office saisit un honoraire ; la direction l'annule et l'exporte", 
   await expect(page.getByText(/^Honoraires facturés \d{4}$/)).toBeVisible();
   await accessible(page);
   await page
-    .getByRole("form", { name: new RegExp(`Statut de la facture du .*${numero}`) })
-    .getByRole("button", { name: "Annuler" })
+    .getByRole("row", { name: new RegExp(numero) })
+    .getByRole("button", { name: "Annuler la facture…" })
+    .click();
+  await page
+    .getByRole("alertdialog", { name: new RegExp(`Annuler la facture du .*${numero}`) })
+    .getByRole("button", { name: "Annuler la facture" })
     .click();
   await expect(messages(page)).toHaveText(
     "Honoraire annulé : il reste visible et sort des totaux.",

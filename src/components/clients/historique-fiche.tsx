@@ -35,16 +35,18 @@ export function HistoriqueFiche({
   formulaireActivite,
 }: {
   historique: Historique;
-  /** Formulaire d'ajout, rendu par la page quand l'utilisateur détient `activite.gerer`. */
+  /** Bouton d'ajout (fenêtre), rendu par la page quand l'utilisateur détient `activite.gerer`. */
   formulaireActivite?: React.ReactNode;
 }) {
   return (
     <div className="grid gap-6 lg:grid-cols-2">
       <section aria-labelledby="titre-activites" className="space-y-3">
-        <h2 id="titre-activites" className="text-lg font-semibold">
-          Activités
-        </h2>
-        {formulaireActivite}
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h2 id="titre-activites" className="text-lg font-semibold">
+            Activités
+          </h2>
+          {formulaireActivite}
+        </div>
         {historique.activites.length === 0 ? (
           <p className="text-muted-foreground mt-2 text-sm">Aucune activité visible.</p>
         ) : (

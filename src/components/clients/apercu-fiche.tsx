@@ -1,8 +1,17 @@
 import Link from "next/link";
 import type { EntiteCode } from "@/generated/prisma/enums";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Plus, Trash2 } from "lucide-react";
+import {
+  Card,
+  CardAction,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import { Confirmation } from "@/components/ui/confirmation";
+import { Fenetre } from "@/components/ui/fenetre";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
@@ -16,8 +25,9 @@ import {
   LIBELLES_TYPE_LIEN,
   SERVICES_PAR_ENTITE,
 } from "@/lib/clients/referentiels";
-import { LIBELLES_LIEN_INVERSE, SYSTEMES_EXTERNES, TYPES_LIEN } from "@/lib/clients/schema-fiche";
+import { LIBELLES_LIEN_INVERSE, SYSTEMES_EXTERNES } from "@/lib/clients/schema-fiche";
 import { formaterDate } from "@/lib/format";
+import { FenetreLien, type ClientTrouve } from "./fenetre-lien";
 
 type Actions = {
   ajouterLien: (formData: FormData) => Promise<void>;
@@ -40,11 +50,16 @@ export function ApercuFiche({
   client,
   peutModifier,
   entitesUtilisateur,
+  rechercheLien,
+  clientsTrouves = [],
   actions,
 }: {
   client: FicheClient;
   peutModifier: boolean;
   entitesUtilisateur: readonly EntiteCode[];
+  /** Recherche de l'autre client à lier (`?lien=`), résultats chargés sous RLS par la page. */
+  rechercheLien?: string;
+  clientsTrouves?: readonly ClientTrouve[];
   actions: Actions;
 }) {
   const sexe = { femme: "Femme", homme: "Homme", autre: "Autre" } as const;
@@ -159,8 +174,18 @@ export function ApercuFiche({
         <CardHeader>
           <CardTitle>Liens entre clients</CardTitle>
           <CardDescription>Dirigeants, sociétés du même groupe, famille.</CardDescription>
+          {peutModifier ? (
+            <CardAction>
+              <FenetreLien
+                clientId={client.id}
+                recherche={rechercheLien}
+                trouves={clientsTrouves.filter((c) => c.id !== client.id)}
+                action={actions.ajouterLien}
+              />
+            </CardAction>
+          ) : null}
         </CardHeader>
-        <CardContent className="space-y-4">
+        <CardContent>
           {liens.length === 0 ? (
             <p className="text-muted-foreground text-sm">Aucun lien.</p>
           ) : (
@@ -180,55 +205,30 @@ export function ApercuFiche({
                     ) : null}
                   </span>
                   {peutModifier ? (
-                    <form action={actions.supprimerLien}>
-                      <input type="hidden" name="clientId" value={client.id} />
-                      <input type="hidden" name="id" value={l.id} />
-                      <Button type="submit" variant="ghost" size="sm">
-                        Retirer<span className="sr-only"> le lien avec {l.autre.nom}</span>
-                      </Button>
-                    </form>
+                    <Confirmation
+                      declencheur={{
+                        libelle: `Retirer le lien avec ${l.autre.nom}`,
+                        icone: <Trash2 aria-hidden="true" />,
+                        variante: "ghost",
+                        iconeSeule: true,
+                      }}
+                      titre="Retirer ce lien ?"
+                      message={`Le lien « ${l.libelle} » avec ${l.autre.nom} (${l.autre.numeroGroupe}) sera supprimé des deux fiches.`}
+                      action={actions.supprimerLien}
+                      cache={
+                        <>
+                          <input type="hidden" name="clientId" value={client.id} />
+                          <input type="hidden" name="id" value={l.id} />
+                        </>
+                      }
+                      libelleConfirmer="Retirer le lien"
+                      libelleEnCours="Retrait…"
+                    />
                   ) : null}
                 </li>
               ))}
             </ul>
           )}
-          {peutModifier ? (
-            <form
-              action={actions.ajouterLien}
-              className="border-border grid gap-3 rounded-lg border p-3 md:grid-cols-[1fr_1fr_1fr_auto]"
-            >
-              <input type="hidden" name="clientId" value={client.id} />
-              <div className="space-y-1">
-                <Label htmlFor="lien-type">Type de lien</Label>
-                <NativeSelect id="lien-type" name="type" className="w-full" required>
-                  {TYPES_LIEN.map((t) => (
-                    <NativeSelectOption key={t} value={t}>
-                      {LIBELLES_TYPE_LIEN[t]}
-                    </NativeSelectOption>
-                  ))}
-                </NativeSelect>
-              </div>
-              <div className="space-y-1">
-                <Label htmlFor="lien-cible">N° groupe de l&apos;autre client</Label>
-                <Input
-                  id="lien-cible"
-                  name="cible"
-                  placeholder="Z-000123"
-                  required
-                  pattern="(Z-?)?[0-9]{1,6}"
-                />
-              </div>
-              <div className="space-y-1">
-                <Label htmlFor="lien-libelle">Précision</Label>
-                <Input id="lien-libelle" name="libelle" maxLength={120} placeholder="facultatif" />
-              </div>
-              <div className="flex items-end">
-                <Button type="submit" variant="outline">
-                  Ajouter le lien
-                </Button>
-              </div>
-            </form>
-          ) : null}
         </CardContent>
       </Card>
 
@@ -239,8 +239,47 @@ export function ApercuFiche({
             Numéros du client dans Brokinsoft, Abacus, Odoo et Zammad. Ceux issus des
             synchronisations (phase 2) ne se modifient pas ici.
           </CardDescription>
+          {peutModifier ? (
+            <CardAction>
+              <Fenetre
+                declencheur={{ libelle: "Identifiant", icone: <Plus aria-hidden="true" /> }}
+                titre="Ajouter un identifiant externe"
+                description="Le numéro de ce client dans un autre logiciel du groupe."
+                action={actions.ajouterIdentifiant}
+                cache={<input type="hidden" name="clientId" value={client.id} />}
+                libelleValider="Ajouter l'identifiant"
+                libelleEnCours="Ajout…"
+              >
+                <div className="space-y-1">
+                  <Label htmlFor="ident-systeme">Système</Label>
+                  <NativeSelect id="ident-systeme" name="systeme" className="w-full" required>
+                    {SYSTEMES_EXTERNES.map((s) => (
+                      <NativeSelectOption key={s} value={s}>
+                        {LIBELLES_SYSTEME_EXTERNE[s]}
+                      </NativeSelectOption>
+                    ))}
+                  </NativeSelect>
+                </div>
+                <div className="space-y-1">
+                  <Label htmlFor="ident-identifiant">Identifiant</Label>
+                  <Input id="ident-identifiant" name="identifiant" required maxLength={64} />
+                </div>
+                <div className="space-y-1">
+                  <Label htmlFor="ident-entite">Entité (facultatif)</Label>
+                  <NativeSelect id="ident-entite" name="entite" className="w-full">
+                    <NativeSelectOption value="">—</NativeSelectOption>
+                    {ORDRE_ENTITES.filter((c) => entitesUtilisateur.includes(c)).map((c) => (
+                      <NativeSelectOption key={c} value={c}>
+                        {ENTITES_UI[c].libelle}
+                      </NativeSelectOption>
+                    ))}
+                  </NativeSelect>
+                </div>
+              </Fenetre>
+            </CardAction>
+          ) : null}
         </CardHeader>
-        <CardContent className="space-y-4">
+        <CardContent>
           {client.identifiantsExternes.length === 0 ? (
             <p className="text-muted-foreground text-sm">Aucun identifiant.</p>
           ) : (
@@ -263,56 +302,30 @@ export function ApercuFiche({
                     ) : null}
                   </span>
                   {peutModifier && i.source === "saisie" ? (
-                    <form action={actions.supprimerIdentifiant}>
-                      <input type="hidden" name="clientId" value={client.id} />
-                      <input type="hidden" name="id" value={i.id} />
-                      <Button type="submit" variant="ghost" size="sm">
-                        Retirer<span className="sr-only"> l&apos;identifiant {i.identifiant}</span>
-                      </Button>
-                    </form>
+                    <Confirmation
+                      declencheur={{
+                        libelle: `Retirer l'identifiant ${i.identifiant}`,
+                        icone: <Trash2 aria-hidden="true" />,
+                        variante: "ghost",
+                        iconeSeule: true,
+                      }}
+                      titre="Retirer cet identifiant ?"
+                      message={`L'identifiant ${LIBELLES_SYSTEME_EXTERNE[i.systeme]} ${i.identifiant} sera supprimé de la fiche.`}
+                      action={actions.supprimerIdentifiant}
+                      cache={
+                        <>
+                          <input type="hidden" name="clientId" value={client.id} />
+                          <input type="hidden" name="id" value={i.id} />
+                        </>
+                      }
+                      libelleConfirmer="Retirer l'identifiant"
+                      libelleEnCours="Retrait…"
+                    />
                   ) : null}
                 </li>
               ))}
             </ul>
           )}
-          {peutModifier ? (
-            <form
-              action={actions.ajouterIdentifiant}
-              className="border-border grid gap-3 rounded-lg border p-3 md:grid-cols-[1fr_1fr_1fr_auto]"
-            >
-              <input type="hidden" name="clientId" value={client.id} />
-              <div className="space-y-1">
-                <Label htmlFor="ident-systeme">Système</Label>
-                <NativeSelect id="ident-systeme" name="systeme" className="w-full" required>
-                  {SYSTEMES_EXTERNES.map((s) => (
-                    <NativeSelectOption key={s} value={s}>
-                      {LIBELLES_SYSTEME_EXTERNE[s]}
-                    </NativeSelectOption>
-                  ))}
-                </NativeSelect>
-              </div>
-              <div className="space-y-1">
-                <Label htmlFor="ident-identifiant">Identifiant</Label>
-                <Input id="ident-identifiant" name="identifiant" required maxLength={64} />
-              </div>
-              <div className="space-y-1">
-                <Label htmlFor="ident-entite">Entité</Label>
-                <NativeSelect id="ident-entite" name="entite" className="w-full">
-                  <NativeSelectOption value="">—</NativeSelectOption>
-                  {ORDRE_ENTITES.filter((c) => entitesUtilisateur.includes(c)).map((c) => (
-                    <NativeSelectOption key={c} value={c}>
-                      {ENTITES_UI[c].libelle}
-                    </NativeSelectOption>
-                  ))}
-                </NativeSelect>
-              </div>
-              <div className="flex items-end">
-                <Button type="submit" variant="outline">
-                  Ajouter l&apos;identifiant
-                </Button>
-              </div>
-            </form>
-          ) : null}
         </CardContent>
       </Card>
     </div>

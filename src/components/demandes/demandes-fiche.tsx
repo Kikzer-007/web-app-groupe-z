@@ -1,15 +1,17 @@
+import { Plus } from "lucide-react";
+import { Fenetre } from "@/components/ui/fenetre";
 import type { UtilisateurConnecte } from "@/lib/auth/session";
 import { transactionPour } from "@/lib/db";
 import { chargerCategories, chargerDemandesDe } from "@/lib/demandes/service";
 import { aujourdhuiUtc } from "@/lib/taches/regles";
 import { creerDemandeAction } from "@/app/(app)/demandes/actions";
 import { ListeDemandes } from "./liste-demandes";
-import { SaisieDemande } from "./saisie-demande";
+import { ChampsDemande } from "./saisie-demande";
 
 /**
  * Onglet Demandes d'une fiche client ou mandat (FMS lot 5, étape 5.2 ; plan
- * § 6) : les demandes du client (ou du mandat), ouvertes d'abord, et la
- * saisie en une ligne, client connu. `demande.saisir` ; RLS en plus.
+ * § 6) : les demandes du client (ou du mandat), ouvertes d'abord ; la
+ * saisie s'ouvre dans une fenêtre « Nouvelle demande », client connu. `demande.saisir` ; RLS en plus.
  */
 export async function DemandesFiche({
   cible,
@@ -34,22 +36,38 @@ export async function DemandesFiche({
   );
   return (
     <section aria-labelledby="titre-demandes" className="space-y-4">
-      <h2 id="titre-demandes" className="text-lg font-semibold">
-        Demandes
-      </h2>
-      <p className="text-muted-foreground text-xs">
-        Ce que le client nous a demandé, jusqu&apos;à la réponse. Les ouvertes d&apos;abord.
-      </p>
-      {categories.length > 0 ? (
-        <div className="rounded-2xl bg-white p-4 ring-1 ring-black/5">
-          <SaisieDemande
-            action={creerDemandeAction}
-            retour={retour}
-            categories={categories}
-            clientId={clientId}
-          />
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h2 id="titre-demandes" className="text-lg font-semibold">
+            Demandes
+          </h2>
+          <p className="text-muted-foreground text-xs">
+            Ce que le client nous a demandé, jusqu&apos;à la réponse. Les ouvertes d&apos;abord.
+          </p>
         </div>
-      ) : null}
+        {categories.length > 0 ? (
+          <Fenetre
+            declencheur={{
+              libelle: "Nouvelle demande",
+              icone: <Plus aria-hidden="true" />,
+              variante: "default",
+            }}
+            titre="Nouvelle demande"
+            description="Reçue aujourd'hui, échéance selon la catégorie, vous comme responsable."
+            action={creerDemandeAction}
+            cache={
+              <>
+                <input type="hidden" name="retour" value={retour} />
+                <input type="hidden" name="clientId" value={clientId} />
+              </>
+            }
+            libelleValider="Enregistrer la demande"
+            libelleEnCours="Enregistrement…"
+          >
+            <ChampsDemande categories={categories} />
+          </Fenetre>
+        ) : null}
+      </div>
       {demandes.length === 0 ? (
         <p className="text-muted-foreground text-sm">Aucune demande.</p>
       ) : (

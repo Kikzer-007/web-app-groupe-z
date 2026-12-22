@@ -1,7 +1,16 @@
-import { Printer } from "lucide-react";
+import { Plus, Printer } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
-import { Button, buttonVariants } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { BoutonEnvoi } from "@/components/ui/bouton-envoi";
+import { buttonVariants } from "@/components/ui/button";
+import {
+  Card,
+  CardAction,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import { Fenetre } from "@/components/ui/fenetre";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
@@ -34,7 +43,7 @@ const VARIANT: Record<string, "secondary" | "destructive" | "outline"> = {
 /**
  * Onglet Consentements : liste des consentements du client (version du texte
  * figée, dates, auteur), impression du PDF, enregistrement du résultat papier
- * (signé, refusé, révoqué) et lancement d'un nouveau consentement.
+ * (signé, refusé, révoqué) et lancement d'un nouveau consentement (fenêtre).
  */
 export function ConsentementsFiche({
   client,
@@ -59,6 +68,34 @@ export function ConsentementsFiche({
             La version du texte signée est figée sur chaque ligne. Le scan du document signé pourra
             être joint depuis l&apos;onglet Documents (catégorie « Consentement »).
           </CardDescription>
+          {peutGerer && proposables.length > 0 ? (
+            <CardAction>
+              <Fenetre
+                declencheur={{
+                  libelle: "Nouveau consentement",
+                  icone: <Plus aria-hidden="true" />,
+                  variante: "default",
+                }}
+                titre="Nouveau consentement"
+                description="Le texte en vigueur est choisi automatiquement ; un consentement déjà en attente ou signé sur la version en vigueur n'est pas proposé."
+                action={actions.creer}
+                cache={<input type="hidden" name="clientId" value={client.id} />}
+                libelleValider="Créer le consentement"
+                libelleEnCours="Création…"
+              >
+                <div className="space-y-1">
+                  <Label htmlFor="consentement-code">Texte</Label>
+                  <NativeSelect id="consentement-code" name="code" className="w-full" required>
+                    {proposables.map((code) => (
+                      <NativeSelectOption key={code} value={code}>
+                        {LIBELLES_CODE_CONSENTEMENT[code]} (v{versionEnVigueur(textes, code)})
+                      </NativeSelectOption>
+                    ))}
+                  </NativeSelect>
+                </div>
+              </Fenetre>
+            </CardAction>
+          ) : null}
         </CardHeader>
         <CardContent>
           {client.consentements.length === 0 ? (
@@ -139,10 +176,10 @@ export function ConsentementsFiche({
                               defaultValue={aujourdhui}
                             />
                           </div>
-                          <Button type="submit" variant="outline">
+                          <BoutonEnvoi variant="outline" libelleEnCours="Enregistrement…">
                             Enregistrer la signature
                             <span className="sr-only"> de {c.texte.titre}</span>
-                          </Button>
+                          </BoutonEnvoi>
                         </form>
                         <form
                           action={actions.refuser}
@@ -161,10 +198,10 @@ export function ConsentementsFiche({
                               defaultValue={aujourdhui}
                             />
                           </div>
-                          <Button type="submit" variant="ghost">
+                          <BoutonEnvoi variant="ghost" libelleEnCours="Enregistrement…">
                             Enregistrer le refus
                             <span className="sr-only"> de {c.texte.titre}</span>
-                          </Button>
+                          </BoutonEnvoi>
                         </form>
                       </div>
                     ) : null}
@@ -199,10 +236,10 @@ export function ConsentementsFiche({
                           />
                         </div>
                         <div className="flex items-end">
-                          <Button type="submit" variant="destructive">
+                          <BoutonEnvoi variant="destructive" libelleEnCours="Révocation…">
                             Révoquer
                             <span className="sr-only"> {c.texte.titre}</span>
-                          </Button>
+                          </BoutonEnvoi>
                         </div>
                       </form>
                     ) : null}
@@ -213,34 +250,6 @@ export function ConsentementsFiche({
           )}
         </CardContent>
       </Card>
-
-      {peutGerer && proposables.length > 0 ? (
-        <Card>
-          <CardHeader>
-            <CardTitle>Nouveau consentement</CardTitle>
-            <CardDescription>
-              Le texte en vigueur est choisi automatiquement ; un consentement déjà en attente ou
-              signé sur la version en vigueur n&apos;est pas proposé.
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <form action={actions.creer} className="flex flex-wrap items-end gap-3">
-              <input type="hidden" name="clientId" value={client.id} />
-              <div className="space-y-1">
-                <Label htmlFor="consentement-code">Texte</Label>
-                <NativeSelect id="consentement-code" name="code" required>
-                  {proposables.map((code) => (
-                    <NativeSelectOption key={code} value={code}>
-                      {LIBELLES_CODE_CONSENTEMENT[code]} (v{versionEnVigueur(textes, code)})
-                    </NativeSelectOption>
-                  ))}
-                </NativeSelect>
-              </div>
-              <Button type="submit">Créer le consentement</Button>
-            </form>
-          </CardContent>
-        </Card>
-      ) : null}
     </div>
   );
 }

@@ -41,6 +41,10 @@ export async function creerCompte(formData: FormData): Promise<void> {
   }
   const saisie = lu.data;
   const roles = [...new Set(formData.getAll("roles").map(String))];
+  // ADM-11 : pas de compte créé sans rôle (il ne pourrait rien ouvrir).
+  if (roles.length === 0) {
+    retour("erreur", "Choisissez au moins un rôle : sans rôle, le compte ne peut rien ouvrir.");
+  }
   const methode = methodePourEmail(saisie.email, env.AUTH_DOMAINES_MICROSOFT);
   let resultat: { id: string } | string = "L'enregistrement a échoué.";
   let invitation = false;
@@ -89,13 +93,15 @@ export async function creerCompte(formData: FormData): Promise<void> {
   if (typeof r === "string") {
     retour("erreur", r);
   }
+  const nom = `${saisie.prenom} ${saisie.nom}`;
+  const etat = saisie.actif === "on" ? "actif" : "à activer";
   retour(
     "message",
     methode === "microsoft"
-      ? "Compte créé : il sera repris à la première connexion Microsoft de cette adresse."
+      ? `Compte créé pour ${nom} (${etat}) : il sera repris à sa première connexion Microsoft.`
       : invitation
-        ? "Compte local créé : une invitation valable 72 heures a été envoyée."
-        : "Compte local créé, mais l'invitation n'a pas pu partir : renvoyez-la depuis la fiche.",
+        ? `Compte local créé pour ${nom} (${etat}) : une invitation valable 72 heures a été envoyée.`
+        : `Compte local créé pour ${nom} (${etat}), mais l'invitation n'a pas pu partir : renvoyez-la depuis la fiche.`,
     `/administration/utilisateurs/${r.id}`,
   );
 }

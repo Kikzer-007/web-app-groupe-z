@@ -38,7 +38,9 @@ test("la fiduciaire dépose un document salaire ; courtier, direction et adminis
   await expect(page.getByText("Aucun document visible.")).toBeVisible();
 
   // Un contenu qui ne correspond pas à son extension est refusé.
-  const formulaire = page.getByRole("form", { name: "Nouveau document" });
+  // Le dépôt se fait dans la fenêtre « Déposer un document ».
+  const formulaire = page.getByRole("dialog", { name: "Déposer un document" });
+  await page.getByRole("button", { name: "Déposer un document" }).click();
   await formulaire.getByLabel("Fichier").setInputFiles({
     name: "piege.pdf",
     mimeType: "application/pdf",
@@ -48,6 +50,7 @@ test("la fiduciaire dépose un document salaire ; courtier, direction et adminis
   await expect(page.locator("p[role='alert']")).toContainText("Type de fichier refusé");
 
   // Dépôt d'un PDF salaire, visible de la fiduciaire seulement.
+  await page.getByRole("button", { name: "Déposer un document" }).click();
   await formulaire.getByLabel("Fichier").setInputFiles({
     name: "Décompte AVS 2026.pdf",
     mimeType: "application/pdf",
@@ -133,7 +136,8 @@ test("un document groupe est visible par toutes les entités et le back-office p
   await attendreAccueil(page, "Claire");
   const urlFiche = await ouvrirPremiereFiche(page);
   await page.goto(`${urlFiche}?onglet=documents`);
-  const formulaire = page.getByRole("form", { name: "Nouveau document" });
+  await page.getByRole("button", { name: "Déposer un document" }).click();
+  const formulaire = page.getByRole("dialog", { name: "Déposer un document" });
   await formulaire.getByLabel("Fichier").setInputFiles({
     name: "Courrier du 01.12.2026.pdf",
     mimeType: "application/pdf",
@@ -154,6 +158,11 @@ test("un document groupe est visible par toutes les entités et le back-office p
   await expect(liste).toContainText("Courrier du 01.12.2026.pdf");
   await expect(liste).toContainText("par Claire Courtier");
   await backOffice.getByRole("button", { name: "Supprimer Courrier du 01.12.2026.pdf" }).click();
+  // La suppression se confirme.
+  await backOffice
+    .getByRole("alertdialog", { name: "Supprimer ce document ?" })
+    .getByRole("button", { name: "Supprimer le document" })
+    .click();
   await expect(backOffice.getByRole("status")).toHaveText("Document supprimé.");
   await expect(backOffice.getByText("Courrier du 01.12.2026.pdf")).toHaveCount(0);
   await contexte.close();

@@ -79,12 +79,14 @@ test("onglet Demandes de la fiche client : saisie, client connu", async ({ page 
     .click();
   await expect(page.getByRole("heading", { name: "Demandes", exact: true })).toBeVisible();
   const objet = `Question sur les acomptes (e2e ${Date.now()})`;
-  const saisie = page.getByRole("form", { name: "Nouvelle demande" });
+  // La saisie s'ouvre dans la fenêtre « Nouvelle demande ».
+  await page.getByRole("button", { name: "Nouvelle demande" }).click();
+  const saisie = page.getByRole("dialog", { name: "Nouvelle demande" });
   await expect(saisie.getByLabel("N° client")).toHaveCount(0);
   await saisie.getByLabel("Catégorie").selectOption({ label: "Question (3 j)" });
   await saisie.getByLabel("Objet").fill(objet);
   await saisie.getByLabel("Canal").selectOption("telephone");
-  await saisie.getByRole("button", { name: "Enregistrer" }).click();
+  await saisie.getByRole("button", { name: "Enregistrer la demande" }).click();
   await expect(messages(page)).toHaveText("Demande enregistrée.");
   await expect(
     page.getByRole("table", { name: "Demandes du client" }).getByRole("link", { name: objet }),

@@ -181,7 +181,7 @@ export default async function Accueil({ searchParams }: Props) {
           ) : null}
           {peutTaches ? (
             <ActionRapide
-              href="/taches#nouvelle-tache"
+              href="/taches?nouvelle=1"
               module="taches"
               icone={<Plus />}
               titre="Créer une tâche"

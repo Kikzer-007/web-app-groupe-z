@@ -495,6 +495,19 @@ export async function chargerCollaborateurs(db: DbContextuel) {
 }
 
 /**
+ * Clients proposés à la création d'une tâche (refonte UX) : ceux dont je suis
+ * conseiller, par nom. Lecture seule sous RLS (fiches visibles seulement).
+ */
+export async function chargerMesClients(db: DbContextuel, utilisateurId: string, limite = 200) {
+  return db.client.findMany({
+    where: { statut: { not: "efface" }, affectations: { some: { utilisateurId } } },
+    select: { numeroGroupe: true, nom: true },
+    orderBy: [{ nom: "asc" }, { numeroGroupe: "asc" }],
+    take: limite,
+  });
+}
+
+/**
  * Membres et responsables de mes équipes (celles dont je suis membre ou
  * responsable), moi compris. RLS des équipes et des collaborateurs en plus.
  */

@@ -1,17 +1,14 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { z } from "zod";
 import { lireRetours, Retours } from "@/components/administration/retours";
-import { Button } from "@/components/ui/button";
+import { NouveauMandat } from "@/components/mandats/nouveau-mandat";
+import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Label } from "@/components/ui/label";
-import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
-import { Textarea } from "@/components/ui/textarea";
 import { exiger } from "@/lib/authz";
 import { LIBELLES_STATUT_MANDAT } from "@/lib/mandats/regles";
 import { collaborateursEntite, prestationsEntite } from "@/lib/mandats/service";
-import { creerMandat } from "./actions";
 
 export const metadata: Metadata = { title: "Nouveau mandat" };
 
@@ -21,14 +18,16 @@ type Props = { searchParams: Promise<Record<string, string | string[] | undefine
 
 /**
  * Créer un mandat fiduciaire (FMS lot 1, étape 1.3, écran 3), depuis
- * l'onglet Fiduciaire de la fiche client. Le portefeuille (étape 1.5)
- * y mènera aussi.
+ * l'onglet Fiduciaire de la fiche client : la fenêtre guidée s'ouvre d'elle-même
+ * avec ce client. Sans client, la création part du portefeuille (étape « Client »).
  */
 export default async function PageNouveauMandat({ searchParams }: Props) {
   const recherche = await searchParams;
   const lu = schemaRecherche.safeParse(recherche);
   if (!lu.success) {
-    notFound();
+    // Sans client (MAN-03) : la fenêtre de création du portefeuille, étape « Client ».
+    const { erreur } = lireRetours(recherche);
+    redirect(`/mandats?nouveau=1${erreur ? `&erreur=${encodeURIComponent(erreur)}` : ""}`);
   }
   const { db, utilisateur } = await exiger(
     "mandat.creer",
@@ -95,64 +94,24 @@ export default async function PageNouveauMandat({ searchParams }: Props) {
         </Card>
       ) : (
         <Card>
-          <CardContent className="pt-6">
-            <form action={creerMandat} className="space-y-5">
-              <input type="hidden" name="clientId" value={client.id} />
-              <div className="max-w-sm space-y-1.5">
-                <Label htmlFor="responsable">Responsable du mandat</Label>
-                <NativeSelect
-                  id="responsable"
-                  name="responsableId"
-                  className="w-full"
-                  defaultValue={
-                    collaborateurs.some((c) => c.id === utilisateur.id) ? utilisateur.id : ""
-                  }
-                  required
-                >
-                  <NativeSelectOption value="" disabled>
-                    Choisir…
-                  </NativeSelectOption>
-                  {collaborateurs.map((c) => (
-                    <NativeSelectOption key={c.id} value={c.id}>
-                      {c.nom} {c.prenom}
-                    </NativeSelectOption>
-                  ))}
-                </NativeSelect>
-              </div>
-              <fieldset className="space-y-2">
-                <legend className="text-sm font-medium">Prestations (réalisées par nous)</legend>
-                <p className="text-muted-foreground text-xs">
-                  Le détail (qui la fait, fréquence) se règle ensuite dans l&apos;onglet
-                  Prestations.
-                </p>
-                <div className="grid gap-2 sm:grid-cols-2">
-                  {prestations.map((p) => (
-                    <div key={p.id} className="flex items-center gap-2">
-                      <input
-                        id={`prestation-${p.id}`}
-                        name="prestationIds"
-                        value={p.id}
-                        type="checkbox"
-                        className="border-input size-4 rounded"
-                      />
-                      <Label htmlFor={`prestation-${p.id}`} className="font-normal">
-                        {p.libelle}
-                      </Label>
-                    </div>
-                  ))}
-                </div>
-              </fieldset>
-              <div className="space-y-1.5">
-                <Label htmlFor="remarques">Remarques</Label>
-                <Textarea id="remarques" name="remarques" maxLength={2000} rows={3} />
-              </div>
-              <div className="flex gap-3">
-                <Button type="submit">Créer le mandat</Button>
-                <Button variant="outline" asChild>
-                  <Link href={ficheClient}>Annuler</Link>
-                </Button>
-              </div>
-            </form>
+          <CardHeader>
+            <CardTitle>Créer le mandat</CardTitle>
+            <CardDescription>
+              Responsable, prestations, puis récapitulatif : la fenêtre vous guide.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="flex flex-wrap gap-3">
+            <NouveauMandat
+              client={client}
+              collaborateurs={collaborateurs}
+              prestations={prestations}
+              utilisateurId={utilisateur.id}
+              ouvrirAuChargement
+              declencheur={{ libelle: "Créer le mandat…", variante: "default" }}
+            />
+            <Link href={ficheClient} className={buttonVariants({ variant: "outline" })}>
+              Retour à la fiche client
+            </Link>
           </CardContent>
         </Card>
       )}

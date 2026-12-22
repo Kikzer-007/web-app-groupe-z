@@ -12,7 +12,7 @@ import {
   verifierPermissionIndividuelle,
 } from "@/lib/administration/regles";
 import { envoyerInvitation } from "@/lib/auth/invitation";
-import { avecAutorisation } from "@/lib/authz";
+import { avecAutorisation, estPermission, LIBELLES_PERMISSIONS } from "@/lib/authz";
 import { droitsDeFiche, SELECTION_DROITS } from "@/lib/authz/chargement";
 import { transactionPour } from "@/lib/db";
 
@@ -21,6 +21,11 @@ import { transactionPour } from "@/lib/db";
  * `utilisateur.gerer`, validation zod, règles métier, écriture (journalisée
  * par les triggers d'audit), puis retour sur la fiche avec un message.
  */
+
+/** Libellé d'une permission pour les messages (« Consulter les collaborateurs »). */
+function libellePermission(code: string): string {
+  return estPermission(code) ? LIBELLES_PERMISSIONS[code] : code;
+}
 
 function retour(utilisateurId: string, cle: "message" | "erreur", texte: string): never {
   revalidatePath("/administration/utilisateurs");
@@ -117,7 +122,12 @@ export async function modifierCompte(formData: FormData): Promise<void> {
     },
     `/administration/utilisateurs/${changement.utilisateurId}`,
   );
-  retour(changement.utilisateurId, "message", "Compte mis à jour.");
+  const n = changement.roles.length;
+  retour(
+    changement.utilisateurId,
+    "message",
+    `Compte enregistré : ${changement.actif ? "actif" : "inactif"}, ${n} rôle${n > 1 ? "s" : ""}.`,
+  );
 }
 
 export async function accorderPermission(formData: FormData): Promise<void> {
@@ -174,7 +184,11 @@ export async function accorderPermission(formData: FormData): Promise<void> {
     },
     `/administration/utilisateurs/${saisie.utilisateurId}`,
   );
-  retour(saisie.utilisateurId, "message", "Permission accordée.");
+  retour(
+    saisie.utilisateurId,
+    "message",
+    `Permission « ${libellePermission(saisie.permission)} » accordée.`,
+  );
 }
 
 const schemaRetrait = z.object({ utilisateurId: z.string().min(1), id: z.string().min(1) });
@@ -185,6 +199,7 @@ export async function retirerPermission(formData: FormData): Promise<void> {
     redirect("/administration/utilisateurs");
   }
   const { utilisateurId, id } = lu.data;
+  let retiree: { permission: string; effet: string } | null = null;
   await avecAutorisation(
     "utilisateur.gerer",
     async ({ db, utilisateur }) => {
@@ -206,10 +221,20 @@ export async function retirerPermission(formData: FormData): Promise<void> {
         retour(utilisateurId, "erreur", MESSAGES_REFUS[refus]);
       }
       await db.permissionUtilisateur.deleteMany({ where: { id, utilisateurId } });
+      retiree = { permission: ligne.permission, effet: ligne.effet };
     },
     `/administration/utilisateurs/${utilisateurId}`,
   );
-  retour(utilisateurId, "message", "Permission retirée.");
+  const r = retiree as { permission: string; effet: string } | null;
+  retour(
+    utilisateurId,
+    "message",
+    !r
+      ? "Rien à retirer : la permission l'avait déjà été."
+      : r.effet === "restriction"
+        ? `Restriction levée : « ${libellePermission(r.permission)} » revient aux droits des rôles.`
+        : `Permission « ${libellePermission(r.permission)} » retirée.`,
+  );
 }
 
 const schemaInvitation = z.object({

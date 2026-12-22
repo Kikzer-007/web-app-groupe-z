@@ -47,11 +47,14 @@ test("l'administrateur exporte un client (tout, rien d'autre) puis l'efface avec
   const fiche = await ouvrirPremiereFiche(courtier);
   expect(fiche.numero).toMatch(/^Z-\d{6}$/);
   await courtier.goto(`${fiche.url}?onglet=historique`);
-  await courtier.getByLabel("Titre de l'activité").fill("Appel avant export (e2e)");
-  await courtier.getByRole("button", { name: "Ajouter l'activité" }).click();
+  await courtier.getByRole("button", { name: "Noter une activité" }).click();
+  const activite = courtier.getByRole("dialog", { name: "Nouvelle activité" });
+  await activite.getByLabel("Titre de l'activité").fill("Appel avant export (e2e)");
+  await activite.getByRole("button", { name: "Ajouter l'activité" }).click();
   await expect(courtier.getByRole("status")).toHaveText("Activité ajoutée.");
   await courtier.goto(`${fiche.url}?onglet=documents`);
-  const formulaire = courtier.getByRole("form", { name: "Nouveau document" });
+  await courtier.getByRole("button", { name: "Déposer un document" }).click();
+  const formulaire = courtier.getByRole("dialog", { name: "Déposer un document" });
   await formulaire
     .getByLabel("Fichier")
     .setInputFiles({ name: "Lettre e2e.pdf", mimeType: "application/pdf", buffer: PDF });

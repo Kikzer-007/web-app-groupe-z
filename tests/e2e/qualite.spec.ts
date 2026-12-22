@@ -38,7 +38,11 @@ test("contrôle à quatre yeux : l'auteur attend, la direction valide, l'auteur 
   await page.getByRole("link", { name: "Comptes annuels à établir (exemple)" }).first().click();
   await page.waitForURL(/\/taches\/[0-9a-f-]{36}/);
   const fiche = page.url();
-  await expect(page.getByRole("button", { name: "Terminer" })).toBeDisabled();
+  // « Terminer » cède la place au bandeau « Prochaine étape » tant que le contrôle n'est pas validé.
+  await expect(page.getByRole("button", { name: "Terminer" })).toHaveCount(0);
+  await expect(page.getByRole("complementary", { name: "Prochaine étape" })).toContainText(
+    "attendre le contrôle",
+  );
   await expect(page.getByText("Contrôle demandé", { exact: true })).toBeVisible();
   await expect(page.getByRole("form", { name: "Contrôler la tâche" })).toHaveCount(0);
   await accessible(page);
@@ -66,17 +70,20 @@ test("contrôle à quatre yeux : l'auteur attend, la direction valide, l'auteur 
   await attendreAccueil(page, "Fabien");
   await page.goto(fiche);
   await page.getByRole("button", { name: "Terminer" }).click();
-  await expect(messages(page)).toHaveText("Tâche mise à jour.");
+  await expect(messages(page)).toHaveText(/^« .+ » terminée\.$/);
 
   // Rouverte (étape 5.6) : l'ancien contrôle ne vaut plus, il faut le redemander.
   await page.getByRole("button", { name: "Réouvrir" }).click();
   await expect(
     page.getByText(/Le travail a repris depuis le dernier contrôle validé/),
   ).toBeVisible();
-  await expect(page.getByRole("button", { name: "Terminer" })).toBeDisabled();
+  await expect(page.getByRole("button", { name: "Terminer" })).toHaveCount(0);
   await expect(page.getByRole("region", { name: "Contrôleurs possibles" })).toBeVisible();
   await accessible(page);
-  await page.getByRole("button", { name: "Demander le contrôle" }).click();
+  await page
+    .getByRole("complementary", { name: "Prochaine étape" })
+    .getByRole("button", { name: "Demander le contrôle" })
+    .click();
   await expect(page.getByText("Contrôle demandé", { exact: true })).toBeVisible();
 });
 

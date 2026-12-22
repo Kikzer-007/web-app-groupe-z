@@ -13,24 +13,28 @@ import {
 import { ENTITES_UI } from "@/lib/auth/libelles";
 import { exiger } from "@/lib/authz";
 import { lireRetours, Retours } from "@/components/administration/retours";
-import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Checkbox } from "@/components/ui/checkbox";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { creerCompte } from "./actions";
+import { NouveauCollaborateur } from "./nouveau-collaborateur";
 import { droitsDeFiche, SELECTION_DROITS } from "@/lib/authz/chargement";
 import { formaterDateHeure } from "@/lib/format";
+import { cn } from "@/lib/utils";
 
-export const metadata: Metadata = { title: "Collaborateurs" };
+export const metadata: Metadata = { title: "Comptes et accès" };
 
 type Props = { searchParams: Promise<Record<string, string | string[] | undefined>> };
 
+/**
+ * Comptes et accès (administration des collaborateurs). Les comptes à activer
+ * (inactifs ou sans rôle actif) viennent en premier (ADM-01) ;
+ * `?statut=attente` n'affiche qu'eux (lien de la carte de l'administration).
+ */
 export default async function PageUtilisateurs({ searchParams }: Props) {
   const { db, utilisateur: acteur } = await exiger(
     "utilisateur.gerer",
     "/administration/utilisateurs",
   );
+  const parametres = await searchParams;
+  const seulementAttente = parametres["statut"] === "attente";
   const utilisateurs = await db.utilisateur.findMany({
     // Un administrateur ne voit pas les super-administrateurs (D5).
     where: acteur.superAdmin ? {} : { superAdmin: false },
@@ -45,46 +49,135 @@ export default async function PageUtilisateurs({ searchParams }: Props) {
       _count: { select: { permissions: true } },
     },
   });
-  const { message, erreur } = lireRetours(await searchParams);
+  const { message, erreur } = lireRetours(parametres);
   const rolesActifs = await db.role.findMany({
     where: { actif: true },
     orderBy: { libelle: "asc" },
-    select: { code: true, libelle: true },
+    select: { code: true, libelle: true, description: true },
   });
+  // Même définition que la carte de l'administration : inactif, ou sans rôle actif.
+  const aActiver = (u: (typeof utilisateurs)[number]) =>
+    !u.superAdmin && (!u.actif || !u.roles.some(({ role }) => role.actif));
+  const enAttente = utilisateurs.filter(aActiver);
+  const autres = utilisateurs.filter((u) => !aActiver(u));
+
   return (
-    <section aria-labelledby="titre">
-      <nav aria-label="Fil d'Ariane" className="text-muted-foreground text-sm">
-        <Link href="/administration" className="hover:underline">
-          Administration
-        </Link>
-        <span aria-hidden="true"> / </span>
-        <span aria-current="page">Collaborateurs</span>
-      </nav>
-      <h1 id="titre" className="mt-2 text-3xl">
-        Collaborateurs
-      </h1>
-      <p className="text-muted-foreground mt-2 text-sm">
-        Un compte est créé à la première connexion Microsoft et reste inactif jusqu&apos;à son
-        activation ici. Ouvrez un collaborateur pour changer son rôle, l&apos;activer ou lui
-        accorder une permission individuelle.
-      </p>
-      <div className="mt-4">
-        <Retours message={message} erreur={erreur} />
+    <section aria-labelledby="titre" className="space-y-6">
+      <div>
+        <nav aria-label="Fil d'Ariane" className="text-muted-foreground text-sm">
+          <Link href="/administration" className="hover:underline">
+            Administration
+          </Link>
+          <span aria-hidden="true"> / </span>
+          <span aria-current="page">Comptes et accès</span>
+        </nav>
+        <div className="mt-2 flex flex-wrap items-start justify-between gap-4">
+          <div className="max-w-3xl">
+            <h1 id="titre" className="text-3xl">
+              Comptes et accès
+            </h1>
+            <p className="text-muted-foreground mt-2 text-sm">
+              Un compte est créé à la première connexion Microsoft et reste inactif jusqu&apos;à son
+              activation ici. Ouvrez un compte pour changer son rôle, l&apos;activer ou lui accorder
+              une permission individuelle.
+            </p>
+          </div>
+          <NouveauCollaborateur action={creerCompte} roles={rolesActifs} />
+        </div>
       </div>
-      <Table className="mt-6">
-        <TableCaption className="sr-only">Liste des collaborateurs</TableCaption>
-        <TableHeader>
-          <TableRow>
-            <TableHead>Nom</TableHead>
-            <TableHead>E-mail</TableHead>
-            <TableHead>Rôles</TableHead>
-            <TableHead>Entités</TableHead>
-            <TableHead>Statut</TableHead>
-            <TableHead>Dernière connexion</TableHead>
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {utilisateurs.map((u) => (
+
+      <Retours message={message} erreur={erreur} />
+
+      <nav aria-label="Filtrer les comptes" className="flex flex-wrap gap-2">
+        <Filtre href="/administration/utilisateurs" actif={!seulementAttente}>
+          Tous ({utilisateurs.length})
+        </Filtre>
+        <Filtre href="/administration/utilisateurs?statut=attente" actif={seulementAttente}>
+          À activer ({enAttente.length})
+        </Filtre>
+      </nav>
+
+      {enAttente.length > 0 ? (
+        <section aria-labelledby="titre-attente" className="space-y-2">
+          <h2 id="titre-attente" className="text-lg font-semibold">
+            À activer ({enAttente.length})
+          </h2>
+          <p className="text-muted-foreground text-sm">
+            Ces comptes ne peuvent rien ouvrir : choisissez un rôle puis activez-les depuis leur
+            fiche.
+          </p>
+          <TableComptes legende="Comptes à activer" lignes={enAttente} />
+        </section>
+      ) : seulementAttente ? (
+        <p className="text-muted-foreground text-sm">Aucun compte à activer.</p>
+      ) : null}
+
+      {seulementAttente ? null : (
+        <section aria-labelledby="titre-actifs" className="space-y-2">
+          <h2 id="titre-actifs" className="text-lg font-semibold">
+            Comptes actifs ({autres.length})
+          </h2>
+          <TableComptes legende="Comptes actifs" lignes={autres} />
+        </section>
+      )}
+    </section>
+  );
+}
+
+function Filtre({
+  href,
+  actif,
+  children,
+}: {
+  href: string;
+  actif: boolean;
+  children: React.ReactNode;
+}) {
+  return (
+    <Link
+      href={href}
+      aria-current={actif ? "page" : undefined}
+      className={cn(
+        "rounded-full border px-3 py-1 text-sm transition",
+        actif
+          ? "border-primary bg-primary text-primary-foreground"
+          : "border-border hover:bg-muted bg-white",
+      )}
+    >
+      {children}
+    </Link>
+  );
+}
+
+type LigneCompte = {
+  id: string;
+  nom: string;
+  prenom: string;
+  email: string;
+  derniereConnexion: Date | null;
+  actif: boolean;
+  superAdmin: boolean;
+  _count: { permissions: number };
+} & Parameters<typeof droitsDeFiche>[0];
+
+function TableComptes({ legende, lignes }: { legende: string; lignes: readonly LigneCompte[] }) {
+  return (
+    <Table>
+      <TableCaption className="sr-only">{legende}</TableCaption>
+      <TableHeader>
+        <TableRow>
+          <TableHead>Nom</TableHead>
+          <TableHead>E-mail</TableHead>
+          <TableHead>Rôles</TableHead>
+          <TableHead>Entités</TableHead>
+          <TableHead>Statut</TableHead>
+          <TableHead>Dernière connexion</TableHead>
+        </TableRow>
+      </TableHeader>
+      <TableBody>
+        {lignes.map((u) => {
+          const sansRole = !u.roles.some(({ role }) => role.actif);
+          return (
             <TableRow key={u.id}>
               <TableCell>
                 <Link
@@ -118,78 +211,28 @@ export default async function PageUtilisateurs({ searchParams }: Props) {
               <TableCell>
                 <span className="flex flex-wrap gap-1">
                   {droitsDeFiche({ ...u, actif: true }).entites.map((code) => (
-                    <Badge
-                      key={code}
-                      variant="outline"
-                      className={`border-l-2 ${ENTITES_UI[code].couleurBordure}`}
-                    >
+                    <Badge key={code} variant="outline">
                       {ENTITES_UI[code].libelle}
                     </Badge>
                   ))}
                 </span>
               </TableCell>
               <TableCell>
-                {u.actif ? (
-                  <Badge variant="secondary">Actif</Badge>
-                ) : (
+                {!u.actif ? (
                   <Badge variant="destructive">Inactif</Badge>
+                ) : sansRole && !u.superAdmin ? (
+                  <Badge variant="outline">Sans rôle</Badge>
+                ) : (
+                  <Badge variant="secondary">Actif</Badge>
                 )}
               </TableCell>
               <TableCell className="text-muted-foreground">
                 {u.derniereConnexion ? formaterDateHeure(u.derniereConnexion) : "jamais"}
               </TableCell>
             </TableRow>
-          ))}
-        </TableBody>
-      </Table>
-
-      <Card className="mt-8">
-        <CardHeader>
-          <CardTitle>Créer un compte à l&apos;avance</CardTitle>
-          <CardDescription>
-            Pour un nouveau collaborateur : une adresse du groupe se connectera avec Microsoft (la
-            fiche est reprise à sa première connexion) ; toute autre adresse reçoit un compte local
-            et une invitation par e-mail (mot de passe et double authentification). Sans case «
-            actif », le compte reste en attente d&apos;activation.
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <form action={creerCompte} className="grid gap-4 sm:grid-cols-3">
-            <div className="space-y-1.5">
-              <Label htmlFor="nouveau-prenom">Prénom</Label>
-              <Input id="nouveau-prenom" name="prenom" required maxLength={100} />
-            </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="nouveau-nom">Nom</Label>
-              <Input id="nouveau-nom" name="nom" required maxLength={100} />
-            </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="nouveau-email">E-mail</Label>
-              <Input id="nouveau-email" name="email" type="email" required maxLength={200} />
-            </div>
-            <fieldset className="space-y-2 sm:col-span-2">
-              <legend className="text-sm font-medium">Rôles</legend>
-              <div className="flex flex-wrap gap-4">
-                {rolesActifs.map((r) => (
-                  <div key={r.code} className="flex items-center gap-2">
-                    <Checkbox id={`nouveau-role-${r.code}`} name="roles" value={r.code} />
-                    <Label htmlFor={`nouveau-role-${r.code}`} className="font-normal">
-                      {r.libelle}
-                    </Label>
-                  </div>
-                ))}
-              </div>
-            </fieldset>
-            <div className="flex items-center gap-2">
-              <Checkbox id="nouveau-actif" name="actif" />
-              <Label htmlFor="nouveau-actif">Compte actif</Label>
-            </div>
-            <div>
-              <Button type="submit">Créer le compte</Button>
-            </div>
-          </form>
-        </CardContent>
-      </Card>
-    </section>
+          );
+        })}
+      </TableBody>
+    </Table>
   );
 }

@@ -35,8 +35,10 @@ import {
   STATUTS_TACHE,
   trierTaches,
 } from "@/lib/taches/regles";
+import { chargerDerniersClients } from "@/lib/accueil/service";
 import {
   chargerCollaborateurs,
+  chargerMesClients,
   chargerMesTaches,
   chargerTachesVue,
   type TacheChargee,
@@ -64,6 +66,8 @@ export const metadata: Metadata = { title: "Mes tâches" };
 const schemaRecherche = z.object({
   message: z.string().max(200).optional(),
   erreur: z.string().max(200).optional(),
+  /** `?nouvelle=1` (accueil, « Créer une tâche ») : ouvre la fenêtre de création. */
+  nouvelle: z.string().max(5).optional(),
 });
 
 type Props = { searchParams: Promise<Record<string, string | string[] | undefined>> };
@@ -89,7 +93,13 @@ export default async function PageTaches({ searchParams }: Props) {
   const parDefaut = vue === "liste" && !filtresActifs(filtres);
   const retour = urlTaches(vue, filtres);
 
-  const [{ miennes, bloquees, confiees, closes }, collaborateurs, selection] = await Promise.all([
+  const [
+    { miennes, bloquees, confiees, closes },
+    collaborateurs,
+    selection,
+    mesClients,
+    derniersClients,
+  ] = await Promise.all([
     chargerMesTaches(db, utilisateur.id),
     chargerCollaborateurs(db),
     parDefaut
@@ -99,7 +109,17 @@ export default async function PageTaches({ searchParams }: Props) {
           aujourdhui,
           bornes: vue === "calendrier" ? bornesMois(mois) : undefined,
         }),
+    chargerMesClients(db, utilisateur.id),
+    chargerDerniersClients(db, utilisateur.id),
   ]);
+  // Clients proposés à la création : les derniers consultés d'abord, puis les miens.
+  const clientsProposes = [
+    ...new Map(
+      [...derniersClients, ...mesClients]
+        .filter((c) => !("statut" in c) || c.statut !== "efface")
+        .map((c) => [c.numeroGroupe, { numeroGroupe: c.numeroGroupe, nom: c.nom }]),
+    ).values(),
+  ];
 
   const enRetard = miennes.filter((t) => estEchue(t, aujourdhui)).length;
   const duJour = miennes.filter(
@@ -129,18 +149,46 @@ export default async function PageTaches({ searchParams }: Props) {
                 description="Les tâches de la vue affichée, avec ses filtres. L'export est journalisé."
               />
             ) : null}
-            <a href="#nouvelle-tache" className={buttonVariants()}>
-              <Plus aria-hidden="true" />
-              Nouvelle tâche
-            </a>
+            <FormulaireTache
+              action={creerTacheAction}
+              retour={retour}
+              entites={utilisateur.entites}
+              collaborateurs={collaborateurs}
+              responsableParDefaut={utilisateur.id}
+              clients={clientsProposes}
+              declencheur={{
+                libelle: "Nouvelle tâche",
+                icone: <Plus aria-hidden="true" />,
+                variante: "default",
+              }}
+              ouvrirAuChargement={recherche.nouvelle === "1"}
+            />
           </>
         }
       />
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <ChiffreCle valeur={miennes.length} libelle="à faire" ton="module" />
-        <ChiffreCle valeur={enRetard} libelle="en retard" ton="alerte" />
+        <Link
+          href="/taches?vue=liste"
+          className={LIEN_CHIFFRE}
+          aria-label={`${miennes.length} à faire : voir mes tâches`}
+        >
+          <ChiffreCle valeur={miennes.length} libelle="à faire" ton="module" />
+        </Link>
+        <Link
+          href={urlTaches("liste", { retard: "1" })}
+          className={LIEN_CHIFFRE}
+          aria-label={`${enRetard} en retard : voir les tâches en retard`}
+        >
+          <ChiffreCle valeur={enRetard} libelle="en retard" ton="alerte" />
+        </Link>
         <ChiffreCle valeur={duJour} libelle="pour aujourd'hui" ton="attention" />
-        <ChiffreCle valeur={chezLeClient} libelle="chez le client" />
+        <Link
+          href={urlTaches("liste", { statut: "attente_client" })}
+          className={LIEN_CHIFFRE}
+          aria-label={`${chezLeClient} chez le client : voir les tâches chez le client`}
+        >
+          <ChiffreCle valeur={chezLeClient} libelle="chez le client" />
+        </Link>
       </div>
       {recherche.message ? (
         <p
@@ -326,25 +374,6 @@ export default async function PageTaches({ searchParams }: Props) {
           </p>
         </div>
       )}
-
-      <Card id="nouvelle-tache" className="scroll-mt-24">
-        <CardHeader>
-          <CardTitle>Nouvelle tâche</CardTitle>
-          <CardDescription>
-            Pour vous ou pour un collaborateur de vos entités ; rattachée à un client par son numéro
-            groupe si besoin.
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <FormulaireTache
-            action={creerTacheAction}
-            retour={retour}
-            entites={utilisateur.entites}
-            collaborateurs={collaborateurs}
-            responsableParDefaut={utilisateur.id}
-          />
-        </CardContent>
-      </Card>
     </section>
   );
 }
@@ -369,6 +398,10 @@ function colonnesTableau(taches: readonly TacheChargee[], aujourdhui: Date): Col
       })),
   }));
 }
+
+/** Chiffre clé cliquable : mène au filtre correspondant. */
+const LIEN_CHIFFRE =
+  "block rounded-2xl transition-shadow hover:shadow-md focus-visible:ring-3 focus-visible:ring-(--module-taches)/50 focus-visible:outline-none";
 
 const ICONES_VUE = { liste: List, tableau: Columns3, personne: Users, calendrier: CalendarDays };
 
@@ -461,17 +494,6 @@ function BarreFiltres({
         </NativeSelect>
       </div>
       <div className="space-y-1">
-        <Label htmlFor="filtre-entite">Entité</Label>
-        <NativeSelect id="filtre-entite" name="entite" defaultValue={filtres.entite ?? ""}>
-          <NativeSelectOption value="">Toutes</NativeSelectOption>
-          {entites.map((e) => (
-            <NativeSelectOption key={e} value={e}>
-              {ENTITES_UI[e].libelle}
-            </NativeSelectOption>
-          ))}
-        </NativeSelect>
-      </div>
-      <div className="space-y-1">
         <Label htmlFor="filtre-statut">Statut</Label>
         <NativeSelect id="filtre-statut" name="statut" defaultValue={filtres.statut ?? ""}>
           <NativeSelectOption value="">Non closes</NativeSelectOption>
@@ -482,26 +504,6 @@ function BarreFiltres({
           ))}
         </NativeSelect>
       </div>
-      <div className="space-y-1">
-        <Label htmlFor="filtre-client">N° client</Label>
-        <Input
-          id="filtre-client"
-          name="client"
-          defaultValue={filtres.client ?? ""}
-          placeholder="Z-000123"
-          className="w-32"
-        />
-      </div>
-      <div className="space-y-1">
-        <Label htmlFor="filtre-mandat">N° mandat</Label>
-        <Input
-          id="filtre-mandat"
-          name="mandat"
-          defaultValue={filtres.mandat ?? ""}
-          placeholder="M-000123"
-          className="w-32"
-        />
-      </div>
       {filtres.processus ? (
         <input type="hidden" name="processus" value={filtres.processus} />
       ) : null}
@@ -509,12 +511,55 @@ function BarreFiltres({
         <input type="checkbox" name="retard" value="1" defaultChecked={filtres.retard === "1"} />
         En retard seulement
       </label>
-      <Button type="submit">Filtrer</Button>
+      <Button type="submit" variant="outline">
+        Filtrer
+      </Button>
       {filtresActifs(filtres) ? (
         <Link href={`/taches?vue=${vue}`} className={buttonVariants({ variant: "ghost" })}>
           Réinitialiser
         </Link>
       ) : null}
+      <details
+        className="group basis-full"
+        open={Boolean(filtres.entite || filtres.client || filtres.mandat) || undefined}
+      >
+        <summary className="text-muted-foreground cursor-pointer text-sm select-none">
+          Plus de filtres (entité, n° client, n° mandat)
+        </summary>
+        <div className="mt-3 flex flex-wrap items-end gap-3">
+          <div className="space-y-1">
+            <Label htmlFor="filtre-entite">Entité</Label>
+            <NativeSelect id="filtre-entite" name="entite" defaultValue={filtres.entite ?? ""}>
+              <NativeSelectOption value="">Toutes</NativeSelectOption>
+              {entites.map((e) => (
+                <NativeSelectOption key={e} value={e}>
+                  {ENTITES_UI[e].libelle}
+                </NativeSelectOption>
+              ))}
+            </NativeSelect>
+          </div>
+          <div className="space-y-1">
+            <Label htmlFor="filtre-client">N° client</Label>
+            <Input
+              id="filtre-client"
+              name="client"
+              defaultValue={filtres.client ?? ""}
+              placeholder="Z-000123"
+              className="w-32"
+            />
+          </div>
+          <div className="space-y-1">
+            <Label htmlFor="filtre-mandat">N° mandat</Label>
+            <Input
+              id="filtre-mandat"
+              name="mandat"
+              defaultValue={filtres.mandat ?? ""}
+              placeholder="M-000123"
+              className="w-32"
+            />
+          </div>
+        </div>
+      </details>
     </form>
   );
 }

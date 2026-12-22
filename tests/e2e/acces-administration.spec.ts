@@ -44,22 +44,31 @@ test("l'administrateur lit la matrice, restreint une permission et exporte la re
   await expect(page.getByRole("table", { name: "Droits effectifs" })).toContainText(
     "par le rôle Courtier",
   );
-  await page.getByLabel("Permission à retirer").selectOption({ value: "utilisateur.lire" });
-  await page.locator("#motif-restriction").fill("Essai de restriction");
-  await page.getByRole("button", { name: "Restreindre" }).click();
-  await expect(page.getByRole("status")).toHaveText("Permission restreinte.");
+  await page.getByRole("button", { name: "Restreindre une permission" }).click();
+  const fenetre = page.getByRole("dialog", { name: "Restreindre une permission" });
+  await fenetre.getByLabel("Permission à retirer").selectOption({ value: "utilisateur.lire" });
+  await fenetre.getByLabel("Motif").fill("Essai de restriction");
+  await fenetre.getByRole("button", { name: "Restreindre", exact: true }).click();
+  await expect(page.getByRole("status")).toHaveText(
+    "Permission « Consulter les collaborateurs » restreinte.",
+  );
   const lignePermission = page
     .getByRole("table", { name: "Droits effectifs" })
-    .getByRole("row", { name: /utilisateur\.lire/ });
+    .getByRole("row", { name: /Consulter les collaborateurs/ });
   await expect(lignePermission).toContainText("Restreinte");
   await expect(page.getByRole("table", { name: "Historique des accès" })).toContainText(
-    "restriction utilisateur.lire (Essai de restriction)",
+    "restriction « Consulter les collaborateurs » (Essai de restriction)",
   );
   await sansViolation(page);
 
   // La lever : il détient la permission, c'est permis.
-  await page.getByRole("button", { name: /Retirer la permission utilisateur\.lire/ }).click();
-  await expect(page.getByRole("status")).toHaveText("Permission retirée.");
+  await page
+    .getByRole("button", { name: "Retirer la permission « Consulter les collaborateurs »" })
+    .click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Lever la restriction" }).click();
+  await expect(page.getByRole("status")).toHaveText(
+    "Restriction levée : « Consulter les collaborateurs » revient aux droits des rôles.",
+  );
 
   // Revue des accès : l'export répond en CSV.
   await page.goto("/administration/revue");
@@ -78,11 +87,20 @@ test("l'administrateur crée un compte à l'avance", async ({ page }) => {
   await seConnecter(page, "admin@groupe-z.test");
   await attendreAccueil(page, "Alex");
   await page.goto("/administration/utilisateurs");
-  await page.getByLabel("Prénom").fill("Rita");
-  await page.getByLabel("Nom", { exact: true }).fill("Recrue");
-  await page.getByLabel("E-mail", { exact: true }).fill("Rita.Recrue@groupe-z.test");
-  await page.getByLabel("Courtier").check();
-  await page.getByRole("button", { name: "Créer le compte" }).click();
+  await page.getByRole("button", { name: "Nouveau collaborateur" }).click();
+  const fenetre = page.getByRole("dialog");
+  await fenetre.getByLabel("Prénom").fill("Rita");
+  await fenetre.getByLabel("Nom", { exact: true }).fill("Recrue");
+  await fenetre.getByLabel("E-mail", { exact: true }).fill("Rita.Recrue@groupe-z.test");
+  await fenetre.getByRole("button", { name: "Continuer" }).click();
+  // ADM-11 : sans rôle, l'étape ne se valide pas.
+  await fenetre.getByRole("button", { name: "Continuer" }).click();
+  await expect(fenetre.getByRole("checkbox", { name: "Courtier", exact: true })).toBeVisible();
+  await fenetre.getByRole("checkbox", { name: "Courtier", exact: true }).check();
+  await fenetre.getByRole("button", { name: "Continuer" }).click();
+  // Activation : « Plus tard » est choisi par défaut.
+  await expect(fenetre.getByLabel("Plus tard")).toBeChecked();
+  await fenetre.getByRole("button", { name: "Créer le compte" }).click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Rita Recrue");
   await expect(page.getByRole("status")).toContainText("Compte créé");
   const { rows } = await bd.query<{ actif: boolean; roles: string }>(

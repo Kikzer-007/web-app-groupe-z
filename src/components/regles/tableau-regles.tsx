@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Badge } from "@/components/ui/badge";
+import { CircleCheck, CirclePause } from "lucide-react";
 import {
   Table,
   TableBody,
@@ -11,11 +11,15 @@ import {
 } from "@/components/ui/table";
 import { ENTITES_UI } from "@/lib/auth/libelles";
 import { formaterDateHeure } from "@/lib/format";
-import { LIBELLES_ACTION_REGLE, LIBELLES_TYPE_EVENEMENT } from "@/lib/regles/evenements";
-import { resumerParametres } from "@/lib/regles/saisie";
+import { LIBELLES_ACTION_REGLE } from "@/lib/regles/evenements";
 import type { RegleChargee } from "@/lib/regles/service";
 
-/** Liste des règles d'automatisation avec leurs compteurs de déclenchements. */
+/**
+ * Liste des règles d'automatisation avec leurs compteurs de déclenchements.
+ * Refonte UX (ADM-15) : l'état vient juste après le nom ; l'événement (déjà dit
+ * par le nom) et les paramètres (détaillés dans la page de la règle) sont retirés
+ * pour que le tableau tienne dans la largeur.
+ */
 export function TableauRegles({ regles }: { regles: readonly RegleChargee[] }) {
   return (
     <Table>
@@ -23,11 +27,9 @@ export function TableauRegles({ regles }: { regles: readonly RegleChargee[] }) {
       <TableHeader>
         <TableRow>
           <TableHead>Règle</TableHead>
-          <TableHead>Événement</TableHead>
+          <TableHead>État</TableHead>
           <TableHead>Source → cible</TableHead>
           <TableHead>Action</TableHead>
-          <TableHead>Paramètres</TableHead>
-          <TableHead>État</TableHead>
           <TableHead className="text-right">30 jours / total</TableHead>
           <TableHead>Dernier déclenchement</TableHead>
         </TableRow>
@@ -40,19 +42,13 @@ export function TableauRegles({ regles }: { regles: readonly RegleChargee[] }) {
                 {r.libelle}
               </Link>
             </TableCell>
-            <TableCell>{LIBELLES_TYPE_EVENEMENT[r.typeEvenement]}</TableCell>
+            <TableCell>
+              <PastilleEtat active={r.active} />
+            </TableCell>
             <TableCell>
               {ENTITES_UI[r.entiteSource.code].libelle} → {ENTITES_UI[r.entiteCible.code].libelle}
             </TableCell>
             <TableCell>{LIBELLES_ACTION_REGLE[r.action]}</TableCell>
-            <TableCell className="text-muted-foreground max-w-xs text-xs">
-              {resumerParametres(r.code, r.parametres)}
-            </TableCell>
-            <TableCell>
-              <Badge variant={r.active ? "default" : "secondary"}>
-                {r.active ? "Active" : "Inactive"}
-              </Badge>
-            </TableCell>
             <TableCell className="text-right tabular-nums">
               {r.declenchements30Jours} / {r.declenchementsTotal}
             </TableCell>
@@ -63,5 +59,20 @@ export function TableauRegles({ regles }: { regles: readonly RegleChargee[] }) {
         ))}
       </TableBody>
     </Table>
+  );
+}
+
+/** État d'une règle : icône et libellé, pour ne pas dépendre de la couleur seule. */
+export function PastilleEtat({ active }: { active: boolean }) {
+  return active ? (
+    <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-300 bg-emerald-50 px-2.5 py-0.5 text-xs font-medium text-emerald-900">
+      <CircleCheck className="size-3.5" aria-hidden="true" />
+      Active
+    </span>
+  ) : (
+    <span className="border-border bg-muted text-muted-foreground inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-medium">
+      <CirclePause className="size-3.5" aria-hidden="true" />
+      Inactive
+    </span>
   );
 }

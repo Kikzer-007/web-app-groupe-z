@@ -7,8 +7,6 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
-import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
-import { Textarea } from "@/components/ui/textarea";
 import { permissionsAccordables } from "@/lib/administration/regles";
 import { journaliserLecture } from "@/lib/audit";
 import { ENTITES_UI } from "@/lib/auth/libelles";
@@ -17,22 +15,19 @@ import type { Prisma } from "@/lib/db";
 import { droitsDeFiche, rolesCharges, SELECTION_DROITS } from "@/lib/authz/chargement";
 
 import { formaterDateHeure } from "@/lib/format";
-import {
-  accorderPermission,
-  inviterCompteLocal,
-  modifierCompte,
-  retirerPermission,
-} from "./actions";
+import { inviterCompteLocal, modifierCompte } from "./actions";
 import { etatCompteLocal, LIBELLES_ETAT_COMPTE_LOCAL } from "@/lib/auth/compte-local-regles";
 import { detaillerDroits, LIBELLES_PERIMETRES } from "@/lib/administration/acces";
+import { MODULES, type CodeModule } from "@/lib/authz/catalogue";
 import { ENTITES } from "@/lib/authz/permissions";
 import {
+  BandeauEtatCompte,
   DroitsEffectifs,
   Duplication,
   EntitesAjoutees,
-  FormulaireRestriction,
   Historique,
   Perimetres,
+  PermissionsIndividuelles,
   type LigneHistorique,
 } from "./sections-acces";
 
@@ -44,7 +39,7 @@ type Props = {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 };
 
-export const metadata: Metadata = { title: "Collaborateur" };
+export const metadata: Metadata = { title: "Comptes et accès" };
 
 export default async function PageUtilisateur({ params, searchParams }: Props) {
   const lu = schemaParams.safeParse(await params);
@@ -132,6 +127,11 @@ export default async function PageUtilisateur({ params, searchParams }: Props) {
   const droitsDetailles = detaillerDroits(fiche, inactifs);
   const droitsEffectifs = droitsDeFiche(fiche, inactifs);
   const restreignables = droitsDetailles.filter((d) => d.effectif).map((d) => d.permission);
+  // Compte inactif (ADM-07) : aucun droit ; on montre, replié, ce que donneront ses rôles.
+  const droitsAffiches = fiche.actif
+    ? droitsDetailles
+    : detaillerDroits({ ...fiche, actif: true }, inactifs);
+  const aUnRoleActif = fiche.roles.some(({ role }) => role.actif);
   const lignesHistorique = decrireHistorique(historique, {
     roles: new Map(roles.map((r) => [r.id, r.libelle])),
     entites: new Map(entitesRef.map((e) => [e.id, ENTITES_UI[e.code].libelle])),
@@ -180,25 +180,41 @@ export default async function PageUtilisateur({ params, searchParams }: Props) {
         </Link>
         <span aria-hidden="true"> / </span>
         <Link href="/administration/utilisateurs" className="hover:underline">
-          Collaborateurs
+          Comptes et accès
         </Link>
         <span aria-hidden="true"> / </span>
         <span aria-current="page">{nomComplet}</span>
       </nav>
-      <div>
-        <h1 id="titre" className="text-3xl">
-          {nomComplet}
-          {fiche.superAdmin ? (
-            <Badge variant="secondary" className="ml-3 align-middle">
-              Super-administrateur
-            </Badge>
-          ) : null}
-        </h1>
-        <p className="text-muted-foreground mt-1 text-sm">
-          {fiche.email} · {fiche.methodeConnexion === "local" ? "compte local" : "compte Microsoft"}{" "}
-          · compte créé le {formaterDateHeure(fiche.createdAt)} · dernière connexion :{" "}
-          {fiche.derniereConnexion ? formaterDateHeure(fiche.derniereConnexion) : "jamais"}
-        </p>
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <div>
+          <h1 id="titre" className="text-3xl">
+            {nomComplet}
+            {fiche.superAdmin ? (
+              <Badge variant="secondary" className="ml-3 align-middle">
+                Super-administrateur
+              </Badge>
+            ) : null}
+          </h1>
+          <p className="text-muted-foreground mt-1 text-sm">
+            {fiche.email} ·{" "}
+            {fiche.methodeConnexion === "local" ? "compte local" : "compte Microsoft"} · compte créé
+            le {formaterDateHeure(fiche.createdAt)} · dernière connexion :{" "}
+            {fiche.derniereConnexion ? formaterDateHeure(fiche.derniereConnexion) : "jamais"}
+          </p>
+        </div>
+        {/* Action secondaire (ADM-14) : hors du flux de la fiche. */}
+        <Duplication
+          utilisateurId={fiche.id}
+          nomSource={nomComplet}
+          collegues={collegues}
+          resume={{
+            roles: fiche.roles.map(({ role }) => role.libelle),
+            entites: fiche.entitesAjoutees.length,
+            octrois: fiche.permissions.filter((p) => p.effet !== "restriction").length,
+            restrictions: fiche.permissions.filter((p) => p.effet === "restriction").length,
+            perimetres: fiche.perimetres.length,
+          }}
+        />
       </div>
 
       {message ? (
@@ -217,6 +233,16 @@ export default async function PageUtilisateur({ params, searchParams }: Props) {
           {erreur}
         </p>
       ) : null}
+
+      {fiche.superAdmin ? null : (
+        <BandeauEtatCompte
+          utilisateurId={fiche.id}
+          actif={fiche.actif}
+          roles={[...codesAttribues]}
+          aUnRoleActif={aUnRoleActif}
+          estSoiMeme={estSoiMeme}
+        />
+      )}
 
       {compteLocal ? (
         <Card id="connexion-locale">
@@ -258,7 +284,7 @@ export default async function PageUtilisateur({ params, searchParams }: Props) {
       ) : null}
 
       <div className="grid gap-6 lg:grid-cols-2">
-        <Card>
+        <Card id="compte-et-roles" className="scroll-mt-6">
           <CardHeader>
             <CardTitle>Compte et rôles</CardTitle>
             <CardDescription>
@@ -333,117 +359,25 @@ export default async function PageUtilisateur({ params, searchParams }: Props) {
         />
       </div>
 
-      <DroitsEffectifs droits={droitsDetailles} perimetres={droitsEffectifs.perimetres} />
+      <DroitsEffectifs
+        droits={droitsAffiches}
+        perimetres={droitsEffectifs.perimetres}
+        compteInactif={!fiche.actif}
+      />
 
-      <Card>
-        <CardHeader>
-          <CardTitle>Permissions individuelles</CardTitle>
-          <CardDescription>
-            Accordées en plus du rôle, avec un motif. Elles sont appliquées par la base de données
-            (documents sensibles) et visibles dans le journal d&apos;audit. Les permissions nLPD ne
-            s&apos;accordent pas individuellement.
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-6">
-          {fiche.permissions.length === 0 ? (
-            <p className="text-muted-foreground text-sm">Aucune permission individuelle.</p>
-          ) : (
-            <ul className="divide-border divide-y" aria-label="Permissions individuelles accordées">
-              {fiche.permissions.map((p) => (
-                <li key={p.id} className="flex flex-wrap items-start justify-between gap-3 py-3">
-                  <div className="text-sm">
-                    <p className="font-medium">
-                      {p.effet === "restriction" ? (
-                        <Badge variant="destructive" className="mr-2">
-                          Retirée
-                        </Badge>
-                      ) : null}
-                      {estPermission(p.permission)
-                        ? LIBELLES_PERMISSIONS[p.permission]
-                        : p.permission}{" "}
-                      <code className="text-muted-foreground text-xs">{p.permission}</code>
-                    </p>
-                    <p className="text-muted-foreground mt-0.5">
-                      Motif : {p.motif}
-                      {" · "}
-                      {p.effet === "restriction" ? "retirée" : "accordée"} le{" "}
-                      {formaterDateHeure(p.createdAt)}
-                      {p.accordeePar ? ` par ${p.accordeePar.prenom} ${p.accordeePar.nom}` : ""}
-                    </p>
-                  </div>
-                  <form action={retirerPermission}>
-                    <input type="hidden" name="utilisateurId" value={fiche.id} />
-                    <input type="hidden" name="id" value={p.id} />
-                    <Button type="submit" variant="outline" size="sm">
-                      Retirer
-                      <span className="sr-only"> la permission {p.permission}</span>
-                    </Button>
-                  </form>
-                </li>
-              ))}
-            </ul>
-          )}
+      <PermissionsIndividuelles
+        utilisateurId={fiche.id}
+        lignes={fiche.permissions}
+        accordables={accordables}
+        restreignables={restreignables}
+        compteInactif={!fiche.actif}
+      />
 
-          <form
-            action={accorderPermission}
-            className="border-border space-y-4 rounded-lg border p-4"
-          >
-            <h2 className="text-base font-semibold">Accorder une permission</h2>
-            <input type="hidden" name="utilisateurId" value={fiche.id} />
-            <div className="space-y-1.5">
-              <Label htmlFor="permission">Permission</Label>
-              <NativeSelect
-                id="permission"
-                name="permission"
-                className="w-full"
-                required
-                disabled={accordables.length === 0}
-              >
-                {accordables.map((p) => (
-                  <NativeSelectOption key={p} value={p}>
-                    {LIBELLES_PERMISSIONS[p]} ({p})
-                  </NativeSelectOption>
-                ))}
-              </NativeSelect>
-              {accordables.length === 0 ? (
-                <p className="text-muted-foreground text-xs">
-                  Toutes les permissions accordables sont déjà portées par le rôle ou accordées.
-                </p>
-              ) : null}
-            </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="motif">Motif</Label>
-              <Textarea
-                id="motif"
-                name="motif"
-                required
-                minLength={3}
-                maxLength={500}
-                rows={2}
-                aria-describedby="motif-aide"
-              />
-              <p id="motif-aide" className="text-muted-foreground text-xs">
-                Obligatoire : pourquoi ce collaborateur a besoin de cette permission (conservé dans
-                le journal d&apos;audit).
-              </p>
-            </div>
-            <Button type="submit" disabled={accordables.length === 0}>
-              Accorder
-            </Button>
-          </form>
-
-          <FormulaireRestriction utilisateurId={fiche.id} restreignables={restreignables} />
-        </CardContent>
-      </Card>
-
-      <div className="grid gap-6 lg:grid-cols-2">
-        <Perimetres
-          utilisateurId={fiche.id}
-          lignes={fiche.perimetres}
-          effectifs={droitsEffectifs.perimetres}
-        />
-        <Duplication utilisateurId={fiche.id} collegues={collegues} />
-      </div>
+      <Perimetres
+        utilisateurId={fiche.id}
+        lignes={fiche.perimetres}
+        effectifs={droitsEffectifs.perimetres}
+      />
 
       <Historique lignes={lignesHistorique} />
     </section>
@@ -503,24 +437,25 @@ function decrireHistorique(
       case "utilisateur_role":
         detail = noms.roles.get(texte("role_id")) ?? "rôle supprimé";
         break;
-      case "permission_utilisateur":
-        detail = `${texte("effet") === "restriction" ? "restriction" : "octroi"} ${texte("permission")}`;
+      case "permission_utilisateur": {
+        const code = texte("permission");
+        detail = `${texte("effet") === "restriction" ? "restriction" : "octroi"} « ${estPermission(code) ? LIBELLES_PERMISSIONS[code] : code} »`;
         break;
+      }
       case "utilisateur_entite":
         detail = noms.entites.get(texte("entite_id")) ?? "";
         break;
       case "utilisateur_perimetre": {
         const p = texte("perimetre");
-        detail = `${texte("module")} : ${p in LIBELLES_PERIMETRES ? LIBELLES_PERIMETRES[p as keyof typeof LIBELLES_PERIMETRES] : p}`;
+        const m = texte("module");
+        detail = `${m in MODULES ? MODULES[m as CodeModule].libelle : m} : ${p in LIBELLES_PERIMETRES ? LIBELLES_PERIMETRES[p as keyof typeof LIBELLES_PERIMETRES] : p}`;
         break;
       }
       case "utilisateur": {
         const changes = ["actif", "super_admin", "nom", "prenom", "email"].filter(
           (c) => avant && apres && JSON.stringify(avant[c]) !== JSON.stringify(apres[c]),
         );
-        detail = changes
-          .map((c) => `${c} : ${JSON.stringify(avant?.[c])} → ${JSON.stringify(apres?.[c])}`)
-          .join(", ");
+        detail = changes.map((c) => decrireChangement(c, avant?.[c], apres?.[c])).join(" ; ");
         break;
       }
     }
@@ -536,4 +471,24 @@ function decrireHistorique(
       detail: motif ? `${detail} (${motif})` : detail,
     };
   });
+}
+
+const LIBELLES_CHAMPS: Readonly<Record<string, string>> = {
+  nom: "Nom",
+  prenom: "Prénom",
+  email: "E-mail",
+};
+
+/** Changement d'un champ du compte, en clair (ADM-22 : « Compte activé »). */
+function decrireChangement(champ: string, avant: unknown, apres: unknown): string {
+  if (champ === "actif") {
+    return apres === true ? "Compte activé" : "Compte désactivé";
+  }
+  if (champ === "super_admin") {
+    return apres === true
+      ? "Statut de super-administrateur accordé"
+      : "Statut de super-administrateur retiré";
+  }
+  const valeur = (v: unknown) => (typeof v === "string" && v ? v : "—");
+  return `${LIBELLES_CHAMPS[champ] ?? champ} : ${valeur(avant)} → ${valeur(apres)}`;
 }

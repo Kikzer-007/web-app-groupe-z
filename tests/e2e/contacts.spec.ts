@@ -55,11 +55,15 @@ test("un courtier ajoute et lie des contacts ; la fiduciaire les voit", async ({
   await expect(amelie).toContainText("Contact principal");
   await expect(amelie).toContainText("Direction");
 
-  // Lier un contact existant (Lukas Imhof, contact de Z-000008).
-  await page.getByLabel("Lier un contact existant").fill("Imhof");
-  await page.getByRole("button", { name: "Chercher" }).click();
+  // Lier un contact existant (Lukas Imhof, contact de Z-000008) : recherche dans une
+  // fenêtre, qui se rouvre avec les résultats après le rechargement.
+  await page.getByRole("button", { name: "Lier un contact existant" }).click();
+  let lier = page.getByRole("dialog", { name: "Lier un contact existant" });
+  await lier.getByLabel("Nom ou e-mail du contact").fill("Imhof");
+  await lier.getByRole("button", { name: "Chercher" }).click();
   await page.waitForURL(/contact=Imhof/);
-  await page.getByRole("button", { name: "Lier Lukas Imhof" }).click();
+  lier = page.getByRole("dialog", { name: "Lier un contact existant" });
+  await lier.getByRole("button", { name: "Lier Lukas Imhof" }).click();
   await confirmation(page, "Contact lié.");
   await expect(
     contacts(page).getByRole("listitem").filter({ hasText: "Lukas Imhof" }),
@@ -78,6 +82,10 @@ test("un courtier ajoute et lie des contacts ; la fiduciaire les voit", async ({
     contacts(page).getByRole("listitem").filter({ hasText: "Amélie Exemple" }),
   ).not.toContainText("Contact principal");
   await page.getByRole("button", { name: "Retirer Lukas Imhof" }).click();
+  await page
+    .getByRole("alertdialog", { name: "Retirer ce contact de la fiche ?" })
+    .getByRole("button", { name: "Retirer le contact" })
+    .click();
   await confirmation(page, "Contact retiré de la fiche.");
   await expect(contacts(page)).not.toContainText("Lukas Imhof");
 
