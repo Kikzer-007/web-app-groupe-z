@@ -520,4 +520,26 @@ describe("offres", () => {
       await migrator.motifPerte.delete({ where: { id: cree.id } });
     }
   });
+
+  it("module Prospects fermé : plus d'offre lisible, plus de nouvelle offre", async () => {
+    expect((await visibles(direction)).length).toBeGreaterThan(0);
+    await migrator.module.update({ where: { code: "prospects" }, data: { actif: false } });
+    try {
+      expect(await visibles(direction)).toEqual([]);
+      const o = await opportunite({
+        entite: "fiduciaire",
+        clientId,
+        responsableId: fiduciaire.id,
+        service: "comptabilite",
+        titre: "Module fermé (test)",
+      });
+      const cree = await creerOffre(
+        fiduciaire,
+        schemaNouvelleOffre.parse({ opportuniteId: o.id }),
+      ).catch(() => ({ ok: false }));
+      expect(cree.ok).toBe(false);
+    } finally {
+      await migrator.module.update({ where: { code: "prospects" }, data: { actif: true } });
+    }
+  });
 });

@@ -203,6 +203,7 @@ export const schemaSuppressionLigne = z.object({ offreId: z.uuid(), ligneId: z.u
 export const VUES_OFFRES = ["mes", "toutes"] as const;
 export const ETATS_OFFRES = [
   "en_cours",
+  "envoyees",
   "a_relancer",
   "acceptees",
   "refusees",
@@ -212,6 +213,7 @@ export const ETATS_OFFRES = [
 export type EtatOffres = (typeof ETATS_OFFRES)[number];
 export const LIBELLES_ETAT_OFFRES: Readonly<Record<EtatOffres, string>> = {
   en_cours: "En cours",
+  envoyees: "Envoyées, sans réponse",
   a_relancer: "À relancer",
   acceptees: "Acceptées",
   refusees: "Refusées",

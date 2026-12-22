@@ -93,6 +93,7 @@ const AJOUTEES_DEPUIS: Partial<Record<CodeRoleDepart, readonly string[]>> = {
     "qualite.exporter",
     "demande.consulter_tout",
     "demande.parametrer",
+    "crm.consulter",
     "crm.parametrer",
   ],
   administrateur: ["referentiel.gerer", ...ANNUAIRE, "audit.exporter", "jour_ferie.gerer"],

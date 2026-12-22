@@ -219,12 +219,10 @@ test("l'aide à l'affectation propose sans décider : matrice, équipe d'un mand
   await page.getByRole("link", { name: "Geisendorf et Funk SA" }).first().click();
   await page.waitForURL(/\/mandats\/[0-9a-f-]{36}/);
   await page.getByRole("link", { name: /^Équipe/ }).click();
+  await page.getByRole("button", { name: "Ajouter un membre" }).click();
   const propositions = page.getByRole("region", { name: "Propositions" });
   await expect(propositions).toBeVisible();
-  const membres = await page
-    .getByRole("table", { name: "Équipe du mandat" })
-    .getByRole("row")
-    .count();
+  const membres = await page.locator("table[aria-label='Équipe du mandat'] tr").count();
   const proposer = propositions.getByRole("link", { name: /^Proposer / }).first();
   const nom = ((await proposer.getAttribute("aria-label")) ?? "").replace(/^Proposer /, "");
   await proposer.click();
@@ -232,9 +230,9 @@ test("l'aide à l'affectation propose sans décider : matrice, équipe d'un mand
   await expect(page.locator("#nouveau-membre option:checked")).toHaveText(
     new RegExp(nom.split(" ").reverse().join(" ")),
   );
-  await expect(page.getByRole("table", { name: "Équipe du mandat" }).getByRole("row")).toHaveCount(
-    membres,
-  );
+  // La fenêtre s'est rouverte, la personne présélectionnée ; le tableau n'a pas bougé.
+  await expect(page.getByRole("dialog", { name: "Ajouter un membre" })).toBeVisible();
+  await expect(page.locator("table[aria-label='Équipe du mandat'] tr")).toHaveCount(membres);
   await accessible(page);
 
   // Fiche d'une tâche ouverte : propositions de responsable.

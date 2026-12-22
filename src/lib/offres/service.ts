@@ -65,6 +65,7 @@ export const SELECTION_OFFRE = {
 
 const ETATS: Readonly<Record<FiltresOffres["etat"], Prisma.OffreWhereInput>> = {
   en_cours: { statut: { in: ["brouillon", "envoyee"] } },
+  envoyees: { statut: "envoyee" },
   a_relancer: { statut: "envoyee" },
   acceptees: { statut: "acceptee" },
   refusees: { statut: "refusee" },

@@ -4,6 +4,7 @@ import type { CSSProperties } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
+  BarChart3,
   Briefcase,
   Calculator,
   CalendarDays,
@@ -53,6 +54,7 @@ const ICONES = {
   pipeline: KanbanSquare,
   prospects: Target,
   offres: FileText,
+  indicateurs_commerciaux: BarChart3,
   crm: SlidersHorizontal,
   echeances: CalendarDays,
   validation: ClipboardCheck,
@@ -87,6 +89,7 @@ const MODULE: Record<ElementMenu["icone"], string> = {
   pipeline: "pipeline",
   prospects: "pipeline",
   offres: "pipeline",
+  indicateurs_commerciaux: "pipeline",
   crm: "gestion",
   echeances: "echeances",
   validation: "mandats",

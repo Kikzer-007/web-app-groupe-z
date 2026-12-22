@@ -28,6 +28,8 @@ import { aujourdhuiUtc, trierTaches } from "@/lib/taches/regles";
 import { chargerMesTaches } from "@/lib/taches/service";
 import { CarteMaCapacite } from "@/components/cockpit/carte-ma-capacite";
 import { CarteDemandesEnRetard } from "@/components/demandes/carte-demandes-retard";
+import { CarteControlesAFaire } from "@/components/qualite/carte-controles";
+import { chargerControlesAFaire } from "@/lib/qualite/service";
 import { chargerMesDemandesEnRetard } from "@/lib/demandes/service";
 import { CarteDepassements } from "@/components/finances/carte-depassements";
 import { chargerMaCapacite } from "@/lib/capacite/service";
@@ -72,26 +74,34 @@ export default async function Accueil({ searchParams }: Props) {
   const anneeEnCours = new Date().getUTCFullYear();
   // FMS lot 5, étape 5.2 : mes demandes en retard (RLS ; module fermé : aucune).
   const peutDemandes = utilisateur.permissions.includes("demande.saisir");
-  const [derniers, taches, recommandations, mesMandats, depassements, maCapacite, demandesRetard] =
-    await Promise.all([
-      peutLire ? chargerDerniersClients(db, utilisateur.id) : Promise.resolve([]),
-      peutTaches
-        ? chargerMesTaches(db, utilisateur.id).then((t) => t.miennes)
-        : Promise.resolve([]),
-      peutOpportunites ? chargerMesRecommandations(db, utilisateur.id) : Promise.resolve([]),
-      peutMandats ? chargerMesMandats(db, utilisateur.id) : Promise.resolve([]),
-      // FMS lot 3, étape 3.4 : la RLS d'alerte_budget borne (responsable, module ouvert).
-      peutMandats
-        ? lire(utilisateur, (tx) => chargerMesDepassements(tx, utilisateur.id, anneeEnCours))
-        : Promise.resolve([]),
-      // La fonction se tait si le module Cockpit est fermé : la carte aussi.
-      peutTemps
-        ? lire(utilisateur, (tx) => chargerMaCapacite(tx, utilisateur.id, aujourdhuiUtc()))
-        : Promise.resolve(null),
-      peutDemandes
-        ? lire(utilisateur, (tx) => chargerMesDemandesEnRetard(tx, utilisateur.id, aujourdhuiUtc()))
-        : Promise.resolve([]),
-    ]);
+  const [
+    derniers,
+    taches,
+    recommandations,
+    mesMandats,
+    depassements,
+    maCapacite,
+    demandesRetard,
+    controles,
+  ] = await Promise.all([
+    peutLire ? chargerDerniersClients(db, utilisateur.id) : Promise.resolve([]),
+    peutTaches ? chargerMesTaches(db, utilisateur.id).then((t) => t.miennes) : Promise.resolve([]),
+    peutOpportunites ? chargerMesRecommandations(db, utilisateur.id) : Promise.resolve([]),
+    peutMandats ? chargerMesMandats(db, utilisateur.id) : Promise.resolve([]),
+    // FMS lot 3, étape 3.4 : la RLS d'alerte_budget borne (responsable, module ouvert).
+    peutMandats
+      ? lire(utilisateur, (tx) => chargerMesDepassements(tx, utilisateur.id, anneeEnCours))
+      : Promise.resolve([]),
+    // La fonction se tait si le module Cockpit est fermé : la carte aussi.
+    peutTemps
+      ? lire(utilisateur, (tx) => chargerMaCapacite(tx, utilisateur.id, aujourdhuiUtc()))
+      : Promise.resolve(null),
+    peutDemandes
+      ? lire(utilisateur, (tx) => chargerMesDemandesEnRetard(tx, utilisateur.id, aujourdhuiUtc()))
+      : Promise.resolve([]),
+    // FMS lot 5, étape 5.5 : les contrôles que je peux faire (la base décide qui).
+    peutTaches ? lire(utilisateur, (tx) => chargerControlesAFaire(tx)) : Promise.resolve([]),
+  ]);
   const aujourdhui = aujourdhuiUtc();
   const resume = resumerTaches(taches, aujourdhui);
   const tachesAffichees = trierTaches(taches, aujourdhui).slice(0, LIMITE_TACHES_ACCUEIL);
@@ -254,6 +264,7 @@ export default async function Accueil({ searchParams }: Props) {
           ) : null}
         </div>
         <div className="space-y-6">
+          <CarteControlesAFaire controles={controles} />
           <CarteDemandesEnRetard demandes={demandesRetard} />
           {maCapacite ? <CarteMaCapacite capacite={maCapacite} /> : null}
           <CarteDepassements depassements={depassements} annee={anneeEnCours} />

@@ -68,6 +68,7 @@ describe("construireMenu", () => {
       "Pipeline",
       "Prospects",
       "Offres",
+      "Indicateurs commerciaux",
       "Échéances",
       "Collaborateurs",
       "Capacité",

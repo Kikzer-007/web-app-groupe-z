@@ -1,7 +1,7 @@
 import "server-only";
 import { ajouterJours, lundiDe } from "@/lib/capacite/regles";
 import type { DbTransaction } from "@/lib/db";
-import { classer, SEMAINES_DISPONIBILITE, type Candidat } from "./regles";
+import { classer, PROPOSITIONS_MAX, SEMAINES_DISPONIBILITE, type Candidat } from "./regles";
 
 const iso = (d: Date) => d.toISOString().slice(0, 10);
 
@@ -87,15 +87,24 @@ export async function proposerAffectation(
       });
     }
   }
-  if (base.size === 0) return [];
+  const tries = classer(await avecDisponibilite(tx, [...base.values()], aujourdhui));
+  return limite ? tries.slice(0, limite) : tries;
+}
 
+/** Ajoute les heures libres des prochaines semaines (`app_disponibilite`). */
+async function avecDisponibilite(
+  tx: DbTransaction,
+  base: readonly Omit<Candidat, "libreMinutes" | "avecCapacite">[],
+  aujourdhui: Date,
+): Promise<Candidat[]> {
+  if (base.length === 0) return [];
   const du = lundiDe(aujourdhui);
   const au = ajouterJours(du, 7 * SEMAINES_DISPONIBILITE - 1);
   const dispo = await tx.$queryRaw<
     { utilisateur_id: string; libre_minutes: bigint; avec_capacite: boolean }[]
-  >`SELECT * FROM app_disponibilite(${[...base.keys()]}::text[], ${iso(du)}::date, ${iso(au)}::date)`;
+  >`SELECT * FROM app_disponibilite(${base.map((c) => c.utilisateurId)}::text[], ${iso(du)}::date, ${iso(au)}::date)`;
   const parId = new Map(dispo.map((d) => [d.utilisateur_id, d]));
-  const candidats = [...base.values()].map((c): Candidat => {
+  return base.map((c): Candidat => {
     const d = parId.get(c.utilisateurId);
     return {
       ...c,
@@ -103,8 +112,60 @@ export async function proposerAffectation(
       avecCapacite: d ? d.avec_capacite : true,
     };
   });
-  const tries = classer(candidats);
-  return limite ? tries.slice(0, limite) : tries;
+}
+
+/**
+ * Contrôleurs possibles d'une tâche (FMS lot 5, étape 5.6 ; plan § 6). La
+ * base dit qui (`app_controleurs_possibles`, jamais l'auteur du travail) ; les
+ * contrôleurs du mandat d'abord, puis son responsable, puis les autres.
+ */
+export async function proposerControleurs(
+  tx: DbTransaction,
+  tache: { id: string; etapeId: string | null; mandatId: string | null; responsableId: string },
+  aujourdhui: Date,
+): Promise<Candidat[]> {
+  const possibles = await tx.$queryRaw<{ utilisateur_id: string; role_mandat: string | null }[]>`
+    SELECT * FROM app_controleurs_possibles(${tache.id})`;
+  if (possibles.length === 0) return [];
+  const ids = possibles.map((p) => p.utilisateur_id);
+  const { prestationIds } = await contexteTache(tx, tache);
+  const [personnes, competences] = await Promise.all([
+    tx.utilisateur.findMany({
+      where: { id: { in: ids } },
+      select: { id: true, prenom: true, nom: true },
+    }),
+    tx.competence.findMany({
+      where: {
+        prestationId: { in: prestationIds },
+        niveau: { rang: { gte: 4 } },
+        collaborateur: { utilisateurId: { in: ids } },
+      },
+      select: {
+        collaborateur: { select: { utilisateurId: true } },
+        niveau: { select: { rang: true, libelle: true } },
+        prestation: { select: { libelle: true } },
+      },
+    }),
+  ]);
+  const roles: Record<string, string> = { controleur: "Contrôleur", responsable: "Responsable" };
+  // L'ordre de la base est gardé ; une personne que la RLS cache n'apparaît pas.
+  const base = possibles.flatMap((p) => {
+    const personne = personnes.find((x) => x.id === p.utilisateur_id);
+    if (!personne) return [];
+    const c = competences.find((x) => x.collaborateur.utilisateurId === p.utilisateur_id);
+    return [
+      {
+        utilisateurId: personne.id,
+        prenom: personne.prenom,
+        nom: personne.nom,
+        equipe: null,
+        memeEquipe: false,
+        niveau: c ? { ...c.niveau, prestation: c.prestation.libelle } : null,
+        ...(p.role_mandat ? { roleMandat: roles[p.role_mandat] ?? p.role_mandat } : {}),
+      },
+    ];
+  });
+  return avecDisponibilite(tx, base.slice(0, PROPOSITIONS_MAX), aujourdhui);
 }
 
 /** Équipe d'une personne (collaborateur actif), ou null. */

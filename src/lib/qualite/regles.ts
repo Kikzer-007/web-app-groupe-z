@@ -134,12 +134,15 @@ export const schemaControleRequis = z.object({
 export type EtatControle = "a_demander" | "demande" | "a_corriger" | "valide";
 
 export function etatControle(
-  dernier: ResultatControle | null,
+  dernier: { resultat: ResultatControle; createdAt: Date } | null,
   demandeLe: Date | null,
+  /** Travail repris depuis (étape 5.6) : un contrôle d'avant ne vaut plus. */
+  perimeLe: Date | null = null,
 ): EtatControle {
-  if (dernier === "valide") return "valide";
+  const vaut = dernier !== null && (perimeLe === null || dernier.createdAt > perimeLe);
+  if (vaut && dernier.resultat === "valide") return "valide";
   if (demandeLe) return "demande";
-  return dernier === "a_corriger" ? "a_corriger" : "a_demander";
+  return dernier?.resultat === "a_corriger" ? "a_corriger" : "a_demander";
 }
 
 export const LIBELLES_ETAT: Readonly<Record<EtatControle, string>> = {

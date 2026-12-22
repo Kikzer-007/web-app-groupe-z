@@ -1,6 +1,8 @@
 import "server-only";
 import type { UtilisateurConnecte } from "@/lib/auth/session";
 import { transactionPour, type DbTransaction } from "@/lib/db";
+import { periodeN1, type FiltresCockpit } from "@/lib/cockpit/regles";
+import { lireIndicateurs, type IndicateursCommerciaux, type LigneIndicateur } from "./indicateurs";
 import {
   codeDepuisLibelle,
   messageCrm,
@@ -111,4 +113,36 @@ export async function enregistrerReferentiel(
   } catch (erreur) {
     return echec(erreur, "La valeur n'a pas pu être enregistrée.");
   }
+}
+
+// --- Indicateurs commerciaux (étape 5.5) --------------------------------------------------------
+
+const jourIso = (d: Date) => d.toISOString().slice(0, 10);
+
+/**
+ * Indicateurs de la période et de la même période de l'année précédente
+ * (L4-7). La base vérifie `crm.consulter` et les entités autorisées
+ * (`app_indicateurs_commerciaux`) ; sans droit, tout est vide.
+ */
+export async function chargerIndicateursCommerciaux(
+  tx: DbTransaction,
+  filtres: Pick<FiltresCockpit, "periode" | "entite">,
+): Promise<{ actuel: IndicateursCommerciaux; precedent: IndicateursCommerciaux }> {
+  const entites = filtres.entite
+    ? (await tx.entite.findMany({ where: { code: filtres.entite }, select: { id: true } })).map(
+        (e) => e.id,
+      )
+    : null;
+  const lire = async (du: Date, au: Date) =>
+    lireIndicateurs(
+      await tx.$queryRaw<LigneIndicateur[]>`
+        SELECT code, cle, nombre, montant FROM app_indicateurs_commerciaux(
+          ${entites}::text[], ${jourIso(du)}::date, ${jourIso(au)}::date)`,
+    );
+  const n1 = periodeN1(filtres.periode);
+  const [actuel, precedent] = await Promise.all([
+    lire(filtres.periode.du, filtres.periode.au),
+    lire(n1.du, n1.au),
+  ]);
+  return { actuel, precedent };
 }

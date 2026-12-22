@@ -94,7 +94,7 @@ export async function chargerCockpit(
         )
       : null;
   const n1 = periodeN1(filtres.periode);
-  const [totaux, totauxN1, grille] = await Promise.all([
+  const [totaux, totauxN1, grille, lot5] = await Promise.all([
     indicateurs(tx, entites, utilisateurs, filtres.periode.du, filtres.periode.au, aujourdhui),
     indicateurs(tx, entites, utilisateurs, n1.du, n1.au, aujourdhui),
     chargerGrille(
@@ -106,6 +106,10 @@ export async function chargerCockpit(
       },
       aujourdhui,
     ),
+    // Étape 5.5 : qualité, demandes et commercial, état du jour.
+    tx.$queryRaw<{ code: string; valeur: unknown }[]>`
+      SELECT code, valeur FROM app_indicateurs_cockpit_lot5(
+        ${entites}::text[], ${utilisateurs}::text[], ${iso(aujourdhui)}::date)`,
   ]);
   // Le responsable ne compte que ses équipes (la grille le montre aussi, lui).
   const membres = utilisateurs ? new Set(utilisateurs) : null;
@@ -118,7 +122,7 @@ export async function chargerCockpit(
     equipe:
       choisie ??
       (portee.mode === "equipe" && portee.equipes.length === 1 ? portee.equipes[0]! : null),
-    totaux,
+    totaux: { ...totaux, ...lireTotaux(lot5) },
     totauxN1,
     enSurcharge: lignes.filter((l) =>
       quatre.some((s) => {

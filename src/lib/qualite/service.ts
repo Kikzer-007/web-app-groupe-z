@@ -217,6 +217,7 @@ export async function chargerControleTache(
     controleRequis: boolean;
     checklistId: string | null;
     controleDemandeLe: Date | null;
+    controlePerimeLe: Date | null;
   },
 ) {
   if (!tache.controleRequis) return null;
@@ -261,13 +262,15 @@ export async function chargerControleTache(
       SELECT app_peut_controler(${tache.id}) AS peut, app_module_ouvert('qualite') AS module`,
   ]);
   if (!droit?.module) return null;
-  const dernier = (controles[0]?.resultat ?? null) as ResultatControle | null;
+  const etat = etatControle(controles[0] ?? null, tache.controleDemandeLe, tache.controlePerimeLe);
   return {
     checklist,
     controles,
     causes,
     peutControler: Boolean(droit.peut),
-    etat: etatControle(dernier, tache.controleDemandeLe),
+    etat,
+    /** Validé avant que le travail reprenne : un nouveau contrôle est nécessaire. */
+    perime: etat !== "valide" && controles[0]?.resultat === "valide",
   };
 }
 
@@ -499,4 +502,31 @@ export async function chargerTableauQualite(tx: DbTransaction, f: FiltresQualite
       .sort((a, b) => `${a.nom} ${a.prenom}`.localeCompare(`${b.nom} ${b.prenom}`, "fr")),
     prestations: filtres[1],
   };
+}
+
+/**
+ * Accueil (étape 5.5) : les contrôles que je peux faire (`app_peut_controler`,
+ * jamais l'auteur), les plus anciens d'abord. Module fermé : aucun.
+ */
+export async function chargerControlesAFaire(tx: DbTransaction, limite = 5) {
+  const ids = await tx.$queryRaw<{ id: string }[]>`
+    SELECT t.id FROM tache t
+    WHERE t.controle_requis AND t.controle_demande_le IS NOT NULL
+      AND t.statut NOT IN ('terminee', 'annulee')
+      AND app_peut_controler(t.id)
+    ORDER BY t.controle_demande_le, t.id
+    LIMIT ${limite}`;
+  if (ids.length === 0) return [];
+  const taches = await tx.tache.findMany({
+    where: { id: { in: ids.map((i) => i.id) } },
+    select: {
+      id: true,
+      titre: true,
+      controleDemandeLe: true,
+      responsable: { select: { prenom: true, nom: true } },
+      client: { select: { nom: true } },
+    },
+  });
+  // Même ordre que la requête ; une tâche que la RLS cache ne s'affiche pas.
+  return ids.flatMap((i) => taches.filter((t) => t.id === i.id));
 }

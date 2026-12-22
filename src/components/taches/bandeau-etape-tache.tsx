@@ -29,12 +29,12 @@ export function BandeauEtapeTache({
       </span>
       <div className="min-w-0 flex-1">
         <p className="font-heading text-base font-semibold">
-          <span className="text-muted-foreground font-sans text-sm font-normal">
+          <span className="text-foreground/80 font-sans text-sm font-normal">
             Prochaine étape :{" "}
           </span>
           {titre}
         </p>
-        <p className="text-muted-foreground text-sm">{detail}</p>
+        <p className="text-foreground/80 text-sm">{detail}</p>
       </div>
       {action}
     </aside>

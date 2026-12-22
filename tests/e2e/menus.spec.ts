@@ -112,6 +112,7 @@ test("la direction voit les trois entités, le journal, les règles et les pièc
     "Pipeline",
     "Prospects",
     "Offres",
+    "Indicateurs commerciaux",
     "Échéances",
     "Collaborateurs",
     "Capacité",

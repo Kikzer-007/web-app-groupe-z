@@ -73,7 +73,7 @@ function Bandeau({
       </span>
       <div className="min-w-0 flex-1">
         <p className="font-medium">{titre}</p>
-        <p className="text-muted-foreground text-sm">{texte}</p>
+        <p className="text-foreground/80 text-sm">{texte}</p>
       </div>
       {children}
     </section>

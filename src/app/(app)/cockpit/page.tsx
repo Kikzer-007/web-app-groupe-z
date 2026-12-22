@@ -37,6 +37,8 @@ type Props = { searchParams: Promise<Record<string, string | string[] | undefine
 const ORDRE_GROUPES: readonly GroupeTuile[] = [
   "finances",
   "operations",
+  "qualite",
+  "commercial",
   "capacite",
   "portefeuille",
 ];
@@ -44,7 +46,7 @@ const LIBELLES_TYPES = { mois: "Mois", trimestre: "Trimestre", annee: "Année" }
 
 /**
  * Cockpit (FMS lot 4, étape 4.2 ; plan § 6) : tuiles Finances, Opérations,
- * Capacité et Portefeuille sur une période (mois, trimestre, année),
+ * Qualité et Commercial (lot 5, étape 5.5), Capacité et Portefeuille sur une période (mois, trimestre, année),
  * comparées à la même période de l'année précédente (L4-7), et ce qui attend
  * une décision de la direction. Direction (`cockpit.consulter`) ; un
  * responsable d'équipe y voit les opérations et la capacité de ses équipes

@@ -24,6 +24,7 @@ export type ElementMenu = {
     | "pipeline"
     | "prospects"
     | "offres"
+    | "indicateurs_commerciaux"
     | "crm"
     | "echeances"
     | "validation"
@@ -82,6 +83,14 @@ export function construireMenu(acteur: Acteur): SectionMenu[] {
   if (decider(acteur, "offre.gerer").ok) {
     // Étape 5.4 : offres chiffrées.
     general.push({ href: "/offres", libelle: "Offres", icone: "offres" });
+  }
+  if (decider(acteur, "crm.consulter").ok) {
+    // Étape 5.5 : indicateurs commerciaux (direction).
+    general.push({
+      href: "/indicateurs-commerciaux",
+      libelle: "Indicateurs commerciaux",
+      icone: "indicateurs_commerciaux",
+    });
   }
   if (decider(acteur, "echeance.gerer").ok) {
     general.push({ href: "/echeances", libelle: "Échéances", icone: "echeances" });

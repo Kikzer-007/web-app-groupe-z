@@ -89,9 +89,23 @@ test("chaque export refuse un rôle sans la permission", async ({ page }) => {
     // Qualité (FMS lot 5).
     ["/api/qualite/controles/export", 403],
     ["/api/qualite/anomalies/export", 403],
+    // CRM (FMS lot 5) : ses prospects et ses offres, pas les indicateurs.
+    ["/api/prospects/export", 200],
+    ["/api/offres/export", 200],
+    ["/api/indicateurs-commerciaux/export", 403],
   ];
   for (const [route, statut] of attendus) {
     expect((await page.request.get(route)).status(), route).toBe(statut);
     expect((await page.request.get(`${route}?format=xlsx`)).status(), route).toBe(statut);
+  }
+});
+
+test("un administrateur n'exporte ni demandes, ni prospects, ni offres (recette du lot 5)", async ({
+  page,
+}) => {
+  await seConnecter(page, "admin@groupe-z.test");
+  await page.waitForURL((url) => url.pathname === "/");
+  for (const route of ["demandes", "prospects", "offres", "indicateurs-commerciaux"]) {
+    expect((await page.request.get(`/api/${route}/export`)).status(), route).toBe(403);
   }
 });
