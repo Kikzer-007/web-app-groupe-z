@@ -36,13 +36,13 @@ Comme pour les lots précédents (`docs/recette/fms-lot-1.md`). Le seed fournit 
   - « « contrôle requis » : le responsable du mandat ou la direction le change, pas l'auteur » ;
   - « écriture directe refusée ; une étape transmet le contrôle à sa tâche » ;
   - écran : « contrôle à quatre yeux : l'auteur attend, la direction valide, l'auteur termine » (`qualite.spec.ts`, avec axe).
-- **À la main** : en `fiduciaire`, ouvrir « Comptes annuels à établir (exemple) ». « Terminer » est grisé. En `direction`, répondre à chaque point puis « Valider ». En `fiduciaire`, terminer.
+- **À la main** : en `fiduciaire`, ouvrir « Comptes annuels à établir (exemple) ». Le bandeau « Prochaine étape » remplace « Terminer », et la liste des tâches propose « Voir le contrôle ». En `direction`, répondre à chaque point puis « Valider ». En `fiduciaire`, terminer.
 
 ### 3. Un contrôle vaut pour le travail contrôlé (§ 5.1) — corrigé pendant la recette
 
 - **Règle** : rouvrir la tâche, changer son responsable, son titre ou sa description périme les contrôles déjà faits. L'échéance et la priorité ne comptent pas.
 - **Automatique** : « un contrôle validé clôt la demande ; le travail repris demande un nouveau contrôle » (`qualite.test.ts`) ; « état du contrôle… » (`tests/unit/qualite.test.ts`) ; écran : la fin de « contrôle à quatre yeux… » (`qualite.spec.ts`).
-- **À la main** : rouvrir la tâche du critère 2. L'encart dit « Le travail a repris depuis le dernier contrôle validé », et « Terminer » est de nouveau grisé.
+- **À la main** : rouvrir la tâche du critère 2. L'encart dit « Le travail a repris depuis le dernier contrôle validé », et « Terminer » a de nouveau disparu.
 
 ### 4. Contrôleurs possibles (§ 6) — ajouté pendant la recette
 

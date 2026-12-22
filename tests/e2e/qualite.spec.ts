@@ -4,11 +4,16 @@ import { attendreAccueil, seConnecter } from "./aide";
 
 /** FMS lot 5, étape 5.0 : listes de contrôle et contrôle à quatre yeux. */
 
-const accessible = async (page: Page) =>
-  expect(
-    (await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze())
-      .violations,
-  ).toEqual([]);
+const accessible = async (page: Page) => {
+  // Un badge qui change d'état change de couleur en fondu : mesurer après.
+  await page.waitForFunction(() =>
+    document.getAnimations().every((a) => a.playState !== "running" && !a.pending),
+  );
+  const { violations } = await new AxeBuilder({ page })
+    .withTags(["wcag2a", "wcag2aa", "wcag21aa"])
+    .analyze();
+  expect(violations).toEqual([]);
+};
 const messages = (page: Page) => page.getByRole("main").getByRole("status");
 
 test("la direction tient les listes de contrôle", async ({ page }) => {
@@ -31,11 +36,23 @@ test("la direction tient les listes de contrôle", async ({ page }) => {
 test("contrôle à quatre yeux : l'auteur attend, la direction valide, l'auteur termine", async ({
   page,
 }) => {
+  // Parcours long : trois connexions et quatre contrôles d'accessibilité.
+  test.setTimeout(60_000);
   // L'auteur : la tâche ne se termine pas, il ne peut pas se contrôler.
   await seConnecter(page, "fiduciaire@groupe-z.test");
   await attendreAccueil(page, "Fabien");
-  await page.goto("/taches");
-  await page.getByRole("link", { name: "Comptes annuels à établir (exemple)" }).first().click();
+  // Vue Tableau, puis liste : « Voir le contrôle » à la place de « Terminer ».
+  const titre = "Comptes annuels à établir (exemple)";
+  await page.goto("/taches?vue=tableau");
+  const carte = page.getByRole("article", { name: titre }).first();
+  await carte.getByText("Déplacer vers").click();
+  await expect(carte.getByRole("link", { name: /^Voir le contrôle/ })).toBeVisible();
+  await expect(carte.getByRole("button", { name: /^Terminer/ })).toHaveCount(0);
+  await page.goto("/taches?vue=liste");
+  const ligne = page.getByRole("listitem").filter({ hasText: titre }).first();
+  await expect(ligne.getByRole("button", { name: /^Terminer/ })).toHaveCount(0);
+  await accessible(page);
+  await ligne.getByRole("link", { name: /^Voir le contrôle/ }).click();
   await page.waitForURL(/\/taches\/[0-9a-f-]{36}/);
   const fiche = page.url();
   // « Terminer » cède la place au bandeau « Prochaine étape » tant que le contrôle n'est pas validé.

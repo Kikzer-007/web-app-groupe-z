@@ -6,7 +6,7 @@ import { CalendarClock, Timer } from "lucide-react";
 import type { TacheStatut } from "@/generated/prisma/enums";
 import { Badge } from "@/components/ui/badge";
 import { BoutonEnvoi } from "@/components/ui/bouton-envoi";
-import { AnnulerTache, ChampsStatut } from "./actions-tache";
+import { AnnulerTache, ChampsStatut, LienControle } from "./actions-tache";
 import {
   formaterDuree,
   LIBELLES_STATUT_TACHE,
@@ -27,6 +27,8 @@ export type CarteTache = {
   client: string | null;
   responsable: string;
   dureePrevueMinutes: number | null;
+  /** Un contrôle est attendu : la carte ne va pas dans « Terminée ». */
+  controleAttendu: boolean;
 };
 
 export type ColonneTaches = { statut: TacheStatut; cartes: CarteTache[] };
@@ -49,9 +51,10 @@ export function TableauTaches({
   action: Action;
 }) {
   const [enCours, demarrer] = useTransition();
-  const [glissee, setGlissee] = useState<{ id: string; statut: TacheStatut; titre: string } | null>(
-    null,
-  );
+  const [glissee, setGlissee] = useState<Pick<
+    CarteTache,
+    "id" | "statut" | "titre" | "controleAttendu"
+  > | null>(null);
   const [survolee, setSurvolee] = useState<TacheStatut | null>(null);
   const glisserActif = useSyncExternalStore(
     () => () => {},
@@ -87,7 +90,8 @@ export function TableauTaches({
     >
       {colonnes.map((colonne) => {
         const acceptable = glissee
-          ? transitionTacheAutorisee(glissee.statut, colonne.statut)
+          ? transitionTacheAutorisee(glissee.statut, colonne.statut) &&
+            !(colonne.statut === "terminee" && glissee.controleAttendu)
           : false;
         const libelle = LIBELLES_STATUT_TACHE[colonne.statut];
         return (
@@ -135,7 +139,7 @@ export function TableauTaches({
                       e.dataTransfer.setData("text/statut", carte.statut);
                       e.dataTransfer.setData("text/titre", carte.titre);
                       e.dataTransfer.effectAllowed = "move";
-                      setGlissee({ id: carte.id, statut: carte.statut, titre: carte.titre });
+                      setGlissee(carte);
                     }}
                     onDragEnd={() => {
                       setGlissee(null);
@@ -232,7 +236,7 @@ function MenuDeplacer({
       </summary>
       <div className="mt-2 flex flex-wrap gap-1.5">
         {cibles
-          .filter((statut) => statut !== "annulee")
+          .filter((s) => s !== "annulee" && !(s === "terminee" && carte.controleAttendu))
           .map((statut) => (
             <form key={statut} action={action}>
               <ChampsStatut tache={carte} retour={retour} vers={statut} />
@@ -242,6 +246,9 @@ function MenuDeplacer({
               </BoutonEnvoi>
             </form>
           ))}
+        {cibles.includes("terminee") && carte.controleAttendu ? (
+          <LienControle tache={carte} />
+        ) : null}
         {cibles.includes("annulee") ? (
           <AnnulerTache tache={carte} retour={retour} action={action} />
         ) : null}
