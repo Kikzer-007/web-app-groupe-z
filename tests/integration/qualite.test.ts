@@ -12,6 +12,7 @@ import {
   enregistrerControle,
   traiterAnomalie,
 } from "@/lib/qualite/service";
+import { proposerControleurs } from "@/lib/affectation/service";
 import { lireFiltresQualite } from "@/lib/qualite/regles";
 import { changerStatutTache } from "@/lib/taches/service";
 import { fermer, insererReferentiels, migrator, viderTables } from "./aide";
@@ -500,6 +501,87 @@ describe("qualité : contrôle à quatre yeux", () => {
       },
     });
     expect(tache).toMatchObject({ controleRequis: true, checklistId });
+  });
+
+  it("un contrôle validé clôt la demande ; le travail repris demande un nouveau contrôle", async () => {
+    const id = await nouvelleTache("Reprise (test)");
+    const reponses = { [obligatoire]: "conforme", [facultatif]: "conforme" } as const;
+    const valider = () =>
+      enregistrerControle(u.controleur!, { tacheId: id, resultat: "valide", reponses });
+    const etat = async () => {
+      const tache = await migrator.tache.findUniqueOrThrow({ where: { id } });
+      const c = await lire(u.auteur!, (tx) => chargerControleTache(tx, tache));
+      return { etat: c!.etat, perime: c!.perime };
+    };
+    const enAttente = async () =>
+      (
+        await lire(u.direction!, (tx) =>
+          chargerTableauQualite(tx, lireFiltresQualite({}, new Date())),
+        )
+      ).enAttente.some((t) => t.id === id);
+    const terminer = () => changerStatutTache(u.auteur!, { tacheId: id, statut: "terminee" });
+    const refus = {
+      ok: false,
+      erreur: "Cette tâche demande un contrôle validé avant d'être terminée.",
+    };
+
+    expect((await demanderControle(u.auteur!, id)).ok).toBe(true);
+    expect(await enAttente()).toBe(true);
+    expect((await valider()).ok).toBe(true);
+    // Validée mais pas encore terminée : plus en attente d'un contrôle.
+    expect(await enAttente()).toBe(false);
+    expect(await etat()).toEqual({ etat: "valide", perime: false });
+    expect((await terminer()).ok).toBe(true);
+
+    // Rouverte : l'ancien contrôle ne vaut plus.
+    expect((await changerStatutTache(u.auteur!, { tacheId: id, statut: "a_faire" })).ok).toBe(true);
+    expect(await etat()).toEqual({ etat: "a_demander", perime: true });
+    expect(await terminer()).toEqual(refus);
+    expect((await valider()).ok).toBe(true);
+
+    // Description changée après la validation : de même. L'échéance, non.
+    await lire(u.auteur!, (tx) =>
+      tx.tache.update({ where: { id }, data: { echeance: d("2026-12-31") } }),
+    );
+    expect((await etat()).etat).toBe("valide");
+    await lire(u.auteur!, (tx) =>
+      tx.tache.update({
+        where: { id },
+        // La date de péremption ne s'écrit pas à la main.
+        data: { description: "Annexe refaite (test)", controlePerimeLe: null },
+      }),
+    );
+    expect(await terminer()).toEqual(refus);
+    expect((await valider()).ok).toBe(true);
+    expect((await terminer()).ok).toBe(true);
+  });
+
+  it("contrôleurs possibles : ceux que la base laisse contrôler, jamais l'auteur", async () => {
+    const id = await nouvelleTache("Contrôleurs (test)");
+    const proposer = async (qui: UtilisateurConnecte) => {
+      const tache = await migrator.tache.findUniqueOrThrow({ where: { id } });
+      return lire(qui, (tx) => proposerControleurs(tx, tache, new Date()));
+    };
+    const liste = await proposer(u.auteur!);
+    expect(liste.map((c) => [c.nom, c.roleMandat ?? null, c.niveau?.rang ?? null])).toEqual([
+      ["controleur", "Contrôleur", null],
+      ["resp", "Responsable", null],
+      ["expert", null, 4],
+    ]);
+    for (const c of liste) expect(await peutControler(u[c.nom]!, id)).toBe(true);
+    // Des heures sur la tâche : la personne n'est plus proposée.
+    await migrator.saisieTemps.create({
+      data: {
+        utilisateurId: u.expert!.id,
+        date: d(new Date().toISOString().slice(0, 10)),
+        minutes: 30,
+        entiteId,
+        clientId,
+        mandatId,
+        tacheId: id,
+      },
+    });
+    expect((await proposer(u.auteur!)).map((c) => c.nom)).toEqual(["controleur", "resp"]);
   });
 
   it("module Qualité fermé : contrôles illisibles, plus de blocage", async () => {

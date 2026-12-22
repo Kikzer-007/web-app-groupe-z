@@ -390,6 +390,17 @@ describe("nLPD", () => {
         responsableId: uCourtier.id,
       },
     });
+    // Offre et sa ligne (FMS lot 5, étape 5.4) : effacées avec l'opportunité.
+    await migrator.offre.create({
+      data: {
+        opportuniteId: opportunite.id,
+        entiteId: entites.courtage.id,
+        responsableId: uCourtier.id,
+        introduction: "Offre pour Marie",
+        valableJusqua: new Date("2099-01-01T00:00:00Z"),
+        lignes: { create: { ordre: 1, libelle: "Conseil Marie", quantite: 1, prixUnitaire: 100 } },
+      },
+    });
     const declenchement = await migrator.declenchementRegle.create({
       data: {
         regleId: regle.id,
@@ -749,6 +760,8 @@ describe("nLPD", () => {
         controle: 1,
         anomalie: 1,
         demande_client: 1,
+        offre: 1,
+        offre_ligne: 1,
         evenement_metier: 1,
         declenchement_regle: 1,
         opportunite: 1,
@@ -774,6 +787,8 @@ describe("nLPD", () => {
       { tacheId: null, mandatId: null, commentaire: null, resultat: "a_corriger" },
     ]);
     expect(await migrator.demandeClient.count()).toBe(0);
+    expect(await migrator.offre.count()).toBe(0);
+    expect(await migrator.offreLigne.count()).toBe(0);
     expect(await migrator.anomalie.findMany()).toMatchObject([
       { description: null, gravite: "mineure", statut: "ouverte" },
     ]);

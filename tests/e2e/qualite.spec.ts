@@ -67,6 +67,17 @@ test("contrôle à quatre yeux : l'auteur attend, la direction valide, l'auteur 
   await page.goto(fiche);
   await page.getByRole("button", { name: "Terminer" }).click();
   await expect(messages(page)).toHaveText("Tâche mise à jour.");
+
+  // Rouverte (étape 5.6) : l'ancien contrôle ne vaut plus, il faut le redemander.
+  await page.getByRole("button", { name: "Réouvrir" }).click();
+  await expect(
+    page.getByText(/Le travail a repris depuis le dernier contrôle validé/),
+  ).toBeVisible();
+  await expect(page.getByRole("button", { name: "Terminer" })).toBeDisabled();
+  await expect(page.getByRole("region", { name: "Contrôleurs possibles" })).toBeVisible();
+  await accessible(page);
+  await page.getByRole("button", { name: "Demander le contrôle" }).click();
+  await expect(page.getByText("Contrôle demandé", { exact: true })).toBeVisible();
 });
 
 test("à corriger : la cause apparaît pour un point non conforme, la tâche de correction suit", async ({

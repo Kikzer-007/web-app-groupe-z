@@ -14,6 +14,8 @@ import {
   LIBELLES_RESULTAT,
   REPONSES,
 } from "@/lib/qualite/regles";
+import { Propositions } from "@/components/affectation/propositions";
+import type { Candidat } from "@/lib/affectation/regles";
 import { ListeAnomalies } from "./liste-anomalies";
 import type { ControleTache } from "@/lib/qualite/service";
 
@@ -32,6 +34,7 @@ export function EncartControle({
   close,
   reglage,
   traiter,
+  controleurs = [],
   actions,
 }: {
   tacheId: string;
@@ -44,6 +47,8 @@ export function EncartControle({
   reglage?: { listes: readonly { id: string; libelle: string }[]; checklistId: string | null };
   /** Qui traite une anomalie à la main : la direction, ou le contrôleur qui l'a relevée. */
   traiter: { utilisateurId: string; tout: boolean };
+  /** Contrôleurs possibles (étape 5.6) : une aide, sans rien attribuer. */
+  controleurs?: readonly Candidat[];
   actions: { enregistrer: Action; demander: Action; changer: Action; traiter: Action };
 }) {
   if (!controle && !reglage) return null;
@@ -69,6 +74,11 @@ export function EncartControle({
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-4 text-sm">
+        {controle?.perime && !close ? (
+          <p className="bg-muted rounded-lg px-3 py-2">
+            Le travail a repris depuis le dernier contrôle validé : il en faut un nouveau.
+          </p>
+        ) : null}
         {controle &&
         !close &&
         estResponsable &&
@@ -166,6 +176,15 @@ export function EncartControle({
             niveau « Peut contrôler » sur la prestation, ou à la direction ; jamais à qui a fait le
             travail.
           </p>
+        ) : null}
+
+        {controle && !close && controle.etat !== "valide" && controleurs.length > 0 ? (
+          <Propositions
+            id="controleurs-possibles"
+            titre="Contrôleurs possibles"
+            aide="Contrôleur ou responsable du mandat, ou niveau « Peut contrôler » ; la direction peut toujours contrôler."
+            candidats={controleurs}
+          />
         ) : null}
 
         {controle && controle.controles.length > 0 ? (

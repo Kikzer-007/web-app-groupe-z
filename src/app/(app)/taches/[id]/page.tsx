@@ -25,7 +25,7 @@ import {
   peutChangerControleRequis,
 } from "@/lib/qualite/service";
 import { PROPOSITIONS_MAX } from "@/lib/affectation/regles";
-import { contexteTache, proposerAffectation } from "@/lib/affectation/service";
+import { contexteTache, proposerAffectation, proposerControleurs } from "@/lib/affectation/service";
 import { exiger } from "@/lib/authz";
 import { transactionPour } from "@/lib/db";
 import { formaterDate, formaterDateHeure, nomCollaborateur } from "@/lib/format";
@@ -190,6 +190,10 @@ export default async function PageTache({ params, searchParams }: Props) {
       : [];
     return {
       controle,
+      controleurs:
+        controle && !close && controle.etat !== "valide"
+          ? await proposerControleurs(tx, tache, aujourdhuiUtc())
+          : [],
       correction,
       reglage: peutChanger ? { listes, checklistId: tache.checklistId } : undefined,
     };
@@ -572,6 +576,7 @@ export default async function PageTache({ params, searchParams }: Props) {
             tacheId={tache.id}
             chemin={chemin}
             controle={qualite.controle}
+            controleurs={qualite.controleurs}
             estResponsable={tache.responsableId === utilisateur.id}
             close={close}
             reglage={qualite.reglage}

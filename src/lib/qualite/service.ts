@@ -217,6 +217,7 @@ export async function chargerControleTache(
     controleRequis: boolean;
     checklistId: string | null;
     controleDemandeLe: Date | null;
+    controlePerimeLe: Date | null;
   },
 ) {
   if (!tache.controleRequis) return null;
@@ -261,13 +262,15 @@ export async function chargerControleTache(
       SELECT app_peut_controler(${tache.id}) AS peut, app_module_ouvert('qualite') AS module`,
   ]);
   if (!droit?.module) return null;
-  const dernier = (controles[0]?.resultat ?? null) as ResultatControle | null;
+  const etat = etatControle(controles[0] ?? null, tache.controleDemandeLe, tache.controlePerimeLe);
   return {
     checklist,
     controles,
     causes,
     peutControler: Boolean(droit.peut),
-    etat: etatControle(dernier, tache.controleDemandeLe),
+    etat,
+    /** Validé avant que le travail reprenne : un nouveau contrôle est nécessaire. */
+    perime: etat !== "valide" && controles[0]?.resultat === "valide",
   };
 }
 

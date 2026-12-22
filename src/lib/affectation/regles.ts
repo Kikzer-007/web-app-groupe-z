@@ -20,6 +20,8 @@ export type Candidat = {
   libreMinutes: number | null;
   /** Faux : aucune capacité sur la période (absence, sans contrat). */
   avecCapacite: boolean;
+  /** Rôle sur le mandat, pour un contrôleur possible (lot 5, étape 5.6). */
+  roleMandat?: string;
 };
 
 export function classer(candidats: readonly Candidat[]): Candidat[] {

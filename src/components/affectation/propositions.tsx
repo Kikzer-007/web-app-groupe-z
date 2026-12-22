@@ -13,6 +13,7 @@ export function Propositions({
   lien,
   titre = "Propositions",
   sansPrestation = false,
+  aide,
 }: {
   id: string;
   candidats: readonly Candidat[];
@@ -20,6 +21,8 @@ export function Propositions({
   lien?: (utilisateurId: string) => string;
   titre?: string;
   sansPrestation?: boolean;
+  /** Phrase d'aide, à la place de celle de l'affectation. */
+  aide?: string;
 }) {
   return (
     <section aria-labelledby={id} className="bg-muted/40 space-y-2 rounded-lg p-3 text-sm">
@@ -27,9 +30,10 @@ export function Propositions({
         {titre}
       </h3>
       <p className="text-muted-foreground text-xs">
-        {sansPrestation
-          ? "Aucune prestation connue : les membres de l'équipe, par disponibilité."
-          : "Équipe du responsable d'abord, puis niveau de compétence et heures libres. Le choix reste le vôtre."}
+        {aide ??
+          (sansPrestation
+            ? "Aucune prestation connue : les membres de l'équipe, par disponibilité."
+            : "Équipe du responsable d'abord, puis niveau de compétence et heures libres. Le choix reste le vôtre.")}
       </p>
       {candidats.length === 0 ? (
         <p className="text-muted-foreground">Personne à proposer.</p>
@@ -46,6 +50,7 @@ export function Propositions({
                   {c.prenom} {c.nom}
                 </span>
                 {c.memeEquipe ? <Badge variant="secondary">Même équipe</Badge> : null}
+                {c.roleMandat ? <Badge variant="secondary">{c.roleMandat} du mandat</Badge> : null}
                 {c.niveau ? (
                   <span className="text-muted-foreground text-xs">
                     {c.niveau.libelle} · {c.niveau.prestation}
