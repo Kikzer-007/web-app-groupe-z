@@ -234,6 +234,23 @@ describe("opportunités et pipeline", () => {
         select: { motifPerte: true, motifPerteId: true, statut: true },
       }),
     ).toEqual({ motifPerte: null, motifPerteId: null, statut: "detectee" });
+
+    // Le motif du référentiel suffit, sans précision (refusé par la base avant l'étape 5.5).
+    expect(
+      await changerStatutOpportunite(courtier, {
+        opportuniteId: o.id,
+        statut: "perdue",
+        motifPerteId: prix.id,
+        ajouterService: false,
+      }),
+    ).toMatchObject({ ok: true });
+    expect(
+      await changerStatutOpportunite(courtier, {
+        opportuniteId: o.id,
+        statut: "detectee",
+        ajouterService: false,
+      }),
+    ).toMatchObject({ ok: true });
   });
 
   it("la signature avec « ajouter le service » active le service chez le client", async () => {

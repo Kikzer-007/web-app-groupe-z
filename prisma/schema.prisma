@@ -783,6 +783,9 @@ model Tache {
   checklist         ChecklistModele?    @relation(fields: [checklistId], references: [id], onDelete: SetNull)
   /// Le responsable a demandé le contrôle ; remis à nul par un contrôle « à corriger ».
   controleDemandeLe DateTime?           @map("controle_demande_le")
+  /// Étape 5.6 : travail repris (réouverture, responsable, titre, description) ; les contrôles
+  /// d'avant ne valent plus. Tenu par la base.
+  controlePerimeLe  DateTime?           @map("controle_perime_le")
   controles         Controle[]
   /// Étape 5.1 : le contrôle « à corriger » dont cette tâche est la correction.
   correctionDe      Controle?           @relation("ControleCorrection")

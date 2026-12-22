@@ -1054,3 +1054,13 @@ Réponses du 15.12.2026 aux questions sur la saisie des prestations réelles (L1
 - **Écarts au plan** :
   - le taux de conversion suit la cohorte des prospects de la période (pas les conversions de la période), pour rester entre 0 et 100 % ;
   - le pipeline pondéré est l'état du jour, sans comparaison à l'année précédente (pas d'historique des étapes).
+
+## 22.12.2026 — FMS lot 5, étape 5.6 : recette du lot 5
+
+- **Recette** : `docs/recette/fms-lot-5.md`, quinze critères, chacun avec sa preuve automatisée et sa vérification à la main.
+- **Corrigé : un contrôle vaut pour le travail contrôlé** (plan § 5.1). Une tâche validée puis rouverte pouvait être terminée sans nouveau contrôle. Rouvrir la tâche, changer son responsable, son titre ou sa description périme désormais les contrôles déjà faits (`tache.controle_perime_le`, tenu par la base). L'échéance et la priorité ne comptent pas. Une tâche rouverte avant cette correction n'est pas concernée.
+- **Corrigé : un contrôle validé clôt la demande**. Une tâche validée mais pas encore terminée restait « en attente de contrôle » sur la page Qualité, le Cockpit et l'accueil.
+- **Ajouté : contrôleurs possibles** (plan § 6, reporté à l'étape 5.0 et resté à faire), sur la fiche d'une tâche. La base dit qui (`app_controleurs_possibles`, mêmes règles que `app_peut_controler`) ; la direction, qui peut toujours contrôler, n'est pas listée.
+- **Tests ajoutés** : refus des exports du CRM, module Prospects fermé pour les offres, effacement nLPD des offres, perte avec le seul motif de la liste.
+- **Temps de réponse** : indicateurs commerciaux et tuiles du Cockpit en moins de 40 ms, « Contrôles à faire » en 238 ms avec 1 000 contrôles en attente. Aucun index ajouté.
+- **Reste à décider** : la page Qualité pour le responsable de mandat, limitée à ses mandats (plan § 6), n'est pas faite.

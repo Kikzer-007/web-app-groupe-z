@@ -19,9 +19,18 @@ describe("qualité : contrôle à quatre yeux (FMS lot 5, étape 5.0)", () => {
   it("état du contrôle : validé l'emporte, puis la demande, puis « à corriger »", () => {
     expect(etatControle(null, null)).toBe("a_demander");
     expect(etatControle(null, new Date())).toBe("demande");
-    expect(etatControle("a_corriger", null)).toBe("a_corriger");
-    expect(etatControle("a_corriger", new Date())).toBe("demande");
-    expect(etatControle("valide", null)).toBe("valide");
+    const le = (resultat: "valide" | "a_corriger", iso = "2026-12-01") => ({
+      resultat,
+      createdAt: new Date(iso),
+    });
+    expect(etatControle(le("a_corriger"), null)).toBe("a_corriger");
+    expect(etatControle(le("a_corriger"), new Date())).toBe("demande");
+    expect(etatControle(le("valide"), null)).toBe("valide");
+    // Travail repris après la validation : à redemander ; un contrôle plus récent vaut.
+    const repris = new Date("2026-12-10");
+    expect(etatControle(le("valide"), null, repris)).toBe("a_demander");
+    expect(etatControle(le("valide"), new Date(), repris)).toBe("demande");
+    expect(etatControle(le("valide", "2026-12-11"), null, repris)).toBe("valide");
   });
   it("lit les réponses des points, ignore le reste", () => {
     expect(
