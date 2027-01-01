@@ -2433,8 +2433,12 @@ export async function chargerTempsFictifs() {
   });
   // Jour suivant libre par collaborateur : 4 heures par saisie, une saisie par jour et par mandat.
   const prochainJour = new Map<string, number>();
-  const dernierJour = Math.floor(
-    (Date.UTC(annee, aujourdhui.getUTCMonth(), 1) - Date.UTC(annee, 0, 1)) / 86_400_000,
+  // En janvier, aucun mois n'est écoulé : au moins 31 jours, sinon toutes les saisies
+  // tombent le même jour et heurtent `saisie_temps_cellule`.
+  const origine = Date.UTC(annee, 0, 1);
+  const dernierJour = Math.max(
+    Math.floor((Date.UTC(annee, aujourdhui.getUTCMonth(), 1) - origine) / 86_400_000),
+    31,
   );
   // Contexte posé dans la transaction : il tient sur sa connexion.
   const lignes: Prisma.SaisieTempsCreateManyInput[] = [];
@@ -2448,7 +2452,7 @@ export async function chargerTempsFictifs() {
       const auteur = m.membres[n % m.membres.length]!.utilisateurId;
       const jour = prochainJour.get(auteur) ?? 3;
       prochainJour.set(auteur, jour + 1);
-      const date = new Date(Date.UTC(annee, 0, 1) + (jour % Math.max(dernierJour, 1)) * 86_400_000);
+      const date = new Date(origine + (jour % Math.max(dernierJour, 1)) * 86_400_000);
       const minutes = Math.min(240, reste);
       reste -= minutes;
       lignes.push({
