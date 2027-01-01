@@ -125,9 +125,9 @@ const VARIANTE_STATUT: Record<StatutMandat, "default" | "secondary" | "outline" 
 
 function Ligne({ terme, children }: { terme: string; children: React.ReactNode }) {
   return (
-    <div className="grid grid-cols-[12rem_1fr] gap-2 py-1">
+    <div className="grid grid-cols-[minmax(8rem,12rem)_1fr] gap-2 py-1">
       <dt className="text-muted-foreground">{terme}</dt>
-      <dd>{children}</dd>
+      <dd className="min-w-0 [overflow-wrap:anywhere]">{children}</dd>
     </div>
   );
 }
@@ -279,7 +279,7 @@ export default async function PageMandat({ params, searchParams }: Props) {
                 {LIBELLES_STATUT_MANDAT[mandat.statut]}
               </Badge>
             </h1>
-            <p className="text-muted-foreground mt-1 text-sm">
+            <p className="text-muted-foreground mt-1 text-sm [overflow-wrap:anywhere]">
               {[
                 `${mandat.client.nom} (${mandat.client.numeroGroupe})`,
                 ENTITES_UI[mandat.entite.code].libelle,
@@ -293,7 +293,7 @@ export default async function PageMandat({ params, searchParams }: Props) {
                 .join(" · ")}
             </p>
             {mandat.motifStatut && mandat.statut !== "actif" ? (
-              <p className="mt-1 text-sm">
+              <p className="mt-1 text-sm [overflow-wrap:anywhere]">
                 <span className="text-muted-foreground">Motif : </span>
                 {mandat.motifStatut}
               </p>
@@ -447,7 +447,7 @@ function Resume({ mandat, modifier }: { mandat: FicheMandat; modifier: React.Rea
       <CardHeader className="flex flex-row flex-wrap items-start justify-between gap-4">
         <div className="min-w-0 flex-1 space-y-1.5">
           <CardTitle>Pour ce mandat, nous nous occupons de</CardTitle>
-          <CardDescription>
+          <CardDescription className="[overflow-wrap:anywhere]">
             {nous.length > 0
               ? nous.join(", ")
               : "Aucune prestation réalisée par nous pour l'instant."}
@@ -538,7 +538,9 @@ function Historique({ lignes }: { lignes: Awaited<ReturnType<typeof chargerHisto
       </CardHeader>
       <CardContent>
         {lignes.length === 0 ? (
-          <p className="text-muted-foreground text-sm">Aucune ligne visible.</p>
+          <p className="text-muted-foreground text-sm">
+            Aucune modification visible : le journal ne montre que ce que vos droits permettent.
+          </p>
         ) : (
           <Table aria-label="Historique du mandat" className="[&_td]:whitespace-normal">
             <TableHeader>
@@ -648,7 +650,7 @@ function Suivi({
               <TableBody>
                 {suivi.taches.map((t) => (
                   <TableRow key={t.id}>
-                    <TableCell>
+                    <TableCell className="[overflow-wrap:anywhere]">
                       <Link href={`/taches/${t.id}`} className="underline">
                         {t.titre}
                       </Link>
@@ -690,7 +692,7 @@ function Suivi({
               <TableBody>
                 {suivi.echeances.map((e) => (
                   <TableRow key={e.id}>
-                    <TableCell>
+                    <TableCell className="[overflow-wrap:anywhere]">
                       {e.libelle}
                       <span className="text-muted-foreground block text-xs">
                         {LIBELLES_TYPE_ECHEANCE[e.type]}

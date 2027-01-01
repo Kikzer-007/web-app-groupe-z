@@ -37,7 +37,7 @@ export function ChampEcheance({ id, defaultValue }: { id: string; defaultValue?:
             onClick={() => {
               if (champ.current) champ.current.value = jourDans(r.jours);
             }}
-            className="hover:bg-muted rounded-full border px-2.5 py-0.5 text-xs font-medium"
+            className="hover:bg-muted focus-visible:ring-ring/50 rounded-full border px-2.5 py-0.5 text-xs font-medium outline-none focus-visible:ring-3"
           >
             {r.libelle}
           </button>

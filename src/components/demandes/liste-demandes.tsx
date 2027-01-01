@@ -70,7 +70,10 @@ export function ListeDemandes({
                   ) : null}
                 </TableCell>
                 <TableCell>
-                  <Link href={`/demandes/${d.id}`} className="font-medium hover:underline">
+                  <Link
+                    href={`/demandes/${d.id}`}
+                    className="font-medium [overflow-wrap:anywhere] hover:underline"
+                  >
                     {d.objet}
                   </Link>
                   <span className="text-muted-foreground block text-xs">

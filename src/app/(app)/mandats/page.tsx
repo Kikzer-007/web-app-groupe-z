@@ -177,6 +177,11 @@ export default async function PagePortefeuille({ searchParams }: Props) {
     filtres.facturation,
     filtres.exercice,
   ].filter((v) => v !== undefined).length;
+  const filtresActifs =
+    avances > 0 ||
+    Boolean(filtres.q) ||
+    filtres.incomplets === "1" ||
+    filtres.statut !== "en_cours";
   const rapides = [
     {
       libelle: "Mes mandats",
@@ -258,6 +263,7 @@ export default async function PagePortefeuille({ searchParams }: Props) {
               type="search"
               defaultValue={filtres.q ?? ""}
               placeholder="Chercher un client ou un numéro…"
+              maxLength={100}
               className="h-11 rounded-xl bg-white pl-10"
             />
           </div>
@@ -407,11 +413,25 @@ export default async function PagePortefeuille({ searchParams }: Props) {
       </nav>
 
       {lignes.length === 0 ? (
-        <p className="text-muted-foreground rounded-2xl bg-white p-6 text-sm ring-1 ring-black/5">
-          {filtres.vue === "mes"
-            ? "Aucun mandat dont vous êtes membre ne correspond. Essayez « Tous les mandats »."
-            : "Aucun mandat ne correspond."}
-        </p>
+        <div className="text-muted-foreground space-y-2 rounded-2xl bg-white p-6 text-sm ring-1 ring-black/5">
+          <p>
+            {filtres.vue === "mes"
+              ? "Aucun mandat dont vous êtes membre ne correspond. Essayez « Tous les mandats »."
+              : "Aucun mandat ne correspond."}
+          </p>
+          {filtresActifs ? (
+            <p>
+              <Link
+                href={filtres.vue === "tous" ? "/mandats?vue=tous" : "/mandats"}
+                className="text-foreground underline"
+              >
+                Effacer les filtres
+              </Link>
+            </p>
+          ) : peutCreer ? (
+            <p>Pour ouvrir un mandat fiduciaire, utilisez « Nouveau mandat » en haut de page.</p>
+          ) : null}
+        </div>
       ) : (
         <div className="overflow-hidden rounded-2xl bg-white shadow-[0_1px_2px_rgba(0,0,0,0.04)] ring-1 ring-black/5">
           <Table
@@ -433,7 +453,7 @@ export default async function PagePortefeuille({ searchParams }: Props) {
                 const manque = aCompleter(m);
                 return (
                   <TableRow key={m.id}>
-                    <TableCell className="pl-5">
+                    <TableCell className="pl-5 [overflow-wrap:anywhere]">
                       <Link href={`/mandats/${m.id}`} className="font-medium hover:underline">
                         {m.client.nom}
                       </Link>
@@ -487,6 +507,9 @@ export default async function PagePortefeuille({ searchParams }: Props) {
                       )}
                     </TableCell>
                     <TableCell>
+                      {m.prestations.length === 0 ? (
+                        <span className="text-muted-foreground">—</span>
+                      ) : null}
                       <ul
                         className="flex flex-wrap gap-1"
                         aria-label={`Prestations de ${m.numero}`}
@@ -495,11 +518,13 @@ export default async function PagePortefeuille({ searchParams }: Props) {
                           <li key={p.prestation.code}>
                             <Badge
                               variant={p.realisePar === "nous" ? "secondary" : "outline"}
-                              className={
-                                p.realisePar === "nous" ? undefined : "text-muted-foreground"
-                              }
+                              className={cn(
+                                "max-w-56",
+                                p.realisePar !== "nous" && "text-muted-foreground",
+                              )}
+                              title={p.prestation.libelle}
                             >
-                              {p.prestation.libelle}
+                              <span className="min-w-0 truncate">{p.prestation.libelle}</span>
                               {p.realisePar === "nous" ? null : (
                                 <span className="sr-only">
                                   {` (${LIBELLES_REALISE_PAR[p.realisePar].toLowerCase()})`}

@@ -5,10 +5,14 @@ import { ArrowLeft, ArrowRight, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { BoutonEnvoi } from "@/components/ui/bouton-envoi";
 import {
+  AIDE_SAISIE_CONSERVEE,
   BoutonDeclencheur,
   CLASSES_DIALOGUE,
+  ErreurEnvoi,
   FermerApresEnvoi,
   useOuvertureAuChargement,
+  useOuvertureExterne,
+  useSuiviEnvoi,
   type Declencheur,
 } from "@/components/ui/fenetre";
 import { cn } from "@/lib/utils";
@@ -24,9 +28,12 @@ export type EtapeGuidee = {
  * à la fois, avec la progression visible. Tous les champs restent dans le même
  * formulaire (envoyé d'un coup à l'action serveur) ; « Continuer » vérifie les
  * champs de l'étape avant d'avancer. Fenêtre native (<dialog>) : Échap ferme,
- * le focus reste dedans ; elle se ferme à la fin de l'envoi.
+ * le focus reste dedans ; elle se ferme à la fin de l'envoi s'il a réussi.
+ * S'il a échoué (`?erreur=`), elle reste ouverte avec la saisie, le message
+ * d'erreur, et revient à la première étape dont un champ est invalide.
  */
 export function FenetreGuidee({
+  id: identifiant,
   libelleOuvrir,
   iconeOuvrir,
   declencheur,
@@ -40,6 +47,8 @@ export function FenetreGuidee({
   couleur = "var(--module-clients)",
   ouvrirAuChargement,
 }: {
+  /** Identifiant pour l'ouvrir d'ailleurs avec `ouvrirFenetre(id)`. */
+  id?: string;
   libelleOuvrir?: string;
   iconeOuvrir?: ReactNode;
   /** Remplace libelleOuvrir / iconeOuvrir / varianteOuvrir. */
@@ -62,22 +71,40 @@ export function FenetreGuidee({
   const formulaire = useRef<HTMLFormElement>(null);
   const [pas, setPas] = useState(0);
   const dernier = pas === etapes.length - 1;
+  const suivi = useSuiviEnvoi({
+    fenetre,
+    formulaire,
+    titre,
+    // Après un refus : revenir à la première étape dont un champ est invalide,
+    // sinon rester sur la dernière.
+    apresEchec: () => {
+      const invalide = etapes.findIndex((_, i) => champsEtape(i).some((c) => !c.checkValidity()));
+      setPas(invalide >= 0 ? invalide : etapes.length - 1);
+    },
+  });
   useOuvertureAuChargement(fenetre, ouvrirAuChargement);
 
   function ouvrir() {
     setPas(0);
+    suivi.effacer();
     formulaire.current?.reset();
     fenetre.current?.showModal();
   }
+  useOuvertureExterne(identifiant, ouvrir);
   function fermer() {
     fenetre.current?.close();
   }
+  function champsEtape(i: number) {
+    return [
+      ...(corps.current?.querySelectorAll<
+        HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement
+      >(`[data-etape="${i}"] input, [data-etape="${i}"] select, [data-etape="${i}"] textarea`) ??
+        []),
+    ];
+  }
   /** Vérifie les champs de l'étape visible ; montre le premier message d'erreur. */
   function etapeValide(): boolean {
-    const champs = corps.current?.querySelectorAll<
-      HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement
-    >(`[data-etape="${pas}"] input, [data-etape="${pas}"] select, [data-etape="${pas}"] textarea`);
-    return [...(champs ?? [])].every((c) => c.reportValidity());
+    return champsEtape(pas).every((c) => c.reportValidity());
   }
 
   const leDeclencheur: Declencheur = declencheur ?? {
@@ -91,12 +118,18 @@ export function FenetreGuidee({
       <BoutonDeclencheur declencheur={leDeclencheur} onClick={ouvrir} />
       <dialog
         ref={fenetre}
+        id={identifiant}
         aria-labelledby={`${id}-titre`}
         className={cn(CLASSES_DIALOGUE, "w-[min(36rem,calc(100vw-2rem))]")}
       >
-        <form ref={formulaire} action={action} className="flex min-h-0 flex-col">
+        <form
+          ref={formulaire}
+          action={action}
+          onSubmit={suivi.surEnvoi}
+          className="flex min-h-0 flex-col"
+        >
           {cache}
-          <FermerApresEnvoi fermer={fermer} />
+          <FermerApresEnvoi fermer={suivi.terminer} />
           <div className="space-y-5 px-7 pt-7">
             <div className="flex items-start justify-between gap-4">
               <div>
@@ -137,6 +170,7 @@ export function FenetreGuidee({
               </div>
             ))}
           </div>
+          <ErreurEnvoi erreur={suivi.erreur} aide={AIDE_SAISIE_CONSERVEE} className="mx-7 mb-4" />
           <div className="border-border flex items-center justify-between gap-3 border-t px-7 py-4">
             {pas === 0 ? (
               <Button type="button" variant="outline" onClick={fermer}>

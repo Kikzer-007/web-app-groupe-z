@@ -116,6 +116,8 @@ function FormNiveau({ niveau }: { niveau?: Niveau }) {
           readOnly={Boolean(niveau)}
           required
           pattern="[a-z][a-z0-9_]{1,39}"
+          maxLength={40}
+          title="Lettres minuscules, chiffres et « _ », 2 à 40 caractères, en commençant par une lettre."
         />
       </div>
       <div className="space-y-1.5">
@@ -167,6 +169,8 @@ function FormActivite({ activite }: { activite?: Activite }) {
           readOnly={Boolean(activite)}
           required
           pattern="[a-z][a-z0-9_]{1,39}"
+          maxLength={40}
+          title="Lettres minuscules, chiffres et « _ », 2 à 40 caractères, en commençant par une lettre."
         />
       </div>
       <div className="space-y-1.5">

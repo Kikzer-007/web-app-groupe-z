@@ -105,9 +105,28 @@ export async function creerTache(
     const entite = saisie.entite
       ? await tx.entite.findUnique({ where: { code: saisie.entite }, select: { id: true } })
       : null;
+    // « Créer une suite » (TAC-02) : la suite garde le mandat de la tâche
+    // d'origine, lu sous RLS (un mandat invisible est refusé). Si le client ou
+    // l'entité choisis ne sont plus ceux du mandat, on ne force rien : la base
+    // rattache alors le mandat en cours du client dans l'entité, s'il existe.
+    let mandatId: string | null = null;
+    if (saisie.mandatId) {
+      const mandat = await tx.mandat.findUnique({
+        where: { id: saisie.mandatId },
+        select: { id: true, clientId: true, entiteId: true },
+      });
+      if (!mandat) {
+        return { ok: false, erreur: "Mandat introuvable." };
+      }
+      clientId ??= mandat.clientId;
+      if (mandat.clientId === clientId && mandat.entiteId === entite?.id) {
+        mandatId = mandat.id;
+      }
+    }
     const cree = await tx.tache.create({
       data: {
         clientId,
+        mandatId,
         entiteId: entite?.id ?? null,
         titre: saisie.titre,
         description: saisie.description ?? null,

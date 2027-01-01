@@ -183,11 +183,13 @@ export default async function PageUtilisateur({ params, searchParams }: Props) {
           Comptes et accès
         </Link>
         <span aria-hidden="true"> / </span>
-        <span aria-current="page">{nomComplet}</span>
+        <span aria-current="page" className="break-words">
+          {nomComplet}
+        </span>
       </nav>
       <div className="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <h1 id="titre" className="text-3xl">
+        <div className="min-w-0">
+          <h1 id="titre" className="text-3xl break-words">
             {nomComplet}
             {fiche.superAdmin ? (
               <Badge variant="secondary" className="ml-3 align-middle">
@@ -195,7 +197,7 @@ export default async function PageUtilisateur({ params, searchParams }: Props) {
               </Badge>
             ) : null}
           </h1>
-          <p className="text-muted-foreground mt-1 text-sm">
+          <p className="text-muted-foreground mt-1 text-sm [overflow-wrap:anywhere]">
             {fiche.email} ·{" "}
             {fiche.methodeConnexion === "local" ? "compte local" : "compte Microsoft"} · compte créé
             le {formaterDateHeure(fiche.createdAt)} · dernière connexion :{" "}
@@ -297,6 +299,14 @@ export default async function PageUtilisateur({ params, searchParams }: Props) {
               <input type="hidden" name="utilisateurId" value={fiche.id} />
               <fieldset className="space-y-2" disabled={estSoiMeme}>
                 <legend className="text-sm font-medium">Rôles</legend>
+                {roles.length === 0 ? (
+                  <p className="text-muted-foreground text-sm">
+                    Aucun rôle actif.{" "}
+                    <Link href="/administration/roles" className="underline">
+                      Créer un rôle
+                    </Link>
+                  </p>
+                ) : null}
                 {roles.map((r) => (
                   <div key={r.code} className="flex items-center gap-2">
                     <Checkbox
@@ -363,6 +373,7 @@ export default async function PageUtilisateur({ params, searchParams }: Props) {
         droits={droitsAffiches}
         perimetres={droitsEffectifs.perimetres}
         compteInactif={!fiche.actif}
+        sansRole={!aUnRoleActif}
       />
 
       <PermissionsIndividuelles

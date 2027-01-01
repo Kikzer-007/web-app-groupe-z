@@ -79,7 +79,10 @@ test("un courtier consulte une fiche : onglets de ses entités seulement, lien, 
   await fenetreLien.getByLabel("Type de lien").selectOption("representant");
   await fenetreLien.getByLabel("Ou son n° groupe").fill(numeroAutre);
   await fenetreLien.getByRole("button", { name: "Ajouter le lien" }).click();
-  await expect(page.getByText("Ce lien existe déjà.")).toBeVisible();
+  // Refus du serveur : la fenêtre reste ouverte, avec le message et la saisie.
+  await expect(fenetreLien.getByRole("alert")).toContainText("Ce lien existe déjà.");
+  await expect(fenetreLien.getByLabel("Ou son n° groupe")).toHaveValue(numeroAutre);
+  await fenetreLien.getByRole("button", { name: "Annuler" }).click();
   // Retrait confirmé dans une petite fenêtre.
   await liens
     .getByRole("button", { name: /Retirer le lien avec/ })

@@ -7,6 +7,7 @@ import type { TacheStatut } from "@/generated/prisma/enums";
 import { Badge } from "@/components/ui/badge";
 import { BoutonEnvoi } from "@/components/ui/bouton-envoi";
 import { AnnulerTache, ChampsStatut } from "./actions-tache";
+import { MenuDetails } from "./menu-details";
 import {
   formaterDuree,
   LIBELLES_STATUT_TACHE,
@@ -105,7 +106,7 @@ export function TableauTaches({
             onDragLeave={() => setSurvolee((s) => (s === colonne.statut ? null : s))}
             onDrop={deposer(colonne.statut)}
             className={[
-              "flex min-h-48 flex-col gap-3 rounded-2xl bg-white/60 p-3 ring-1 transition-colors",
+              "flex min-h-48 min-w-0 flex-col gap-3 rounded-2xl bg-white/60 p-3 ring-1 transition-colors",
               acceptable ? "ring-dashed ring-(--module-taches)" : "ring-transparent",
               survolee === colonne.statut ? "bg-(--module-taches-teinte)" : "",
             ].join(" ")}
@@ -179,12 +180,23 @@ function Carte({
       className="bg-background space-y-2 rounded-xl p-3.5 text-sm shadow-[0_1px_3px_rgba(0,0,0,0.08)] ring-1 ring-black/5 transition-shadow hover:shadow-md"
     >
       <p className="flex items-start justify-between gap-2">
-        <Link href={`/taches/${carte.id}`} className="font-medium hover:underline">
+        <Link
+          href={`/taches/${carte.id}`}
+          className="min-w-0 font-medium [overflow-wrap:anywhere] hover:underline"
+        >
           {carte.titre}
         </Link>
-        {carte.priorite === "haute" ? <Badge variant="destructive">Haute</Badge> : null}
+        {carte.priorite === "haute" ? (
+          <Badge variant="destructive" className="shrink-0">
+            Haute
+          </Badge>
+        ) : null}
       </p>
-      {carte.client ? <p className="text-muted-foreground text-xs">{carte.client}</p> : null}
+      {carte.client ? (
+        <p className="text-muted-foreground truncate text-xs" title={carte.client}>
+          {carte.client}
+        </p>
+      ) : null}
       <p className="text-muted-foreground flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
         <span
           className={[
@@ -203,7 +215,9 @@ function Carte({
             {formaterDuree(carte.dureePrevueMinutes)}
           </span>
         ) : null}
-        <span>{carte.responsable}</span>
+        <span className="min-w-0 truncate" title={carte.responsable}>
+          {carte.responsable}
+        </span>
       </p>
       <MenuDeplacer carte={carte} retour={retour} action={action} />
     </article>
@@ -225,11 +239,16 @@ function MenuDeplacer({
     return null;
   }
   return (
-    <details className="text-xs">
-      <summary className="hover:bg-muted inline-flex cursor-pointer items-center rounded-full border px-3 py-1 font-medium select-none">
-        Déplacer vers
-        <span className="sr-only"> : {carte.titre}</span>
-      </summary>
+    <MenuDetails
+      className="text-xs"
+      classeResume="hover:bg-muted focus-visible:ring-ring/50 inline-flex cursor-pointer items-center rounded-full border px-3 py-1 font-medium outline-none select-none focus-visible:ring-3"
+      resume={
+        <>
+          Déplacer vers
+          <span className="sr-only"> : {carte.titre}</span>
+        </>
+      }
+    >
       <div className="mt-2 flex flex-wrap gap-1.5">
         {cibles
           .filter((statut) => statut !== "annulee")
@@ -246,6 +265,6 @@ function MenuDeplacer({
           <AnnulerTache tache={carte} retour={retour} action={action} />
         ) : null}
       </div>
-    </details>
+    </MenuDetails>
   );
 }

@@ -71,7 +71,7 @@ export function FenetreLien({
           </Button>
         </div>
         {recherche && trouves.length > 0 ? (
-          <fieldset className="space-y-2">
+          <fieldset className="max-h-72 space-y-2 overflow-y-auto">
             <legend className="mb-1 text-sm font-medium">Client à lier</legend>
             {trouves.map((c, i) => (
               <label
@@ -85,7 +85,7 @@ export function FenetreLien({
                   required
                   defaultChecked={trouves.length === 1 && i === 0}
                 />
-                <span>
+                <span className="min-w-0 break-words">
                   <span className="font-medium">{c.nom}</span>{" "}
                   <span className="text-muted-foreground font-mono text-xs">{c.numeroGroupe}</span>
                   {c.localite ? (
@@ -110,6 +110,8 @@ export function FenetreLien({
                 placeholder="Z-000123"
                 required
                 pattern="(Z-?|z-?)?[0-9]{1,6}"
+                title="N° groupe : Z-000123, Z123 ou simplement 123"
+                maxLength={8}
                 autoComplete="off"
               />
             </div>

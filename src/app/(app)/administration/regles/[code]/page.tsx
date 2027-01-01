@@ -93,8 +93,8 @@ export default async function PageRegle({ params, searchParams }: Props) {
         </p>
       ) : null}
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h1 id="titre" className="flex flex-wrap items-center gap-2 text-3xl">
+        <div className="min-w-0">
+          <h1 id="titre" className="flex flex-wrap items-center gap-2 text-3xl break-words">
             {regle.libelle}
             <PastilleEtat active={regle.active} />
           </h1>
@@ -194,7 +194,7 @@ export default async function PageRegle({ params, searchParams }: Props) {
         ) : (
           <ol className="divide-border divide-y" aria-label="Déclenchements de la règle">
             {declenchements.map((d) => (
-              <li key={d.id} className="py-2 text-sm">
+              <li key={d.id} className="py-2 text-sm break-words">
                 <p className="flex flex-wrap items-center gap-2">
                   <span className="text-muted-foreground font-mono text-xs">
                     {formaterDateHeure(d.createdAt)}

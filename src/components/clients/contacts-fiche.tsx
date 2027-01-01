@@ -65,7 +65,12 @@ export function ContactsFiche({
       </CardHeader>
       <CardContent className="space-y-4">
         {contacts.length === 0 ? (
-          <p className="text-muted-foreground text-sm">Aucun contact.</p>
+          <p className="text-muted-foreground text-sm">
+            Aucun contact pour ce client.
+            {peutGerer
+              ? " Ajoutez-en un ou liez un contact déjà connu avec les boutons ci-dessous."
+              : ""}
+          </p>
         ) : (
           <ul className="divide-border divide-y" aria-label="Contacts du client">
             {contacts.map((l) => {
@@ -74,7 +79,7 @@ export function ContactsFiche({
               return (
                 <li key={l.id} className="space-y-2 py-3 text-sm">
                   <div className="flex flex-wrap items-start justify-between gap-3">
-                    <div className="space-y-0.5">
+                    <div className="min-w-0 flex-1 space-y-0.5 break-words">
                       <p className="font-medium">
                         {nom}{" "}
                         {l.principal ? <Badge variant="secondary">Contact principal</Badge> : null}
@@ -85,7 +90,10 @@ export function ContactsFiche({
                       </p>
                       <p className="flex flex-wrap gap-x-3">
                         {c.email ? (
-                          <a href={`mailto:${c.email}`} className="hover:underline">
+                          <a
+                            href={`mailto:${c.email}`}
+                            className="[overflow-wrap:anywhere] hover:underline"
+                          >
                             {c.email}
                           </a>
                         ) : null}
@@ -108,7 +116,7 @@ export function ContactsFiche({
                       ) : null}
                     </div>
                     {peutGerer ? (
-                      <div className="flex flex-wrap items-center gap-1">
+                      <div className="flex shrink-0 flex-wrap items-center gap-1">
                         {l.principal ? null : (
                           <form action={actions.definirPrincipal}>
                             <input type="hidden" name="clientId" value={clientId} />
@@ -232,13 +240,13 @@ export function ContactsFiche({
                           prefixe="nouveau"
                           nom="telephone"
                           libelle="Téléphone"
-                          props={{ type: "tel", maxLength: 30 }}
+                          props={PROPS_TELEPHONE}
                         />
                         <Champ
                           prefixe="nouveau"
                           nom="mobile"
                           libelle="Mobile"
-                          props={{ type: "tel", maxLength: 30 }}
+                          props={PROPS_TELEPHONE}
                         />
                         <ChoixLangue prefixe="nouveau" />
                       </div>
@@ -297,7 +305,10 @@ export function ContactsFiche({
                       Aucun contact trouvé parmi ceux des clients que vous voyez.
                     </p>
                   ) : (
-                    <ul className="divide-border divide-y" aria-label="Contacts trouvés">
+                    <ul
+                      className="divide-border max-h-80 divide-y overflow-y-auto"
+                      aria-label="Contacts trouvés"
+                    >
                       {trouves.map((t) => (
                         <li key={t.id} className="py-2 text-sm">
                           <form
@@ -306,7 +317,7 @@ export function ContactsFiche({
                           >
                             <input type="hidden" name="clientId" value={clientId} />
                             <input type="hidden" name="contactId" value={t.id} />
-                            <span>
+                            <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">
                               <span className="font-medium">{nomContact(t)}</span>
                               {t.email ? (
                                 <span className="text-muted-foreground"> · {t.email}</span>
@@ -366,6 +377,15 @@ function LienContact({ prefixe }: { prefixe: string }) {
     </div>
   );
 }
+
+/** Même règle que le schéma serveur (`schemaChampsContact`). */
+const PROPS_TELEPHONE = {
+  type: "tel",
+  maxLength: 30,
+  pattern: "\\+?[0-9 \\(\\)\\.\\/\\-]{6,}",
+  title:
+    "Chiffres, espaces et + ( ) . / - seulement, 6 caractères au moins (ex. +41 21 555 12 34).",
+};
 
 type Valeurs = {
   nom: string;
@@ -428,8 +448,8 @@ function ChampsContact({ prefixe, valeurs }: { prefixe: string; valeurs?: Valeur
       <Champ {...v} nom="nom" libelle="Nom" props={{ required: true }} />
       <Champ {...v} nom="fonction" libelle="Fonction" />
       <Champ {...v} nom="email" libelle="E-mail" props={{ type: "email", maxLength: 200 }} />
-      <Champ {...v} nom="telephone" libelle="Téléphone" props={{ type: "tel", maxLength: 30 }} />
-      <Champ {...v} nom="mobile" libelle="Mobile" props={{ type: "tel", maxLength: 30 }} />
+      <Champ {...v} nom="telephone" libelle="Téléphone" props={PROPS_TELEPHONE} />
+      <Champ {...v} nom="mobile" libelle="Mobile" props={PROPS_TELEPHONE} />
       <ChoixLangue {...v} />
       <div className="md:col-span-2">
         <Champ {...v} nom="remarque" libelle="Remarque" props={{ maxLength: 500 }} />

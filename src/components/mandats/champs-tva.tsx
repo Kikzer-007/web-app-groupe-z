@@ -35,7 +35,8 @@ export function ChampsTva({ valeurs }: { valeurs: Valeurs }) {
     return () => formulaire.removeEventListener("reset", remettre);
   }, [initial]);
 
-  const detail = assujetti !== "non";
+  // Même règle que le serveur : le détail ne se remplit que pour un client assujetti.
+  const detail = assujetti === "oui";
   return (
     <fieldset className="border-border grid gap-4 rounded-lg border p-3 sm:grid-cols-2">
       <legend className="px-1 text-sm font-medium">TVA</legend>
@@ -55,8 +56,10 @@ export function ChampsTva({ valeurs }: { valeurs: Valeurs }) {
         </NativeSelect>
       </div>
       {detail ? null : (
-        <p className="text-muted-foreground self-end text-xs sm:pb-2">
-          Client non assujetti : le reste du volet TVA ne s&apos;applique pas.
+        <p id="tva-detail-aide" className="text-muted-foreground self-end text-xs sm:pb-2">
+          {assujetti === "non"
+            ? "Client non assujetti : le reste du volet TVA ne s'applique pas."
+            : "Choisissez « Oui » pour renseigner la méthode, les contre-prestations et la périodicité."}
         </p>
       )}
       <ChoixTva
@@ -106,6 +109,7 @@ function ChoixTva({
         defaultValue={valeur ?? ""}
         className="w-full"
         disabled={desactive}
+        aria-describedby={desactive ? "tva-detail-aide" : undefined}
       >
         <NativeSelectOption value="">—</NativeSelectOption>
         {Object.entries(libelles).map(([code, l]) => (

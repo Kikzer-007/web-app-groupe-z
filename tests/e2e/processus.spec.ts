@@ -69,7 +69,7 @@ test("la direction complète un modèle fictif puis le lance sur un mandat", asy
 
   await expect(page.getByRole("status")).toHaveText("Processus lancé : ses tâches sont créées.");
   const lances = page.getByRole("table", { name: "Processus du mandat" });
-  await expect(lances).toContainText(/\de? trimestre \d{4}/);
+  await expect(lances).toContainText(/\d(?:er|e)? trimestre \d{4}/);
   await expect(lances).toContainText("0 / 4");
   await expect(page.getByRole("table", { name: "Tâches du mandat" })).toContainText(
     "Établir le décompte TVA",

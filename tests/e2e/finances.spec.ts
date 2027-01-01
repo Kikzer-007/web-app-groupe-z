@@ -67,17 +67,12 @@ test("la direction tient le budget d'un mandat et le retrouve dans la liste", as
   await expect(edition.getByLabel("Honoraires prévus (CHF)")).toHaveValue("1250");
   await edition.getByLabel("Heures").fill("1,1");
   await edition.getByRole("button", { name: "Enregistrer la ligne" }).click();
-  await expect(page.getByRole("main").getByRole("alert")).toHaveText(
+  // Refus du serveur : la fenêtre reste ouverte, avec le message et la saisie.
+  await expect(edition.getByRole("alert")).toContainText(
     "Heures au quart d'heure, par exemple 40, 12,5 ou 12:30.",
   );
-  await lignes
-    .getByRole("row", { name: /Tout le mandat/ })
-    .getByRole("button", { name: "Modifier la ligne : Tout le mandat" })
-    .click();
-  await page
-    .getByRole("dialog", { name: /: Tout le mandat$/ })
-    .getByLabel("Heures")
-    .fill("10");
+  await expect(edition.getByLabel("Heures")).toHaveValue("1,1");
+  await edition.getByLabel("Heures").fill("10");
   await page
     .getByRole("dialog", { name: /: Tout le mandat$/ })
     .getByRole("button", { name: "Enregistrer la ligne" })

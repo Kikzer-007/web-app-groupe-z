@@ -69,6 +69,7 @@ export function FormModele({
           }
           className="w-full"
           disabled={Boolean(modele)}
+          title={modele ? "L'entité d'un modèle ne change plus après sa création." : undefined}
         >
           {ORDRE_ENTITES.filter((e) => entites.includes(e) || e === modele?.entite).map((e) => (
             <NativeSelectOption key={e} value={e}>
@@ -270,10 +271,15 @@ export function FormEtape({
           name="dureePrevue"
           inputMode="decimal"
           placeholder="ex. 1,5"
+          maxLength={20}
+          aria-describedby={`${p}-duree-aide`}
           defaultValue={
             etape?.dureePrevueMinutes ? String(dureeEnHeures(etape.dureePrevueMinutes)) : ""
           }
         />
+        <p id={`${p}-duree-aide`} className="text-muted-foreground text-xs">
+          Facultative, par quarts d&apos;heure : « 1,5 », « 1:30 » ou « 45 min ».
+        </p>
       </div>
       <div className="space-y-1.5 sm:col-span-2">
         <Label htmlFor={`${p}-prestation`}>Seulement si la prestation</Label>
@@ -331,9 +337,9 @@ export function FormEtape({
       {autres.length > 0 ? (
         <fieldset className="sm:col-span-6">
           <legend className="mb-1.5 text-sm font-medium">Commence après</legend>
-          <div className="flex flex-wrap gap-x-4 gap-y-2">
+          <div className="flex max-h-48 flex-wrap gap-x-4 gap-y-2 overflow-y-auto">
             {autres.map((a) => (
-              <div key={a.id} className="flex items-center gap-2">
+              <div key={a.id} className="flex min-w-0 items-center gap-2">
                 <Checkbox
                   id={`${p}-dep-${a.id}`}
                   name="dependDe"

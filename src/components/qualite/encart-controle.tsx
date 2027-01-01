@@ -36,6 +36,7 @@ export function EncartControle({
   traiter,
   controleurs = [],
   actions,
+  demandeDansBandeau = false,
 }: {
   tacheId: string;
   chemin: string;
@@ -50,6 +51,11 @@ export function EncartControle({
   /** Contrôleurs possibles (étape 5.6) : une aide, sans rien attribuer. */
   controleurs?: readonly Candidat[];
   actions: { enregistrer: Action; demander: Action; changer: Action; traiter: Action };
+  /**
+   * Le bandeau « Prochaine étape » de la page porte déjà « Demander le
+   * contrôle » : l'encart ne le répète pas.
+   */
+  demandeDansBandeau?: boolean;
 }) {
   if (!controle && !reglage) return null;
   const variante =
@@ -81,6 +87,7 @@ export function EncartControle({
         ) : null}
         {controle &&
         !close &&
+        !demandeDansBandeau &&
         estResponsable &&
         controle.etat !== "valide" &&
         controle.etat !== "demande" ? (

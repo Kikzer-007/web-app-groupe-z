@@ -67,8 +67,8 @@ export default async function PageRole({ params, searchParams }: Props) {
       <FilAdministration
         pages={[{ libelle: "Rôles", href: "/administration/roles" }, { libelle: role.libelle }]}
       />
-      <div>
-        <h1 id="titre" className="text-3xl">
+      <div className="min-w-0">
+        <h1 id="titre" className="text-3xl break-words">
           {role.libelle}
           {role.systeme ? (
             <Badge variant="outline" className="ml-3 align-middle">

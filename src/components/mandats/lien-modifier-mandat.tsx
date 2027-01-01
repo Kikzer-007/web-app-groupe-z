@@ -2,9 +2,8 @@
 
 import Link from "next/link";
 import type { ReactNode } from "react";
-
-/** Classe du bouton qui ouvre la fenêtre « Modifier le mandat » (même valeur dans ModifierMandat). */
-const CLASSE_DECLENCHEUR_MODIFIER = "declencheur-modifier-mandat";
+import { FENETRE_MODIFIER_MANDAT } from "@/components/mandats/fenetres-mandat";
+import { ouvrirFenetre } from "@/components/ui/fenetre";
 
 /**
  * Lien « Compléter » : si la fenêtre de modification est déjà dans la page
@@ -25,11 +24,7 @@ export function LienModifierMandat({
       href={`/mandats/${mandatId}?onglet=apercu&modifier=1`}
       className={className}
       onClick={(e) => {
-        const bouton = document.querySelector<HTMLButtonElement>(`.${CLASSE_DECLENCHEUR_MODIFIER}`);
-        if (bouton) {
-          e.preventDefault();
-          bouton.click();
-        }
+        if (ouvrirFenetre(FENETRE_MODIFIER_MANDAT)) e.preventDefault();
       }}
     >
       {children}

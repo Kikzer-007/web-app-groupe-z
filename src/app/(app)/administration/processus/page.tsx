@@ -61,7 +61,10 @@ export default async function PageModelesProcessus({ searchParams }: Props) {
         </CardHeader>
         <CardContent>
           {modeles.length === 0 ? (
-            <p className="text-muted-foreground text-sm">Aucun modèle pour l&apos;instant.</p>
+            <p className="text-muted-foreground text-sm">
+              Aucun modèle pour l&apos;instant : créez le premier avec le formulaire « Nouveau
+              modèle » ci-dessous.
+            </p>
           ) : (
             <Table>
               <TableHeader>
@@ -77,7 +80,7 @@ export default async function PageModelesProcessus({ searchParams }: Props) {
               <TableBody>
                 {modeles.map((m) => (
                   <TableRow key={m.id}>
-                    <TableCell>
+                    <TableCell className="min-w-56 whitespace-normal">
                       <Link
                         href={`/administration/processus/${m.id}`}
                         className="font-medium hover:underline"

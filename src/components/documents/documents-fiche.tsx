@@ -188,7 +188,10 @@ export function DocumentsFiche({
         </CardHeader>
         <CardContent>
           {documents.length === 0 ? (
-            <p className="text-muted-foreground text-sm">Aucun document visible.</p>
+            <p className="text-muted-foreground text-sm">
+              Aucun document visible.
+              {peutDeposer ? " « Déposer un document » ajoute un fichier à la fiche." : ""}
+            </p>
           ) : (
             <ul className="divide-border divide-y" aria-label="Documents">
               {documents.map((d) => (
@@ -196,11 +199,11 @@ export function DocumentsFiche({
                   key={d.id}
                   className="flex flex-wrap items-start justify-between gap-2 py-3 text-sm"
                 >
-                  <div className="space-y-1">
+                  <div className="min-w-0 flex-1 basis-64 space-y-1">
                     <p className="flex flex-wrap items-center gap-2">
                       <a
                         href={`/api/documents/${d.id}`}
-                        className="font-medium underline-offset-4 hover:underline"
+                        className="min-w-0 font-medium [overflow-wrap:anywhere] underline-offset-4 hover:underline"
                         download={d.nom}
                       >
                         {d.nom}
@@ -213,7 +216,7 @@ export function DocumentsFiche({
                         <Badge variant="secondary">{ENTITES_UI[d.entite.code].libelle}</Badge>
                       ) : null}
                     </p>
-                    <p className="text-muted-foreground text-xs">
+                    <p className="text-muted-foreground text-xs break-words">
                       {formaterTaille(d.taille)} · déposé le {formaterDateHeure(d.createdAt)} par{" "}
                       {nomCollaborateur(d.deposePar)}
                       {d.consentement
@@ -271,7 +274,7 @@ export function DocumentsFiche({
       {enApercu ? (
         <Card id="apercu">
           <CardHeader>
-            <CardTitle>Aperçu : {enApercu.nom}</CardTitle>
+            <CardTitle className="[overflow-wrap:anywhere]">Aperçu : {enApercu.nom}</CardTitle>
             <CardDescription>
               <Link href={lienOnglet} className="underline-offset-4 hover:underline">
                 Fermer l&apos;aperçu

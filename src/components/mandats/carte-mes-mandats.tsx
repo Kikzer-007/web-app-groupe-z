@@ -68,13 +68,15 @@ export function CarteMesMandats({ mandats }: { mandats: MesMandats }) {
                 key={m.id}
                 className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm"
               >
-                <span className="flex items-center gap-3">
-                  <Link href={`/mandats/${m.id}`} className="font-mono text-xs underline">
+                <span className="flex min-w-0 flex-1 items-center gap-3">
+                  <Link href={`/mandats/${m.id}`} className="shrink-0 font-mono text-xs underline">
                     {m.numero}
                   </Link>
-                  <span className="font-medium">{m.client.nom}</span>
+                  <span className="min-w-0 truncate font-medium" title={m.client.nom}>
+                    {m.client.nom}
+                  </span>
                   {m.membres[0] ? (
-                    <span className="text-muted-foreground text-xs">
+                    <span className="text-muted-foreground shrink-0 text-xs">
                       {LIBELLES_ROLE_MEMBRE[m.membres[0].role].toLowerCase()}
                     </span>
                   ) : null}
@@ -86,6 +88,15 @@ export function CarteMesMandats({ mandats }: { mandats: MesMandats }) {
             ))}
           </ul>
         )}
+        {aSurveiller.length > 8 ? (
+          <p className="text-muted-foreground text-sm">
+            Et {aSurveiller.length - 8} autre{aSurveiller.length - 8 > 1 ? "s" : ""} :{" "}
+            <Link href="/mandats" className="underline">
+              voir le portefeuille
+            </Link>
+            .
+          </p>
+        ) : null}
       </CardContent>
     </Card>
   );

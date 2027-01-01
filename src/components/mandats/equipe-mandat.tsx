@@ -204,7 +204,12 @@ export function EquipeMandat({
       </CardHeader>
       <CardContent>
         {mandat.membres.length === 0 ? (
-          <p className="text-muted-foreground text-sm">Aucun membre.</p>
+          <p className="text-muted-foreground text-sm">
+            Aucun membre dans l&apos;équipe.
+            {gerer
+              ? " Commencez par « Désigner le responsable » : il pilote le mandat et peut l'activer."
+              : null}
+          </p>
         ) : (
           <Table aria-label="Équipe du mandat">
             <TableHeader>
@@ -224,8 +229,11 @@ export function EquipeMandat({
                 const nom = nomCollaborateur(m.utilisateur);
                 return (
                   <TableRow key={m.id}>
-                    <TableCell>
-                      <Link href={`/collaborateurs/${m.utilisateurId}`} className="hover:underline">
+                    <TableCell className="whitespace-normal">
+                      <Link
+                        href={`/collaborateurs/${m.utilisateurId}`}
+                        className="[overflow-wrap:anywhere] hover:underline"
+                      >
                         {nom}
                       </Link>
                       {m.utilisateur.actif ? null : (

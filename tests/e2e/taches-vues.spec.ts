@@ -74,6 +74,6 @@ test("un courtier passe d'une vue à l'autre ; la vue est mémorisée et l'expor
   await expect(page.getByRole("list", { name: "Tâches sélectionnées" })).toContainText(
     "Carte du tableau (e2e 2.2)",
   );
-  await page.getByRole("link", { name: "Réinitialiser" }).click();
+  await page.getByRole("link", { name: "Réinitialiser", exact: true }).click();
   await expect(page.getByRole("list", { name: "Mes tâches à faire" })).toBeVisible();
 });

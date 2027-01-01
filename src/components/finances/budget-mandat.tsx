@@ -20,6 +20,10 @@ import type { BudgetMandat as Budget } from "@/lib/finances/service";
 const chf = (v: { toString(): string } | number | null | undefined) =>
   v === null || v === undefined ? "—" : formaterMontant(Number(v.toString()), { devise: true });
 
+/** Mêmes formes que `lireHeures` et `lireMontant` (le serveur reste juge). */
+const MOTIF_HEURES = "[0-9'’ ]{1,7}([.,][0-9]{1,2}|:[0-5][0-9])? ?[hH]?";
+const MOTIF_MONTANT = "(CHF|chf)? ?[0-9'’ ]{1,16}([.,][0-9]{1,2})?";
+
 const AIDE_MONTANT: Record<ModeFacturation, string> = {
   forfait: "Mandat au forfait : les honoraires prévus sont le forfait de l'année.",
   temps_passe:
@@ -216,6 +220,8 @@ function ChampsLigne({ prefixe, ligne }: { prefixe: string; ligne?: Ligne }) {
             id={id("heures")}
             name="heures"
             inputMode="decimal"
+            pattern={MOTIF_HEURES}
+            title="Heures au quart d'heure, par exemple 40, 12,5 ou 12:30."
             placeholder="ex. 40"
             defaultValue={ligne ? heuresEnTexte(ligne.minutes) : undefined}
           />
@@ -226,6 +232,8 @@ function ChampsLigne({ prefixe, ligne }: { prefixe: string; ligne?: Ligne }) {
             id={id("montant")}
             name="montant"
             inputMode="decimal"
+            pattern={MOTIF_MONTANT}
+            title="Honoraires prévus en CHF, par exemple 6000 ou 6'000.50."
             placeholder="ex. 6000"
             defaultValue={ligne?.montant?.toString() ?? undefined}
           />
@@ -236,6 +244,8 @@ function ChampsLigne({ prefixe, ligne }: { prefixe: string; ligne?: Ligne }) {
             id={id("tarif")}
             name="tarifHoraire"
             inputMode="decimal"
+            pattern={MOTIF_MONTANT}
+            title="Tarif horaire en CHF, par exemple 150 ou 162.50."
             aria-describedby={id("aide-tarif")}
             defaultValue={ligne?.tarifHoraire?.toString() ?? undefined}
             placeholder={
@@ -275,109 +285,117 @@ function TableauLignes({
   peutGerer: boolean;
 }) {
   return (
-    <table className="w-full">
-      <caption className="sr-only">Lignes du budget {annee}</caption>
-      <thead>
-        <tr className="text-muted-foreground text-left text-xs">
-          <th scope="col" className="py-1.5 font-medium">
-            Prestation
-          </th>
-          <th scope="col" className="py-1.5 text-right font-medium">
-            Heures
-          </th>
-          <th scope="col" className="py-1.5 text-right font-medium">
-            Honoraires prévus
-          </th>
-          <th scope="col" className="py-1.5 text-right font-medium">
-            Tarif horaire
-          </th>
-          <th scope="col" className="py-1.5 pl-4 font-medium">
-            Remarque
-          </th>
-          {peutGerer ? (
+    <div className="overflow-x-auto">
+      <table className="w-full min-w-[36rem]">
+        <caption className="sr-only">Lignes du budget {annee}</caption>
+        <thead>
+          <tr className="text-muted-foreground text-left text-xs">
             <th scope="col" className="py-1.5 font-medium">
-              <span className="sr-only">Actions</span>
+              Prestation
             </th>
-          ) : null}
-        </tr>
-      </thead>
-      <tbody>
-        {lignes.map((l) => {
-          const tarif = tarifRetenu(l, l.prestation);
-          const libelle = libelleLigne(l);
-          return (
-            <tr key={l.id} className="border-t align-top">
-              <th scope="row" className="py-1.5 text-left font-normal">
-                {libelle}
-                {peutGerer && l.modifiePar ? (
-                  <span className="text-muted-foreground block text-xs">
-                    Modifiée par {l.modifiePar.prenom} {l.modifiePar.nom}
-                  </span>
-                ) : null}
+            <th scope="col" className="py-1.5 text-right font-medium">
+              Heures
+            </th>
+            <th scope="col" className="py-1.5 text-right font-medium">
+              Honoraires prévus
+            </th>
+            <th scope="col" className="py-1.5 text-right font-medium">
+              Tarif horaire
+            </th>
+            <th scope="col" className="py-1.5 pl-4 font-medium">
+              Remarque
+            </th>
+            {peutGerer ? (
+              <th scope="col" className="py-1.5 font-medium">
+                <span className="sr-only">Actions</span>
               </th>
-              <td className="py-1.5 text-right tabular-nums">
-                {l.minutes === null ? "—" : `${heuresEnTexte(l.minutes)} h`}
-              </td>
-              <td className="py-1.5 text-right tabular-nums">{chf(l.montant)}</td>
-              <td className="py-1.5 text-right tabular-nums">
-                {tarif === null ? "—" : chf(tarif)}
-                {l.tarifHoraire === null && tarif !== null ? (
-                  <span className="text-muted-foreground block text-xs">de la prestation</span>
-                ) : null}
-              </td>
-              <td className="text-muted-foreground py-1.5 pl-4">{l.remarque ?? ""}</td>
-              {peutGerer ? (
-                <td className="py-1 pl-2">
-                  <div className="flex justify-end gap-1">
-                    <Fenetre
-                      declencheur={{
-                        libelle: `Modifier la ligne : ${libelle}`,
-                        icone: <Pencil aria-hidden="true" />,
-                        variante: "ghost",
-                        iconeSeule: true,
-                      }}
-                      titre={`Budget ${annee} : ${libelle}`}
-                      action={enregistrerLigneBudgetAction}
-                      cache={
-                        <>
-                          <input type="hidden" name="id" value={l.id} />
-                          <input type="hidden" name="mandatId" value={mandatId} />
-                          <input type="hidden" name="annee" value={annee} />
-                          <input type="hidden" name="prestationId" value={l.prestation?.id ?? ""} />
-                        </>
-                      }
-                      libelleValider="Enregistrer la ligne"
-                      libelleEnCours="Enregistrement…"
-                    >
-                      <ChampsLigne prefixe={`budget-${l.id}`} ligne={l} />
-                    </Fenetre>
-                    <Confirmation
-                      declencheur={{
-                        libelle: `Supprimer la ligne : ${libelle}`,
-                        icone: <Trash2 aria-hidden="true" />,
-                        variante: "ghost",
-                        iconeSeule: true,
-                      }}
-                      titre="Supprimer cette ligne du budget ?"
-                      message={`La ligne « ${libelle} » du budget ${annee} (heures et honoraires prévus) sera supprimée. Les heures saisies et les honoraires facturés ne changent pas.`}
-                      action={supprimerLigneBudgetAction}
-                      cache={
-                        <>
-                          <input type="hidden" name="id" value={l.id} />
-                          <input type="hidden" name="mandatId" value={mandatId} />
-                          <input type="hidden" name="annee" value={annee} />
-                        </>
-                      }
-                      libelleConfirmer="Supprimer la ligne"
-                      libelleEnCours="Suppression…"
-                    />
-                  </div>
+            ) : null}
+          </tr>
+        </thead>
+        <tbody>
+          {lignes.map((l) => {
+            const tarif = tarifRetenu(l, l.prestation);
+            const libelle = libelleLigne(l);
+            return (
+              <tr key={l.id} className="border-t align-top">
+                <th scope="row" className="py-1.5 text-left font-normal [overflow-wrap:anywhere]">
+                  {libelle}
+                  {peutGerer && l.modifiePar ? (
+                    <span className="text-muted-foreground block text-xs">
+                      Modifiée par {l.modifiePar.prenom} {l.modifiePar.nom}
+                    </span>
+                  ) : null}
+                </th>
+                <td className="py-1.5 text-right tabular-nums">
+                  {l.minutes === null ? "—" : `${heuresEnTexte(l.minutes)} h`}
                 </td>
-              ) : null}
-            </tr>
-          );
-        })}
-      </tbody>
-    </table>
+                <td className="py-1.5 text-right tabular-nums">{chf(l.montant)}</td>
+                <td className="py-1.5 text-right tabular-nums">
+                  {tarif === null ? "—" : chf(tarif)}
+                  {l.tarifHoraire === null && tarif !== null ? (
+                    <span className="text-muted-foreground block text-xs">de la prestation</span>
+                  ) : null}
+                </td>
+                <td className="text-muted-foreground max-w-xs py-1.5 pl-4 [overflow-wrap:anywhere]">
+                  {l.remarque ?? "—"}
+                </td>
+                {peutGerer ? (
+                  <td className="py-1 pl-2">
+                    <div className="flex justify-end gap-1">
+                      <Fenetre
+                        declencheur={{
+                          libelle: `Modifier la ligne : ${libelle}`,
+                          icone: <Pencil aria-hidden="true" />,
+                          variante: "ghost",
+                          iconeSeule: true,
+                        }}
+                        titre={`Budget ${annee} : ${libelle}`}
+                        action={enregistrerLigneBudgetAction}
+                        cache={
+                          <>
+                            <input type="hidden" name="id" value={l.id} />
+                            <input type="hidden" name="mandatId" value={mandatId} />
+                            <input type="hidden" name="annee" value={annee} />
+                            <input
+                              type="hidden"
+                              name="prestationId"
+                              value={l.prestation?.id ?? ""}
+                            />
+                          </>
+                        }
+                        libelleValider="Enregistrer la ligne"
+                        libelleEnCours="Enregistrement…"
+                      >
+                        <ChampsLigne prefixe={`budget-${l.id}`} ligne={l} />
+                      </Fenetre>
+                      <Confirmation
+                        declencheur={{
+                          libelle: `Supprimer la ligne : ${libelle}`,
+                          icone: <Trash2 aria-hidden="true" />,
+                          variante: "ghost",
+                          iconeSeule: true,
+                        }}
+                        titre="Supprimer cette ligne du budget ?"
+                        message={`La ligne « ${libelle} » du budget ${annee} (heures et honoraires prévus) sera supprimée. Les heures saisies et les honoraires facturés ne changent pas.`}
+                        action={supprimerLigneBudgetAction}
+                        cache={
+                          <>
+                            <input type="hidden" name="id" value={l.id} />
+                            <input type="hidden" name="mandatId" value={mandatId} />
+                            <input type="hidden" name="annee" value={annee} />
+                          </>
+                        }
+                        libelleConfirmer="Supprimer la ligne"
+                        libelleEnCours="Suppression…"
+                      />
+                    </div>
+                  </td>
+                ) : null}
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
   );
 }

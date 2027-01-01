@@ -219,6 +219,7 @@ export default async function PageHonoraires({ searchParams }: Props) {
                           annee={filtres.annee}
                           retour="liste"
                           libelle={`Statut de la facture du ${nom}`}
+                          nom={nom}
                         />
                       ) : null}
                     </td>

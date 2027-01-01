@@ -65,8 +65,15 @@ export function FormulaireActivite({
         </div>
         <div className="space-y-1">
           <Label htmlFor="activite-date">Date et heure</Label>
-          <Input id="activite-date" name="date" type="datetime-local" />
-          <p className="text-muted-foreground text-xs">Vide : maintenant.</p>
+          <Input
+            id="activite-date"
+            name="date"
+            type="datetime-local"
+            aria-describedby="activite-date-aide"
+          />
+          <p id="activite-date-aide" className="text-muted-foreground text-xs">
+            Vide : maintenant.
+          </p>
         </div>
         <div className="space-y-1 md:col-span-2">
           <Label htmlFor="activite-contenu">Contenu</Label>

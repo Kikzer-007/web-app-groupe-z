@@ -6,7 +6,7 @@ import {
 } from "@/app/(app)/finances/honoraires/actions";
 import { Badge } from "@/components/ui/badge";
 import { BoutonEnvoi } from "@/components/ui/bouton-envoi";
-import { Button, buttonVariants } from "@/components/ui/button";
+import { buttonVariants } from "@/components/ui/button";
 import { Confirmation } from "@/components/ui/confirmation";
 import { Fenetre } from "@/components/ui/fenetre";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -201,7 +201,10 @@ export function ChampsHonoraire({
   );
 }
 
-/** Boutons de statut : encaissé, annulé, ou retour à facturé. */
+/**
+ * Boutons de statut : encaissé, annulé, ou retour à facturé. L'annulation
+ * passe par une confirmation (elle sort la facture des totaux).
+ */
 export function BoutonsStatut({
   id,
   statut,
@@ -209,6 +212,7 @@ export function BoutonsStatut({
   retour,
   mandatId,
   libelle,
+  nom,
 }: {
   id: string;
   statut: StatutHonoraire;
@@ -216,34 +220,54 @@ export function BoutonsStatut({
   retour: "liste" | "mandat";
   mandatId?: string;
   libelle: string;
+  /** Désignation de la facture (« mandat 2026-014 »), pour la confirmation. */
+  nom?: string;
 }) {
-  const cibles: { statut: StatutHonoraire; texte: string }[] =
-    statut === "facture"
-      ? [
-          { statut: "encaisse", texte: "Encaissé" },
-          { statut: "annule", texte: "Annuler" },
-        ]
-      : [{ statut: "facture", texte: "Rétablir" }];
-  return (
-    <form action={changerStatutHonoraireAction} className="flex gap-1" aria-label={libelle}>
+  const cache = (cible: StatutHonoraire) => (
+    <>
       <input type="hidden" name="id" value={id} />
       <input type="hidden" name="annee" value={annee} />
       <input type="hidden" name="retour" value={retour} />
       {mandatId ? <input type="hidden" name="mandatId" value={mandatId} /> : null}
-      {cibles.map((c) => (
-        <Button
-          key={c.statut}
-          type="submit"
-          name="statut"
-          value={c.statut}
-          size="sm"
-          variant={c.statut === "annule" ? "ghost" : "outline"}
-          className={c.statut === "annule" ? "text-danger" : undefined}
-        >
-          {c.texte}
-        </Button>
-      ))}
-    </form>
+      <input type="hidden" name="statut" value={cible} />
+    </>
+  );
+  const facture = nom ? `la facture du ${nom}` : "la facture";
+  return (
+    <div className="flex flex-wrap items-center gap-1" role="group" aria-label={libelle}>
+      {statut === "facture" ? (
+        <>
+          <form action={changerStatutHonoraireAction}>
+            {cache("encaisse")}
+            <BoutonEnvoi size="sm" variant="outline">
+              Encaissé<span className="sr-only"> : {facture}</span>
+            </BoutonEnvoi>
+          </form>
+          <Confirmation
+            declencheur={{
+              libelle: "Annuler la facture…",
+              libelleAccessible: nom ? `Annuler la facture du ${nom}…` : undefined,
+              variante: "ghost",
+              taille: "sm",
+              className: "text-danger",
+            }}
+            titre={`Annuler ${facture} ?`}
+            message="Elle reste visible, barrée, et sort des totaux. Vous pourrez la rétablir."
+            action={changerStatutHonoraireAction}
+            cache={cache("annule")}
+            libelleConfirmer="Annuler la facture"
+            libelleEnCours="Annulation…"
+          />
+        </>
+      ) : (
+        <form action={changerStatutHonoraireAction}>
+          {cache("facture")}
+          <BoutonEnvoi size="sm" variant="outline">
+            Rétablir<span className="sr-only"> : {facture}</span>
+          </BoutonEnvoi>
+        </form>
+      )}
+    </div>
   );
 }
 

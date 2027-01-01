@@ -476,6 +476,8 @@ export default async function PageTache({ params, searchParams }: Props) {
             clientLibelle={
               tache.client ? `${tache.client.nom} (${tache.client.numeroGroupe})` : undefined
             }
+            mandatId={tache.mandat?.id}
+            mandatLibelle={tache.mandat?.numero}
             entites={utilisateur.entites}
             entiteParDefaut={
               tache.entite && utilisateur.entites.includes(tache.entite.code)
@@ -675,6 +677,7 @@ export default async function PageTache({ params, searchParams }: Props) {
             close={close}
             reglage={qualite.reglage}
             traiter={traiter}
+            demandeDansBandeau={Boolean(etapeControle?.demander)}
             actions={{
               traiter: traiterAnomalieAction,
               enregistrer: enregistrerControleAction,

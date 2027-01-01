@@ -2,7 +2,8 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { FilAdministration, lireRetours, Retours } from "@/components/administration/retours";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { Trash2 } from "lucide-react";
+import { Confirmation } from "@/components/ui/confirmation";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { ENTITES_UI } from "@/lib/auth/libelles";
 import { exiger } from "@/lib/authz";
@@ -66,8 +67,8 @@ export default async function PageModeleProcessus({ params, searchParams }: Prop
           { libelle: modele.libelle },
         ]}
       />
-      <div>
-        <h1 id="titre" className="text-3xl">
+      <div className="min-w-0">
+        <h1 id="titre" className="text-3xl break-words">
           {modele.libelle}
         </h1>
         <p className="text-muted-foreground mt-1 flex flex-wrap items-center gap-2 text-sm">
@@ -103,7 +104,7 @@ export default async function PageModeleProcessus({ params, searchParams }: Prop
                 return (
                   <li key={e.id} className="border-border border-b py-3 last:border-b-0">
                     <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-                      <span className="font-medium">
+                      <span className="min-w-0 font-medium break-words">
                         {e.ordre}. {e.titre}
                       </span>
                       <span className="text-muted-foreground text-sm">
@@ -143,13 +144,30 @@ export default async function PageModeleProcessus({ params, searchParams }: Prop
                           ordreSuivant={ordreSuivant}
                           checklists={checklists ?? undefined}
                         />
-                        <form action={supprimerEtapeAction}>
-                          <input type="hidden" name="modeleId" value={modele.id} />
-                          <input type="hidden" name="etapeId" value={e.id} />
-                          <Button type="submit" size="sm" variant="outline">
-                            Supprimer l&apos;étape
-                          </Button>
-                        </form>
+                        <Confirmation
+                          declencheur={{
+                            libelle: "Supprimer l'étape",
+                            icone: <Trash2 aria-hidden="true" />,
+                            variante: "outline",
+                            taille: "sm",
+                          }}
+                          titre="Supprimer l'étape ?"
+                          message={
+                            <p>
+                              L&apos;étape « {e.titre} » sera retirée du modèle pour les prochains
+                              lancements ; les tâches déjà créées ne bougent pas.
+                            </p>
+                          }
+                          action={supprimerEtapeAction}
+                          cache={
+                            <>
+                              <input type="hidden" name="modeleId" value={modele.id} />
+                              <input type="hidden" name="etapeId" value={e.id} />
+                            </>
+                          }
+                          libelleConfirmer="Supprimer l'étape"
+                          libelleEnCours="Suppression…"
+                        />
                       </div>
                     </details>
                   </li>

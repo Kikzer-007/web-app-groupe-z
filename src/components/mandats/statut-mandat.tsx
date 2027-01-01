@@ -6,6 +6,7 @@ import type { Declencheur } from "@/components/ui/fenetre";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import type { StatutMandat } from "@/generated/prisma/enums";
+import { formaterDate } from "@/lib/format";
 import { LIBELLES_ACTION_STATUT, motifRequis } from "@/lib/mandats/regles";
 import type { FicheMandat } from "@/lib/mandats/service";
 
@@ -123,7 +124,20 @@ export function ChangerStatut({
       ) : statut === "termine" ? (
         <div className="space-y-1.5">
           <Label htmlFor={`fin-${id}`}>Fin du mandat</Label>
-          <Input id={`fin-${id}`} name="fin" type="date" required defaultValue={aujourdhui} />
+          <Input
+            id={`fin-${id}`}
+            name="fin"
+            type="date"
+            required
+            min={jour(mandat.debut) || undefined}
+            defaultValue={aujourdhui}
+            aria-describedby={mandat.debut ? `fin-${id}-aide` : undefined}
+          />
+          {mandat.debut ? (
+            <p id={`fin-${id}-aide`} className="text-muted-foreground text-xs">
+              Au plus tôt le jour du début ({formaterDate(mandat.debut)}).
+            </p>
+          ) : null}
         </div>
       ) : null}
     </Confirmation>

@@ -47,7 +47,9 @@ test("la fiduciaire dépose un document salaire ; courtier, direction et adminis
     buffer: Buffer.from("MZ\u0090\u0000programme", "latin1"),
   });
   await formulaire.getByRole("button", { name: "Déposer le document" }).click();
-  await expect(page.locator("p[role='alert']")).toContainText("Type de fichier refusé");
+  // Refus du serveur : le message s'affiche dans la fenêtre, restée ouverte.
+  await expect(formulaire.getByRole("alert")).toContainText("Type de fichier refusé");
+  await formulaire.getByRole("button", { name: "Annuler" }).click();
 
   // Dépôt d'un PDF salaire, visible de la fiduciaire seulement.
   await page.getByRole("button", { name: "Déposer un document" }).click();

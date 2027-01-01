@@ -95,8 +95,9 @@ test("une saisie invalide est refusée avec le champ en cause", async ({ page })
   await fenetre.getByLabel("Valeur (CHF)").fill("0");
   await fenetre.getByLabel("Date d'acquisition").fill("2026-11-01");
   await fenetre.getByRole("button", { name: "Signaler l'événement" }).click();
-  // Le premier `alert` de la page est l'annonceur de route de Next : on cible le message.
-  await expect(page.getByRole("alert").filter({ hasText: "valeur" })).toBeVisible();
+  // Refus du serveur : la fenêtre reste ouverte, avec le message et la saisie.
+  await expect(fenetre.getByRole("alert")).toContainText("valeur");
+  await expect(fenetre.getByLabel("Libellé de l'actif")).toHaveValue("Machine (e2e)");
 });
 
 test("la direction règle un seuil, désactive puis réactive une règle, exporte les déclenchements", async ({

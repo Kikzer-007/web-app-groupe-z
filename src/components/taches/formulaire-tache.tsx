@@ -20,12 +20,15 @@ export type ClientPropose = { numeroGroupe: string; nom: string };
  * est fixé ; sinon le client se choisit par son nom dans une liste (ou par
  * son numéro groupe). L'entité ne peut être qu'une des entités de
  * l'utilisateur (vide : groupe) ; par défaut la sienne s'il n'en a qu'une.
+ * « Créer une suite » (TAC-02) transmet aussi le mandat de la tâche d'origine.
  */
 export function FormulaireTache({
   action,
   retour,
   clientId,
   clientLibelle,
+  mandatId,
+  mandatLibelle,
   clients = [],
   entites,
   entiteParDefaut,
@@ -41,6 +44,10 @@ export function FormulaireTache({
   clientId?: string;
   /** « Nom (Z-000123) » du client fixé, affiché dans la fenêtre. */
   clientLibelle?: string;
+  /** Mandat de la tâche d'origine (« Créer une suite ») : la suite y reste rattachée. */
+  mandatId?: string;
+  /** Numéro du mandat fixé (M-000123), affiché dans la fenêtre. */
+  mandatLibelle?: string;
   /** Clients proposés à la saisie (les miens, les derniers consultés). */
   clients?: readonly ClientPropose[];
   entites: readonly EntiteCode[];
@@ -72,6 +79,12 @@ export function FormulaireTache({
         <p className="text-sm">
           <span className="text-muted-foreground">Client : </span>
           {clientLibelle ?? "le client de la fiche"}
+          {mandatId ? (
+            <>
+              <span className="text-muted-foreground"> · Mandat : </span>
+              {mandatLibelle ?? "celui de la tâche"}
+            </>
+          ) : null}
         </p>
       ) : (
         <div className="space-y-1.5">
@@ -164,7 +177,11 @@ export function FormulaireTache({
               placeholder="ex. 1,5"
               pattern="\s*[0-9]+([.,:][0-9]+)?\s*(h|min)?\s*([0-9]+\s*(min)?)?\s*"
               title="Une durée en heures, au quart d'heure : 0,25, 1,5 ou 1:30."
+              aria-describedby={id("duree-aide")}
             />
+            <p id={id("duree-aide")} className="text-muted-foreground text-xs">
+              Au quart d&apos;heure : 0,25, 1,5 ou 1:30.
+            </p>
           </div>
           <div className="space-y-1.5 sm:col-span-2">
             <Label htmlFor={id("description")}>Description</Label>
@@ -186,6 +203,7 @@ export function FormulaireTache({
         <>
           <input type="hidden" name="retour" value={retour} />
           {clientId ? <input type="hidden" name="clientId" value={clientId} /> : null}
+          {mandatId ? <input type="hidden" name="mandatId" value={mandatId} /> : null}
         </>
       }
       libelleValider="Créer la tâche"

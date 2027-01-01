@@ -267,6 +267,8 @@ export const schemaTache = z.object({
       .transform((v) => `Z-${v.replace(/^z-?/i, "").padStart(6, "0")}`)
       .optional(),
   ),
+  /** « Créer une suite » (TAC-02) : le mandat de la tâche d'origine. */
+  mandatId: z.preprocess(vide, z.uuid().optional()),
   entite: z.preprocess(vide, z.enum(ENTITES).optional()),
   titre: z.string().trim().min(1, "Titre obligatoire").max(200, "Titre : 200 caractères au plus"),
   description: z.preprocess(vide, z.string().trim().max(5000).optional()),

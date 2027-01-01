@@ -41,7 +41,7 @@ export function ChoixRoles({ roles }: { roles: readonly RoleProposable[] }) {
     );
   }
   return (
-    <fieldset ref={groupe} onChange={verifier} className="space-y-3">
+    <fieldset ref={groupe} onChange={verifier} className="max-h-72 space-y-3 overflow-y-auto pr-1">
       <legend className="sr-only">Rôles</legend>
       {roles.map((r) => (
         <div key={r.code} className="flex items-start gap-3">
@@ -53,7 +53,7 @@ export function ChoixRoles({ roles }: { roles: readonly RoleProposable[] }) {
             aria-describedby={r.description ? `nouveau-role-${r.code}-desc` : undefined}
             className="accent-primary mt-0.5 size-4 shrink-0"
           />
-          <div className="space-y-0.5">
+          <div className="min-w-0 space-y-0.5 break-words">
             <label htmlFor={`nouveau-role-${r.code}`} className="text-sm font-medium">
               {r.libelle}
             </label>

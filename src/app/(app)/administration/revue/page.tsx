@@ -71,7 +71,9 @@ export default async function PageRevue() {
         <Badge variant={dormants.length > 0 ? "destructive" : "secondary"}>{dormants.length}</Badge>
       </h2>
       {dormants.length === 0 ? (
-        <p className="text-muted-foreground text-sm">Aucun.</p>
+        <p className="text-muted-foreground text-sm">
+          Aucun compte actif sans connexion depuis {JOURS} jours.
+        </p>
       ) : (
         <Table aria-label={`Comptes actifs sans connexion depuis ${JOURS} jours`}>
           <TableHeader>

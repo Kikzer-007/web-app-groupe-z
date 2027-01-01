@@ -48,13 +48,16 @@ export function HistoriqueFiche({
           {formulaireActivite}
         </div>
         {historique.activites.length === 0 ? (
-          <p className="text-muted-foreground mt-2 text-sm">Aucune activité visible.</p>
+          <p className="text-muted-foreground mt-2 text-sm">
+            Aucune activité visible.
+            {formulaireActivite ? " « Noter une activité » garde la trace d'un échange." : ""}
+          </p>
         ) : (
           <ol className="mt-3 space-y-3" aria-label="Activités">
             {historique.activites.map((a) => (
               <li
                 key={a.id}
-                className={`border-l-4 pl-3 ${a.entite ? ENTITES_UI[a.entite.code].couleurBordure : "border-border"}`}
+                className={`min-w-0 border-l-4 pl-3 break-words ${a.entite ? ENTITES_UI[a.entite.code].couleurBordure : "border-border"}`}
               >
                 <p className="text-sm">
                   <Badge variant="outline" className="mr-2">

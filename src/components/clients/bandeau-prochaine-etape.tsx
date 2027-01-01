@@ -20,7 +20,7 @@ export function BandeauProchaineEtape({ etape }: { etape: ProchaineEtape }) {
       >
         <Lightbulb className="size-5" />
       </span>
-      <div className="min-w-0 flex-1">
+      <div className="min-w-0 flex-1 break-words">
         <p className="font-heading text-base font-semibold">
           <span className="text-foreground/80 font-sans text-sm font-normal">
             Prochaine étape :{" "}

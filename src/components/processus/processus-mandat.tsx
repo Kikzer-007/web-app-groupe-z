@@ -88,7 +88,12 @@ export function ProcessusMandat({
       </CardHeader>
       <CardContent className="space-y-6">
         {processus.length === 0 ? (
-          <p className="text-muted-foreground text-sm">Aucun processus lancé sur ce mandat.</p>
+          <p className="text-muted-foreground text-sm">
+            Aucun processus lancé sur ce mandat.
+            {peutLancer
+              ? " « Lancer un processus » crée les tâches d'un modèle pour une période."
+              : null}
+          </p>
         ) : (
           <Table aria-label="Processus du mandat" className="[&_td]:whitespace-normal">
             <TableHeader>
@@ -105,7 +110,7 @@ export function ProcessusMandat({
             <TableBody>
               {processus.map((p) => (
                 <TableRow key={p.id}>
-                  <TableCell>
+                  <TableCell className="[overflow-wrap:anywhere]">
                     <Link
                       href={`/taches?vue=liste&portee=toutes&processus=${p.id}`}
                       className="underline"
@@ -191,13 +196,13 @@ export function ProcessusMandat({
                 className="flex flex-wrap items-end gap-3"
               >
                 <input type="hidden" name="onglet" value="suivi" />
-                <div className="space-y-1.5">
+                <div className="min-w-0 space-y-1.5">
                   <Label htmlFor="lancer-modele">Modèle</Label>
                   <NativeSelect
                     id="lancer-modele"
                     name="lancer"
                     defaultValue={choix?.id ?? ""}
-                    className="min-w-64"
+                    className="max-w-full min-w-64"
                     required
                   >
                     <NativeSelectOption value="" disabled>
@@ -211,7 +216,7 @@ export function ProcessusMandat({
                   </NativeSelect>
                 </div>
                 {choix ? (
-                  <div className="space-y-1.5">
+                  <div className="min-w-0 space-y-1.5">
                     <Label htmlFor="lancer-periode">Période</Label>
                     <NativeSelect
                       id="lancer-periode"
@@ -257,7 +262,7 @@ export function ProcessusMandat({
                   <TableBody>
                     {apercu.taches.map((t) => (
                       <TableRow key={t.etapeId}>
-                        <TableCell>
+                        <TableCell className="[overflow-wrap:anywhere]">
                           {t.ordre}. {t.titre}
                           {t.dureePrevueMinutes ? (
                             <span className="text-muted-foreground block text-xs">

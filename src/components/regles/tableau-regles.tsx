@@ -21,6 +21,13 @@ import type { RegleChargee } from "@/lib/regles/service";
  * pour que le tableau tienne dans la largeur.
  */
 export function TableauRegles({ regles }: { regles: readonly RegleChargee[] }) {
+  if (regles.length === 0) {
+    return (
+      <p className="text-muted-foreground text-sm">
+        Aucune règle d&apos;automatisation n&apos;est encore définie.
+      </p>
+    );
+  }
   return (
     <Table>
       <TableCaption className="sr-only">Règles d&apos;automatisation</TableCaption>
@@ -37,7 +44,7 @@ export function TableauRegles({ regles }: { regles: readonly RegleChargee[] }) {
       <TableBody>
         {regles.map((r) => (
           <TableRow key={r.id}>
-            <TableCell>
+            <TableCell className="min-w-48 whitespace-normal">
               <Link href={`/administration/regles/${r.code}`} className="font-medium underline">
                 {r.libelle}
               </Link>

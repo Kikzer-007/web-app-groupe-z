@@ -86,7 +86,7 @@ export function ListeTaches({
                 <Link
                   href={`/taches/${t.id}`}
                   className={cn(
-                    "font-medium underline-offset-2 hover:underline",
+                    "min-w-0 font-medium [overflow-wrap:anywhere] underline-offset-2 hover:underline",
                     close && "text-muted-foreground line-through decoration-1",
                   )}
                 >
@@ -143,7 +143,11 @@ export function ListeTaches({
                     : ""}
                 </span>
                 {afficherClient && t.client ? (
-                  <Link href={`/clients/${t.client.id}`} className="text-foreground underline">
+                  <Link
+                    href={`/clients/${t.client.id}`}
+                    className="text-foreground max-w-full truncate underline"
+                    title={t.client.nom}
+                  >
                     {t.client.nom}
                   </Link>
                 ) : null}
@@ -153,10 +157,16 @@ export function ListeTaches({
                     priorité {LIBELLES_PRIORITE[t.priorite].toLowerCase()}
                   </span>
                 )}
-                {t.declenchement ? <span>règle « {t.declenchement.regle.libelle} »</span> : null}
+                {t.declenchement ? (
+                  <span className="[overflow-wrap:anywhere]">
+                    règle « {t.declenchement.regle.libelle} »
+                  </span>
+                ) : null}
               </p>
               {t.description ? (
-                <p className="mt-1.5 text-sm whitespace-pre-line">{t.description}</p>
+                <p className="mt-1.5 text-sm [overflow-wrap:anywhere] whitespace-pre-line">
+                  {t.description}
+                </p>
               ) : null}
             </div>
             {peutGerer ? <ActionsTache tache={t} retour={retour} action={action} /> : null}

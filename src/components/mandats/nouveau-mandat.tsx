@@ -59,9 +59,12 @@ export function NouveauMandat({
             className="w-full"
             defaultValue={collaborateurs.some((c) => c.id === utilisateurId) ? utilisateurId : ""}
             required
+            aria-describedby={
+              collaborateurs.length === 0 ? "nouveau-mandat-responsable-aide" : undefined
+            }
           >
             <NativeSelectOption value="" disabled>
-              Choisir…
+              {collaborateurs.length === 0 ? "Aucun collaborateur disponible" : "Choisir…"}
             </NativeSelectOption>
             {collaborateurs.map((c) => (
               <NativeSelectOption key={c.id} value={c.id}>
@@ -69,6 +72,12 @@ export function NouveauMandat({
               </NativeSelectOption>
             ))}
           </NativeSelect>
+          {collaborateurs.length === 0 ? (
+            <p id="nouveau-mandat-responsable-aide" className="text-muted-foreground text-xs">
+              Aucun collaborateur actif de la fiduciaire : demandez à l&apos;administration
+              d&apos;en ajouter un avant de créer le mandat.
+            </p>
+          ) : null}
         </div>
       ),
     },
@@ -80,17 +89,26 @@ export function NouveauMandat({
         <>
           <fieldset className="space-y-2">
             <legend className="sr-only">Prestations (réalisées par nous)</legend>
-            <div className="grid gap-2 sm:grid-cols-2">
+            {prestations.length === 0 ? (
+              <p className="text-muted-foreground text-sm">
+                Aucune prestation active au catalogue de la fiduciaire (Mandats › Prestations). Le
+                mandat peut être créé sans : elles s&apos;ajoutent ensuite depuis sa fiche.
+              </p>
+            ) : null}
+            <div className="grid max-h-72 gap-2 overflow-y-auto p-0.5 sm:grid-cols-2">
               {prestations.map((p) => (
-                <div key={p.id} className="flex items-center gap-2">
+                <div key={p.id} className="flex min-w-0 items-start gap-2">
                   <input
                     id={`nouveau-mandat-prestation-${p.id}`}
                     name="prestationIds"
                     value={p.id}
                     type="checkbox"
-                    className="border-input size-4 rounded"
+                    className="border-input mt-0.5 size-4 shrink-0 rounded"
                   />
-                  <Label htmlFor={`nouveau-mandat-prestation-${p.id}`} className="font-normal">
+                  <Label
+                    htmlFor={`nouveau-mandat-prestation-${p.id}`}
+                    className="min-w-0 font-normal [overflow-wrap:anywhere]"
+                  >
                     {p.libelle}
                   </Label>
                 </div>

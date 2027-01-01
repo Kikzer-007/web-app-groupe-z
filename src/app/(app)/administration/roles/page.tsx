@@ -64,7 +64,7 @@ export default async function PageRoles({ searchParams }: Props) {
         <TableBody>
           {roles.map((r) => (
             <TableRow key={r.code}>
-              <TableCell>
+              <TableCell className="min-w-56 whitespace-normal">
                 <Link
                   href={`/administration/roles/${r.code}`}
                   className="font-medium hover:underline"
@@ -117,6 +117,10 @@ export default async function PageRoles({ searchParams }: Props) {
                 name="code"
                 required
                 pattern="[a-z][a-z_]{1,39}"
+                maxLength={40}
+                title="Lettres minuscules et « _ », 2 à 40 caractères, en commençant par une lettre."
+                autoComplete="off"
+                spellCheck={false}
                 aria-describedby="code-aide"
               />
               <p id="code-aide" className="text-muted-foreground text-xs">

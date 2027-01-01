@@ -117,7 +117,14 @@ export default async function PageUtilisateurs({ searchParams }: Props) {
           <h2 id="titre-actifs" className="text-lg font-semibold">
             Comptes actifs ({autres.length})
           </h2>
-          <TableComptes legende="Comptes actifs" lignes={autres} />
+          {autres.length > 0 ? (
+            <TableComptes legende="Comptes actifs" lignes={autres} />
+          ) : (
+            <p className="text-muted-foreground text-sm">
+              Aucun compte actif pour l&apos;instant : activez un compte ci-dessus ou créez-en un
+              avec « Nouveau collaborateur ».
+            </p>
+          )}
         </section>
       )}
     </section>
@@ -192,8 +199,10 @@ function TableComptes({ legende, lignes }: { legende: string; lignes: readonly L
                   </span>
                 ) : null}
               </TableCell>
-              <TableCell className="text-muted-foreground">{u.email}</TableCell>
-              <TableCell>
+              <TableCell className="text-muted-foreground max-w-64 truncate" title={u.email}>
+                {u.email}
+              </TableCell>
+              <TableCell className="min-w-40 whitespace-normal">
                 {u.superAdmin ? (
                   <Badge variant="secondary" className="mr-2">
                     Super-administrateur

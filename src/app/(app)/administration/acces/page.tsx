@@ -141,51 +141,62 @@ export default async function PageMatrice({ searchParams }: Props) {
         </Button>
       </form>
 
-      <div className="overflow-x-auto">
-        <Table aria-label="Matrice des accès">
-          <TableHeader>
-            <TableRow>
-              <TableHead className="bg-background sticky left-0">Collaborateur</TableHead>
-              {colonnes.map((m) => (
-                <TableHead key={m} className="text-center text-xs whitespace-normal">
-                  {MODULES[m].libelle}
-                </TableHead>
-              ))}
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {lignes.map(({ fiche, droits }) => {
-              const ligne = ligneMatrice(droits, fiche, colonnes);
-              return (
-                <TableRow key={fiche.id}>
-                  <TableCell className="bg-background sticky left-0 whitespace-nowrap">
-                    <Link
-                      href={`/administration/utilisateurs/${fiche.id}`}
-                      className="font-medium hover:underline"
-                    >
-                      {fiche.nom} {fiche.prenom}
-                    </Link>
-                    {!fiche.actif ? (
-                      <span className="text-muted-foreground ml-1 text-xs">(inactif)</span>
-                    ) : null}
-                    {fiche.superAdmin ? (
-                      <span className="text-muted-foreground ml-1 text-xs">(super-admin)</span>
-                    ) : null}
-                  </TableCell>
-                  {colonnes.map((m) => (
-                    <TableCell key={m} className="text-center">
-                      <Case valeur={ligne[m]} />
+      {lignes.length === 0 ? (
+        <p className="text-muted-foreground text-sm">
+          Aucun collaborateur ne correspond à ces filtres.{" "}
+          <Link href="/administration/acces" className="underline">
+            Retirer les filtres
+          </Link>
+        </p>
+      ) : (
+        <div className="overflow-x-auto">
+          <Table aria-label="Matrice des accès">
+            <TableHeader>
+              <TableRow>
+                <TableHead className="bg-background sticky left-0">Collaborateur</TableHead>
+                {colonnes.map((m) => (
+                  <TableHead key={m} className="text-center text-xs whitespace-normal">
+                    {MODULES[m].libelle}
+                  </TableHead>
+                ))}
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {lignes.map(({ fiche, droits }) => {
+                const ligne = ligneMatrice(droits, fiche, colonnes);
+                return (
+                  <TableRow key={fiche.id}>
+                    <TableCell className="bg-background sticky left-0 whitespace-nowrap">
+                      <Link
+                        href={`/administration/utilisateurs/${fiche.id}`}
+                        className="font-medium hover:underline"
+                      >
+                        {fiche.nom} {fiche.prenom}
+                      </Link>
+                      {!fiche.actif ? (
+                        <span className="text-muted-foreground ml-1 text-xs">(inactif)</span>
+                      ) : null}
+                      {fiche.superAdmin ? (
+                        <span className="text-muted-foreground ml-1 text-xs">(super-admin)</span>
+                      ) : null}
                     </TableCell>
-                  ))}
-                </TableRow>
-              );
-            })}
-          </TableBody>
-        </Table>
-      </div>
-      <p className="text-muted-foreground text-sm">
-        {lignes.length} collaborateur{lignes.length > 1 ? "s" : ""}.
-      </p>
+                    {colonnes.map((m) => (
+                      <TableCell key={m} className="text-center">
+                        <Case valeur={ligne[m]} />
+                      </TableCell>
+                    ))}
+                  </TableRow>
+                );
+              })}
+            </TableBody>
+          </Table>
+        </div>
+      )}
+      {lignes.length > 0 ? (
+        <p className="text-muted-foreground text-sm">
+          {lignes.length} collaborateur{lignes.length > 1 ? "s" : ""}.
+        </p>
+      ) : null}
     </section>
   );
 }

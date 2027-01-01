@@ -1,12 +1,13 @@
 "use client";
 
 import { useId, useRef, type ReactNode } from "react";
-import { X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   BoutonDeclencheur,
   CLASSES_DIALOGUE,
+  EnteteFenetre,
   useOuvertureAuChargement,
+  useOuvertureExterne,
   type Declencheur,
 } from "@/components/ui/fenetre";
 import { cn } from "@/lib/utils";
@@ -21,12 +22,15 @@ import { cn } from "@/lib/utils";
  * l'action).
  */
 export function FenetreRecherche({
+  id: identifiant,
   declencheur,
   titre,
   description,
   ouvrirAuChargement,
   children,
 }: {
+  /** Identifiant pour l'ouvrir d'ailleurs avec `ouvrirFenetre(id)`. */
+  id?: string;
   declencheur: Declencheur;
   titre: string;
   description?: ReactNode;
@@ -37,31 +41,20 @@ export function FenetreRecherche({
   const fenetre = useRef<HTMLDialogElement>(null);
   useOuvertureAuChargement(fenetre, ouvrirAuChargement);
   const fermer = () => fenetre.current?.close();
+  const ouvrir = () => fenetre.current?.showModal();
+  useOuvertureExterne(identifiant, ouvrir);
 
   return (
     <>
-      <BoutonDeclencheur declencheur={declencheur} onClick={() => fenetre.current?.showModal()} />
+      <BoutonDeclencheur declencheur={declencheur} onClick={ouvrir} />
       <dialog
         ref={fenetre}
+        id={identifiant}
         aria-labelledby={`${id}-titre`}
         aria-describedby={description ? `${id}-desc` : undefined}
         className={cn(CLASSES_DIALOGUE, "w-[min(40rem,calc(100vw-2rem))]")}
       >
-        <div className="flex items-start justify-between gap-4 px-7 pt-7">
-          <div>
-            <h2 id={`${id}-titre`} className="text-xl">
-              {titre}
-            </h2>
-            {description ? (
-              <p id={`${id}-desc`} className="text-muted-foreground mt-1 text-sm">
-                {description}
-              </p>
-            ) : null}
-          </div>
-          <Button type="button" variant="ghost" size="icon" onClick={fermer} aria-label="Fermer">
-            <X aria-hidden="true" />
-          </Button>
-        </div>
+        <EnteteFenetre id={id} titre={titre} description={description} fermer={fermer} />
         <div className="min-h-0 space-y-4 overflow-y-auto px-7 py-6">{children}</div>
         <div className="border-border flex justify-end border-t px-7 py-4">
           <Button type="button" variant="outline" onClick={fermer}>

@@ -64,7 +64,9 @@ export function RecapitulatifMandat({ client }: { client?: string }) {
         ].map(([terme, valeur]) => (
           <div key={terme} className="grid grid-cols-[8rem_1fr] gap-2 py-2">
             <dt className="text-muted-foreground">{terme}</dt>
-            <dd className="whitespace-pre-line">{valeur || "—"}</dd>
+            <dd className="min-w-0 [overflow-wrap:anywhere] whitespace-pre-line">
+              {valeur || "—"}
+            </dd>
           </div>
         ))}
       </dl>

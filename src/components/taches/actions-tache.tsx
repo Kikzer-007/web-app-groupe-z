@@ -3,6 +3,7 @@ import type { TacheStatut } from "@/generated/prisma/enums";
 import { BoutonEnvoi } from "@/components/ui/bouton-envoi";
 import { Confirmation } from "@/components/ui/confirmation";
 import { estClose, libelleTransition, transitionsDepuis } from "@/lib/taches/regles";
+import { MenuDetails } from "./menu-details";
 
 type Action = (formData: FormData) => Promise<void>;
 type TacheAgie = { id: string; titre: string; statut: TacheStatut };
@@ -109,14 +110,17 @@ export function ActionsTache({
         </form>
       ) : null}
       {autres.length > 0 || annulable ? (
-        <details className="relative">
-          <summary
-            className="hover:bg-muted grid size-8 cursor-pointer list-none place-items-center rounded-lg select-none [&::-webkit-details-marker]:hidden"
-            title="Autres actions"
-          >
-            <Ellipsis aria-hidden="true" className="size-4" />
-            <span className="sr-only">Autres actions pour la tâche {tache.titre}</span>
-          </summary>
+        <MenuDetails
+          className="relative"
+          classeResume="hover:bg-muted focus-visible:ring-ring/50 grid size-8 cursor-pointer list-none place-items-center rounded-lg outline-none select-none focus-visible:ring-3 [&::-webkit-details-marker]:hidden"
+          titre="Autres actions"
+          resume={
+            <>
+              <Ellipsis aria-hidden="true" className="size-4" />
+              <span className="sr-only">Autres actions pour la tâche {tache.titre}</span>
+            </>
+          }
+        >
           <div className="absolute right-0 z-20 mt-1 flex w-56 flex-col gap-0.5 rounded-xl bg-white p-1.5 shadow-lg ring-1 ring-black/10">
             {autres.map((vers) => (
               <form key={vers} action={action}>
@@ -136,7 +140,7 @@ export function ActionsTache({
               />
             ) : null}
           </div>
-        </details>
+        </MenuDetails>
       ) : null}
     </div>
   );

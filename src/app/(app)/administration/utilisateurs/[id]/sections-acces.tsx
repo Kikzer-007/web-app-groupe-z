@@ -74,13 +74,7 @@ function NomPermission({ code }: { code: string }) {
  * complète (plusieurs boutons « Retirer » sur la page).
  */
 function boutonRetirer(etiquette: string, libelle = "Retirer"): Declencheur {
-  return {
-    libelle: etiquette,
-    icone: <span>{libelle}</span>,
-    iconeSeule: true,
-    taille: "sm",
-    variante: "outline",
-  };
+  return { libelle, libelleAccessible: etiquette, taille: "sm", variante: "outline" };
 }
 
 /**
@@ -153,6 +147,7 @@ export function DroitsEffectifs({
   droits,
   perimetres,
   compteInactif = false,
+  sansRole = false,
 }: {
   droits: readonly DroitDetaille[];
   perimetres: Readonly<Record<string, Perimetre>>;
@@ -161,11 +156,19 @@ export function DroitsEffectifs({
    * fois le compte activé ; le tableau est replié.
    */
   compteInactif?: boolean;
+  /** Aucun rôle actif attribué : explique un tableau vide. */
+  sansRole?: boolean;
 }) {
   const modules = [...new Set(droits.map((d) => d.module))];
   const tableau =
     droits.length === 0 ? (
-      <p className="text-muted-foreground text-sm">Aucun droit.</p>
+      <p className="text-muted-foreground text-sm">
+        {sansRole
+          ? "Aucun droit : le collaborateur n'a aucun rôle actif. Attribuez-lui un rôle (section Rôles) pour lui ouvrir l'application."
+          : compteInactif
+            ? "Aucun droit, même une fois le compte activé : ses rôles ne donnent aucune permission."
+            : "Aucun droit : ses rôles ne donnent aucune permission. Accordez une permission ci-dessous ou changez ses rôles."}
+      </p>
     ) : (
       <Table
         aria-label={compteInactif ? "Droits une fois le compte activé" : "Droits effectifs"}
@@ -288,7 +291,10 @@ export function PermissionsIndividuelles({
       </CardHeader>
       <CardContent className="space-y-4">
         {lignes.length === 0 ? (
-          <p className="text-muted-foreground text-sm">Aucune permission individuelle.</p>
+          <p className="text-muted-foreground text-sm">
+            Aucune permission individuelle : ses droits viennent de ses rôles. Utilisez « Accorder
+            une permission » pour en ajouter une avec un motif.
+          </p>
         ) : (
           <ul className="divide-border divide-y" aria-label="Permissions individuelles accordées">
             {lignes.map((p) => {
@@ -298,7 +304,7 @@ export function PermissionsIndividuelles({
               const restriction = p.effet === "restriction";
               return (
                 <li key={p.id} className="flex flex-wrap items-start justify-between gap-3 py-3">
-                  <div className="text-sm">
+                  <div className="min-w-0 flex-1 text-sm break-words">
                     <p className="font-medium">
                       {restriction ? (
                         <Badge variant="destructive" className="mr-2">
@@ -453,14 +459,19 @@ export function EntitesAjoutees({
       </CardHeader>
       <CardContent className="space-y-4">
         {lignes.length === 0 ? (
-          <p className="text-muted-foreground text-sm">Aucune entité ajoutée.</p>
+          <p className="text-muted-foreground text-sm">
+            Aucune entité ajoutée : il voit les entités de ses rôles.
+            {disponibles.length > 0
+              ? " Utilisez « Ajouter une entité » pour en ouvrir une autre."
+              : ""}
+          </p>
         ) : (
           <ul className="divide-border divide-y" aria-label="Entités ajoutées">
             {lignes.map((l) => {
               const nom = ENTITES_UI[l.entite.code].libelle;
               return (
                 <li key={l.id} className="flex flex-wrap items-start justify-between gap-3 py-2">
-                  <div className="text-sm">
+                  <div className="min-w-0 flex-1 text-sm break-words">
                     <Badge variant="outline">{nom}</Badge>
                     <p className="text-muted-foreground mt-1">
                       Motif : {l.motif} · ajoutée le {formaterDateHeure(l.createdAt)}
@@ -565,7 +576,7 @@ export function Perimetres({
               const nomModule = MODULES[l.module as CodeModule]?.libelle ?? l.module;
               return (
                 <li key={l.id} className="flex flex-wrap items-start justify-between gap-3 py-2">
-                  <div className="text-sm">
+                  <div className="min-w-0 flex-1 text-sm break-words">
                     <p className="font-medium">
                       {nomModule} : {LIBELLES_PERIMETRES[l.perimetre]}
                     </p>
@@ -592,7 +603,12 @@ export function Perimetres({
               );
             })}
           </ul>
-        ) : null}
+        ) : (
+          <p className="text-muted-foreground text-sm">
+            Aucun périmètre individuel : celui de ses rôles s&apos;applique. Utilisez « Définir un
+            périmètre » pour l&apos;élargir ou le réduire dans un module.
+          </p>
+        )}
         <Fenetre
           declencheur={{ libelle: "Définir un périmètre", icone: <Plus aria-hidden="true" /> }}
           titre="Définir un périmètre individuel"

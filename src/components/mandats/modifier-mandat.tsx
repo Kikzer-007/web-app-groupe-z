@@ -1,6 +1,7 @@
 import { Pencil } from "lucide-react";
 import { enregistrerApercu } from "@/app/(app)/mandats/[id]/actions";
 import { ChampsTva } from "@/components/mandats/champs-tva";
+import { FENETRE_MODIFIER_MANDAT } from "@/components/mandats/fenetres-mandat";
 import { Fenetre, type Declencheur } from "@/components/ui/fenetre";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -79,8 +80,6 @@ export function ModifierMandat({
     icone: <Pencil aria-hidden="true" />,
     variante: "outline",
     taille: "sm",
-    // Repère pour LienModifierMandat (« Compléter » ouvre cette fenêtre).
-    className: "declencheur-modifier-mandat",
   },
 }: {
   mandat: FicheMandat;
@@ -89,6 +88,8 @@ export function ModifierMandat({
 }) {
   return (
     <Fenetre
+      // LienModifierMandat (« Compléter ») ouvre cette fenêtre par cet identifiant.
+      id={FENETRE_MODIFIER_MANDAT}
       declencheur={declencheur}
       titre="Modifier le mandat"
       description={`Mandat ${mandat.numero} · ${mandat.client.nom}`}

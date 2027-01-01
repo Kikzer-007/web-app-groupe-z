@@ -10,6 +10,7 @@ import { Textarea } from "@/components/ui/textarea";
 import type { EntiteCode } from "@/generated/prisma/enums";
 import { ENTITES_UI, ORDRE_ENTITES } from "@/lib/auth/libelles";
 import { CANAUX, LIBELLES_CANAL } from "@/lib/demandes/regles";
+import { DatesDemande } from "./dates-demande";
 
 export type CategorieSaisie = {
   id: string;
@@ -58,6 +59,9 @@ export function SaisieDemande({
               name="clientNumero"
               placeholder="Z-000123"
               required
+              pattern="(Z-?|z-?)?[0-9]{1,6}"
+              title="N° groupe : Z-000123, Z123 ou simplement 123"
+              maxLength={8}
               autoComplete="off"
             />
           </div>
@@ -91,22 +95,7 @@ export function SaisieDemande({
             <Label htmlFor={id("detail")}>Détail</Label>
             <Textarea id={id("detail")} name="detail" rows={2} maxLength={4000} />
           </div>
-          <div className="space-y-1.5">
-            <Label htmlFor={id("recue")}>Reçue le</Label>
-            <Input id={id("recue")} name="recueLe" type="date" />
-          </div>
-          <div className="space-y-1.5">
-            <Label htmlFor={id("echeance")}>Échéance</Label>
-            <Input
-              id={id("echeance")}
-              name="echeance"
-              type="date"
-              aria-describedby={id("echeance-aide")}
-            />
-            <p id={id("echeance-aide")} className="text-muted-foreground text-xs">
-              Vide : selon le délai de la catégorie, en jours ouvrables.
-            </p>
-          </div>
+          <DatesDemande prefixe={prefixe} className="contents" />
         </div>
       </details>
     </form>
@@ -176,27 +165,7 @@ export function ChampsDemande({
         <Label htmlFor={id("detail")}>Détail (facultatif)</Label>
         <Textarea id={id("detail")} name="detail" rows={3} maxLength={4000} />
       </div>
-      <div className="grid gap-4 sm:grid-cols-2">
-        <div className="space-y-1.5">
-          <Label htmlFor={id("recue")}>Reçue le</Label>
-          <Input id={id("recue")} name="recueLe" type="date" aria-describedby={id("recue-aide")} />
-          <p id={id("recue-aide")} className="text-muted-foreground text-xs">
-            Vide : aujourd&apos;hui.
-          </p>
-        </div>
-        <div className="space-y-1.5">
-          <Label htmlFor={id("echeance")}>Échéance</Label>
-          <Input
-            id={id("echeance")}
-            name="echeance"
-            type="date"
-            aria-describedby={id("echeance-aide")}
-          />
-          <p id={id("echeance-aide")} className="text-muted-foreground text-xs">
-            Vide : selon le délai de la catégorie, en jours ouvrables.
-          </p>
-        </div>
-      </div>
+      <DatesDemande prefixe={prefixe} className="grid gap-4 sm:grid-cols-2" aideRecue />
     </>
   );
 }

@@ -68,11 +68,11 @@ export function EnTeteFiche({
           {initiales(client.nom)}
         </span>
         <div className="min-w-0 flex-1">
-          <h1 id="titre" className="text-3xl">
+          <h1 id="titre" className="text-3xl break-words">
             {client.nom}
           </h1>
           <div className="text-muted-foreground mt-2 flex flex-wrap items-center gap-2 text-sm">
-            <span>
+            <span className="min-w-0 break-words">
               <span className="font-mono">{client.numeroGroupe}</span>
               {" · "}
               {client.type === "societe" ? (client.ide ?? "Société") : "Personne physique"}
@@ -101,7 +101,7 @@ export function EnTeteFiche({
       </div>
 
       <dl className="border-border grid gap-x-8 gap-y-3 border-t pt-4 text-sm md:grid-cols-3">
-        <div>
+        <div className="min-w-0">
           <dt className="text-muted-foreground text-xs">Identifiants externes</dt>
           <dd>
             {client.identifiantsExternes.length === 0 ? (
@@ -109,12 +109,17 @@ export function EnTeteFiche({
             ) : (
               <ul className="flex flex-wrap gap-1" aria-label="Identifiants externes">
                 {client.identifiantsExternes.map((i) => (
-                  <li key={i.id}>
+                  <li key={i.id} className="max-w-full">
                     <Badge
                       variant="outline"
-                      title={i.entite ? ENTITES_UI[i.entite.code as EntiteCode].libelle : undefined}
+                      className="max-w-full"
+                      title={`${LIBELLES_SYSTEME_EXTERNE[i.systeme]} ${i.identifiant}${
+                        i.entite ? ` · ${ENTITES_UI[i.entite.code as EntiteCode].libelle}` : ""
+                      }`}
                     >
-                      {LIBELLES_SYSTEME_EXTERNE[i.systeme]} {i.identifiant}
+                      <span className="truncate">
+                        {LIBELLES_SYSTEME_EXTERNE[i.systeme]} {i.identifiant}
+                      </span>
                     </Badge>
                   </li>
                 ))}
@@ -122,9 +127,9 @@ export function EnTeteFiche({
             )}
           </dd>
         </div>
-        <div>
+        <div className="min-w-0">
           <dt className="text-muted-foreground text-xs">Conseillers</dt>
-          <dd>
+          <dd className="break-words">
             {conseillers.length === 0 ? (
               <span className="text-muted-foreground">Aucun conseiller visible</span>
             ) : (

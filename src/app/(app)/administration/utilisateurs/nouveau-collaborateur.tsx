@@ -36,15 +36,29 @@ export function NouveauCollaborateur({
             <div className="grid gap-4 sm:grid-cols-2">
               <div className="space-y-1.5">
                 <Label htmlFor="nouveau-prenom">Prénom</Label>
-                <Input id="nouveau-prenom" name="prenom" required maxLength={100} />
+                <Input
+                  id="nouveau-prenom"
+                  name="prenom"
+                  required
+                  maxLength={100}
+                  autoComplete="off"
+                />
               </div>
               <div className="space-y-1.5">
                 <Label htmlFor="nouveau-nom">Nom</Label>
-                <Input id="nouveau-nom" name="nom" required maxLength={100} />
+                <Input id="nouveau-nom" name="nom" required maxLength={100} autoComplete="off" />
               </div>
               <div className="space-y-1.5 sm:col-span-2">
                 <Label htmlFor="nouveau-email">E-mail</Label>
-                <Input id="nouveau-email" name="email" type="email" required maxLength={200} />
+                <Input
+                  id="nouveau-email"
+                  name="email"
+                  type="email"
+                  required
+                  maxLength={200}
+                  autoComplete="off"
+                  spellCheck={false}
+                />
               </div>
             </div>
           ),

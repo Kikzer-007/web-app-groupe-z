@@ -38,9 +38,11 @@ type Actions = {
 
 function Ligne({ libelle, valeur }: { libelle: string; valeur: React.ReactNode }) {
   return (
-    <div className="grid grid-cols-[9rem_1fr] gap-2 py-1 text-sm">
+    <div className="grid grid-cols-[9rem_minmax(0,1fr)] gap-2 py-1 text-sm">
       <dt className="text-muted-foreground">{libelle}</dt>
-      <dd>{valeur ?? <span className="text-muted-foreground">—</span>}</dd>
+      <dd className="[overflow-wrap:anywhere]">
+        {valeur ?? <span className="text-muted-foreground">—</span>}
+      </dd>
     </div>
   );
 }
@@ -187,12 +189,17 @@ export function ApercuFiche({
         </CardHeader>
         <CardContent>
           {liens.length === 0 ? (
-            <p className="text-muted-foreground text-sm">Aucun lien.</p>
+            <p className="text-muted-foreground text-sm">
+              Aucun lien avec un autre client.
+              {peutModifier
+                ? " « Lier un client » relie un dirigeant, une société ou un proche."
+                : ""}
+            </p>
           ) : (
             <ul className="divide-border divide-y" aria-label="Liens entre clients">
               {liens.map((l) => (
                 <li key={l.id} className="flex items-center justify-between gap-3 py-2 text-sm">
-                  <span>
+                  <span className="min-w-0 break-words">
                     <span className="text-muted-foreground">{l.libelle} : </span>
                     <Link href={`/clients/${l.autre.id}`} className="font-medium hover:underline">
                       {l.autre.nom}
@@ -262,7 +269,16 @@ export function ApercuFiche({
                 </div>
                 <div className="space-y-1">
                   <Label htmlFor="ident-identifiant">Identifiant</Label>
-                  <Input id="ident-identifiant" name="identifiant" required maxLength={64} />
+                  <Input
+                    id="ident-identifiant"
+                    name="identifiant"
+                    required
+                    maxLength={64}
+                    pattern="[\w.\-\/]+"
+                    title="Lettres, chiffres, point, tiret, trait bas et barre oblique, sans espace"
+                    autoComplete="off"
+                    spellCheck={false}
+                  />
                 </div>
                 <div className="space-y-1">
                   <Label htmlFor="ident-entite">Entité (facultatif)</Label>
@@ -281,14 +297,19 @@ export function ApercuFiche({
         </CardHeader>
         <CardContent>
           {client.identifiantsExternes.length === 0 ? (
-            <p className="text-muted-foreground text-sm">Aucun identifiant.</p>
+            <p className="text-muted-foreground text-sm">
+              Aucun identifiant externe.
+              {peutModifier
+                ? " « Identifiant » ajoute le numéro du client dans un autre logiciel du groupe."
+                : ""}
+            </p>
           ) : (
             <ul className="divide-border divide-y" aria-label="Liste des identifiants externes">
               {client.identifiantsExternes.map((i) => (
                 <li key={i.id} className="flex items-center justify-between gap-3 py-2 text-sm">
-                  <span>
+                  <span className="min-w-0">
                     <span className="font-medium">{LIBELLES_SYSTEME_EXTERNE[i.systeme]}</span>{" "}
-                    <code className="text-xs">{i.identifiant}</code>
+                    <code className="text-xs break-all">{i.identifiant}</code>
                     {i.entite ? (
                       <span className="text-muted-foreground">
                         {" "}

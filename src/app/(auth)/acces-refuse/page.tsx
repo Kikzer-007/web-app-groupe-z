@@ -63,7 +63,7 @@ export default async function PageAccesRefuse({
         {permission ? (
           <details className="text-muted-foreground mt-6 text-xs">
             <summary className="cursor-pointer">Détails pour l&apos;administrateur</summary>
-            <p className="mt-2">
+            <p className="mt-2 [overflow-wrap:anywhere]">
               Permission demandée : <code>{permission}</code>
             </p>
           </details>

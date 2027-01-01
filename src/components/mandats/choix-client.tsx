@@ -35,7 +35,19 @@ export function ChoixClient({ clients }: { clients: readonly ClientPossible[] })
           onChange={(e) => setFiltre(e.target.value)}
           placeholder="ex. Saussure ou Z-000017"
           autoComplete="off"
+          aria-describedby="nouveau-mandat-recherche-resultat"
         />
+        <p
+          id="nouveau-mandat-recherche-resultat"
+          aria-live="polite"
+          className="text-muted-foreground text-xs"
+        >
+          {clients.length === 0
+            ? "Aucun client sans mandat fiduciaire en cours : rien à proposer."
+            : f
+              ? `${visibles.length} client${visibles.length > 1 ? "s" : ""} sur ${clients.length}.`
+              : `${clients.length} client${clients.length > 1 ? "s" : ""} proposé${clients.length > 1 ? "s" : ""}.`}
+        </p>
       </div>
       <div className="space-y-1.5">
         <Label htmlFor="nouveau-mandat-client">Client</Label>
@@ -45,6 +57,7 @@ export function ChoixClient({ clients }: { clients: readonly ClientPossible[] })
           className="w-full"
           defaultValue=""
           required
+          aria-describedby="nouveau-mandat-client-aide"
         >
           <NativeSelectOption value="" disabled>
             {visibles.length === 0 ? "Aucun client ne correspond" : "Choisir…"}
@@ -55,7 +68,7 @@ export function ChoixClient({ clients }: { clients: readonly ClientPossible[] })
             </NativeSelectOption>
           ))}
         </NativeSelect>
-        <p className="text-muted-foreground text-xs">
+        <p id="nouveau-mandat-client-aide" className="text-muted-foreground text-xs">
           Seuls les clients sans mandat fiduciaire en cours sont proposés.
         </p>
       </div>

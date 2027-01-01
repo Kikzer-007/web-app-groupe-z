@@ -193,11 +193,12 @@ function BoutonIcone({
 // ---------------------------------------------------------------------------
 
 const CHAMPS_NUMEROS = [
-  { nom: "numeroRc", libelle: "Registre du commerce", exemple: "CH-550.1.234.567-8" },
-  { nom: "numeroRee", libelle: "REE", exemple: "12345678" },
-  { nom: "caisseCompensation", libelle: "Caisse AVS", exemple: "Caisse AVS" },
-  { nom: "numeroMembreAvs", libelle: "N° de membre AVS", exemple: "123.456" },
-  { nom: "communeTravail", libelle: "Commune de travail", exemple: "Lausanne" },
+  // `max` : mêmes limites que `schemaDonneesEntreprise`.
+  { nom: "numeroRc", libelle: "Registre du commerce", exemple: "CH-550.1.234.567-8", max: 40 },
+  { nom: "numeroRee", libelle: "REE", exemple: "12345678", max: 40 },
+  { nom: "caisseCompensation", libelle: "Caisse AVS", exemple: "Caisse AVS", max: 120 },
+  { nom: "numeroMembreAvs", libelle: "N° de membre AVS", exemple: "123.456", max: 40 },
+  { nom: "communeTravail", libelle: "Commune de travail", exemple: "Lausanne", max: 80 },
 ] as const;
 
 function NumerosEntreprise({
@@ -240,7 +241,7 @@ function NumerosEntreprise({
                     name={c.nom}
                     defaultValue={donnees?.[c.nom] ?? ""}
                     placeholder={c.exemple}
-                    maxLength={c.nom === "caisseCompensation" ? 120 : 80}
+                    maxLength={c.max}
                   />
                 </div>
               ))}
@@ -306,7 +307,10 @@ function AssurancesSociales({
       }
     >
       {affiliations.length === 0 ? (
-        <p className="text-muted-foreground py-1 text-sm">Aucune assurance saisie.</p>
+        <p className="text-muted-foreground py-1 text-sm">
+          Aucune assurance saisie.
+          {peutGerer ? " « Ajouter une assurance » ci-dessous en enregistre une." : ""}
+        </p>
       ) : (
         <ul className="divide-border -my-1 divide-y" aria-label="Assurances sociales">
           {affiliations.map((a) => (
@@ -458,6 +462,15 @@ function FormulaireAffiliation({
   );
 }
 
+/** Taux en pour cent, même règle que `schemaTaux` (100 % au plus, vérifié au serveur). */
+const PROPS_TAUX: ComponentProps<"input"> = {
+  inputMode: "decimal",
+  placeholder: "1,25",
+  maxLength: 10,
+  pattern: "\\s*\\d{1,3}([.,]\\d{1,3})?\\s*%?\\s*",
+  title: "Un nombre en pour cent, 3 décimales au plus (ex. 1,25)",
+};
+
 /** Champs d'une assurance sociale (modification sous la ligne, ajout en fenêtre). */
 function ChampsAffiliation({ affiliation }: { affiliation?: AffiliationChargee }) {
   const p = affiliation ? `affiliation-${affiliation.id}` : "affiliation-nouvelle";
@@ -524,16 +537,8 @@ function ChampsAffiliation({ affiliation }: { affiliation?: AffiliationChargee }
       {champ("numeroAssureur", "N° d'assureur", affiliation?.numeroAssureur)}
       {champ("numeroClient", "N° de client", affiliation?.numeroClient)}
       {champ("numeroContrat", "N° de contrat", affiliation?.numeroContrat)}
-      {champ("tauxEmploye", "Taux employé (%)", taux(affiliation?.tauxEmploye), {
-        inputMode: "decimal",
-        placeholder: "1,25",
-        maxLength: 10,
-      })}
-      {champ("tauxEmployeur", "Taux employeur (%)", taux(affiliation?.tauxEmployeur), {
-        inputMode: "decimal",
-        placeholder: "1,25",
-        maxLength: 10,
-      })}
+      {champ("tauxEmploye", "Taux employé (%)", taux(affiliation?.tauxEmploye), PROPS_TAUX)}
+      {champ("tauxEmployeur", "Taux employeur (%)", taux(affiliation?.tauxEmployeur), PROPS_TAUX)}
       {champ(
         "lien",
         "Lien (portail de l'assureur)",
@@ -594,7 +599,10 @@ function PiecesPermanentes({
       }
     >
       {lignes.length === 0 ? (
-        <p className="text-muted-foreground py-1 text-sm">Aucune rubrique active.</p>
+        <p className="text-muted-foreground py-1 text-sm">
+          Aucune rubrique active : la liste se définit dans Administration, « Pièces du dossier
+          permanent ».
+        </p>
       ) : (
         <ul className="divide-border -my-1 divide-y" aria-label="Pièces permanentes">
           {lignes.map(({ rubrique, piece, etat }) => {

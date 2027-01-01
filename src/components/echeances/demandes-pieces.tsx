@@ -150,7 +150,11 @@ export function DemandesPieces({
         clientId={clientId}
         peutTraiter={peutDemander}
         action={actions.traiter}
-        vide="Aucune pièce demandée."
+        vide={
+          peutDemander
+            ? "Aucune pièce demandée. « Demander une pièce » en ajoute une."
+            : "Aucune pièce demandée."
+        }
       />
       {validees.length > 0 ? (
         <ListeDemandes
@@ -195,7 +199,7 @@ function ListeDemandes({
             return (
               <li key={d.id} className="space-y-2 py-3 text-sm">
                 <p className="flex flex-wrap items-center gap-2">
-                  <span className="font-medium">{d.libelle}</span>
+                  <span className="min-w-0 font-medium break-words">{d.libelle}</span>
                   <Badge variant="outline">
                     {LIBELLES_CATEGORIE_DOCUMENT[d.categorieAttendue]}
                   </Badge>
@@ -217,7 +221,7 @@ function ListeDemandes({
                     {LIBELLES_STATUT_DEMANDE[d.statut]}
                   </Badge>
                 </p>
-                <p className="text-muted-foreground text-xs">
+                <p className="text-muted-foreground text-xs [overflow-wrap:anywhere]">
                   Demandée le {formaterDate(d.demandeeLe)} par {d.demandeePar}
                   {d.attenduePour ? ` · attendue pour le ${formaterDate(d.attenduePour)}` : ""}
                   {d.echeance
@@ -254,6 +258,7 @@ function ListeDemandes({
                         className="w-full"
                         required
                         defaultValue=""
+                        aria-describedby={candidats.length === 0 ? `doc-aide-${d.id}` : undefined}
                       >
                         <NativeSelectOption value="" disabled>
                           {candidats.length === 0 ? "Aucun document compatible" : "Choisir"}
@@ -273,6 +278,20 @@ function ListeDemandes({
                     >
                       Joindre
                     </BoutonEnvoi>
+                    {candidats.length === 0 ? (
+                      <p id={`doc-aide-${d.id}`} className="text-muted-foreground w-full text-xs">
+                        Déposez d&apos;abord le document dans l&apos;onglet{" "}
+                        <Link
+                          href={`/clients/${clientId}?onglet=documents`}
+                          className="underline underline-offset-4"
+                        >
+                          Documents
+                        </Link>
+                        {d.categorieAttendue === "autre"
+                          ? "."
+                          : `, catégorie « ${LIBELLES_CATEGORIE_DOCUMENT[d.categorieAttendue]} ».`}
+                      </p>
+                    ) : null}
                   </form>
                 ) : null}
                 {peutTraiter && d.statut === "deposee" ? (
@@ -301,6 +320,7 @@ function ListeDemandes({
                           required
                           minLength={3}
                           maxLength={1000}
+                          title="Motif : 3 caractères au moins"
                         />
                       </div>
                       <BoutonEnvoi size="sm" variant="outline" libelleEnCours="Refus…">

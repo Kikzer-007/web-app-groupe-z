@@ -309,16 +309,22 @@ export default async function PageTaches({ searchParams }: Props) {
               retour={retour}
               action={changerStatutTacheAction}
               peutGerer
-              vide="Aucune tâche ne correspond à ces filtres."
+              vide="Aucune tâche ne correspond à ces filtres. Élargissez-les ou réinitialisez-les."
             />
+            {selection.length === 0 ? <LienReinitialiser vue={vue} /> : null}
           </CardContent>
         </Card>
       ) : vue === "tableau" ? (
-        <TableauTaches
-          colonnes={colonnesTableau(selection, aujourdhui)}
-          retour={retour}
-          action={changerStatutTacheAction}
-        />
+        <>
+          {selection.length === 0 ? (
+            <AucuneTache vue={vue} filtree={filtresActifs(filtres)} />
+          ) : null}
+          <TableauTaches
+            colonnes={colonnesTableau(selection, aujourdhui)}
+            retour={retour}
+            action={changerStatutTacheAction}
+          />
+        </>
       ) : vue === "personne" ? (
         <Card>
           <CardHeader>
@@ -337,6 +343,9 @@ export default async function PageTaches({ searchParams }: Props) {
                 urlTaches("liste", { ...filtres, portee: "toutes", responsable: id })
               }
             />
+            {selection.length === 0 && filtresActifs(filtres) ? (
+              <LienReinitialiser vue={vue} />
+            ) : null}
           </CardContent>
         </Card>
       ) : (
@@ -368,6 +377,9 @@ export default async function PageTaches({ searchParams }: Props) {
               </Link>
             </nav>
           </div>
+          {selection.every((t) => !t.echeance) ? (
+            <AucuneTache vue={vue} filtree={filtresActifs(filtres)} mois />
+          ) : null}
           <CalendrierTaches mois={mois} taches={selection} aujourdhui={aujourdhui} />
           <p className="text-muted-foreground text-sm">
             Seules les tâches avec une échéance figurent au calendrier.
@@ -397,6 +409,49 @@ function colonnesTableau(taches: readonly TacheChargee[], aujourdhui: Date): Col
         dureePrevueMinutes: t.dureePrevueMinutes,
       })),
   }));
+}
+
+/** Lien « Réinitialiser les filtres » d'un état vide (même cible que la barre de filtres). */
+function LienReinitialiser({ vue }: { vue: VueTaches }) {
+  return (
+    <Link
+      href={`/taches?vue=${vue}`}
+      className={buttonVariants({ variant: "outline", size: "sm", className: "mt-3" })}
+    >
+      Réinitialiser les filtres
+    </Link>
+  );
+}
+
+/** État vide des vues tableau et calendrier : rien ne correspond à la sélection. */
+function AucuneTache({
+  vue,
+  filtree,
+  mois = false,
+}: {
+  vue: VueTaches;
+  filtree: boolean;
+  mois?: boolean;
+}) {
+  return (
+    <div
+      role="status"
+      className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-white px-4 py-3 text-sm ring-1 ring-black/5"
+    >
+      <p className="text-muted-foreground">
+        {mois ? "Aucune tâche avec une échéance ce mois-ci" : "Aucune tâche dans cette vue"}
+        {filtree ? " pour ces filtres." : "."}
+      </p>
+      {filtree ? (
+        <Link
+          href={`/taches?vue=${vue}`}
+          className={buttonVariants({ variant: "outline", size: "sm" })}
+        >
+          Réinitialiser les filtres
+        </Link>
+      ) : null}
+    </div>
+  );
 }
 
 /** Chiffre clé cliquable : mène au filtre correspondant. */
@@ -545,6 +600,9 @@ function BarreFiltres({
               name="client"
               defaultValue={filtres.client ?? ""}
               placeholder="Z-000123"
+              maxLength={20}
+              pattern="\s*(?:[Zz]-?)?[0-9]{1,6}\s*"
+              title="Numéro de client, par exemple Z-000123 ou 123"
               className="w-32"
             />
           </div>
@@ -555,6 +613,9 @@ function BarreFiltres({
               name="mandat"
               defaultValue={filtres.mandat ?? ""}
               placeholder="M-000123"
+              maxLength={20}
+              pattern="\s*(?:[Mm]-?)?[0-9]{1,6}\s*"
+              title="Numéro de mandat, par exemple M-000123 ou 123"
               className="w-32"
             />
           </div>

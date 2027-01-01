@@ -68,7 +68,7 @@ test("un administrateur accorde puis retire une permission individuelle", async 
   await expect(page.getByRole("status")).toHaveText(
     "Permission « Consulter les ordres externes et les synchronisations » retirée.",
   );
-  await expect(page.getByText("Aucune permission individuelle.")).toBeVisible();
+  await expect(page.getByText(/^Aucune permission individuelle/)).toBeVisible();
 });
 
 test("un administrateur ne peut pas désactiver son propre compte", async ({ page }) => {

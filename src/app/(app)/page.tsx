@@ -141,6 +141,7 @@ export default async function Accueil({ searchParams }: Props) {
                 name="q"
                 type="search"
                 placeholder="Nom, IDE, e-mail, n° groupe…"
+                maxLength={120}
                 autoComplete="off"
                 className="h-11 rounded-xl bg-white pl-10"
               />
@@ -301,6 +302,7 @@ export default async function Accueil({ searchParams }: Props) {
                           <Link
                             href={`/clients/${c.id}`}
                             className="block truncate font-medium after:absolute after:inset-0 hover:underline"
+                            title={c.nom}
                           >
                             {c.nom}
                           </Link>

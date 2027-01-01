@@ -9,6 +9,8 @@ import {
   SOURCE_ATTENDUE_PAR_TYPE,
 } from "@/lib/regles/evenements";
 import { CHAMPS_SAISIE, type ChampSaisie } from "@/lib/regles/saisie";
+import { SCHEMAS_DONNEES } from "@/lib/regles/evenements";
+import { z } from "zod";
 
 /**
  * « Signaler un événement » sur la fiche (refonte UX) : un bouton ouvre une
@@ -51,7 +53,7 @@ export function FormulaireEvenement({
           </p>
           <div className="grid gap-4 md:grid-cols-2">
             {CHAMPS_SAISIE[t].map((champ) => (
-              <Champ key={champ.nom} champ={champ} />
+              <Champ key={champ.nom} champ={champ} bornes={bornesChamp(t, champ.nom)} />
             ))}
           </div>
         </div>,
@@ -69,7 +71,38 @@ export function FormulaireEvenement({
   );
 }
 
-function Champ({ champ }: { champ: ChampSaisie }) {
+type Bornes = { maxLength?: number; min?: number; max?: number; entier?: boolean };
+
+/**
+ * Bornes du champ lues dans le schéma zod du type (`SCHEMAS_DONNEES`), pour que
+ * le navigateur applique les mêmes limites que le serveur avant l'envoi.
+ */
+function bornesChamp(type: TypeEvenement, nom: string): Bornes {
+  const schema = SCHEMAS_DONNEES[type] as z.ZodObject;
+  let s: z.ZodType | undefined = schema.shape[nom] as z.ZodType | undefined;
+  for (let i = 0; s && i < 8; i++) {
+    if (s instanceof z.ZodPipe) {
+      s = (s.out instanceof z.ZodTransform ? s.in : s.out) as z.ZodType;
+    } else if (
+      s instanceof z.ZodOptional ||
+      s instanceof z.ZodDefault ||
+      s instanceof z.ZodNullable
+    ) {
+      s = s.unwrap() as z.ZodType;
+    } else break;
+  }
+  if (s instanceof z.ZodString) return { maxLength: s.maxLength ?? undefined };
+  if (s instanceof z.ZodNumber) {
+    return {
+      min: s.minValue ?? undefined,
+      max: s.maxValue ?? undefined,
+      entier: s.isInt,
+    };
+  }
+  return {};
+}
+
+function Champ({ champ, bornes }: { champ: ChampSaisie; bornes: Bornes }) {
   const id = `evenement-${champ.nom}`;
   const aideId = champ.aide ? `${id}-aide` : undefined;
   const commun = {
@@ -82,17 +115,31 @@ function Champ({ champ }: { champ: ChampSaisie }) {
     <div className={`space-y-1 ${champ.type === "texte_long" ? "md:col-span-2" : ""}`}>
       <Label htmlFor={id}>{champ.libelle}</Label>
       {champ.type === "texte_long" ? (
-        <Textarea {...commun} rows={3} maxLength={1000} />
+        <Textarea {...commun} rows={3} maxLength={bornes.maxLength ?? 1000} />
       ) : champ.type === "date" ? (
         <Input {...commun} type="date" />
       ) : champ.type === "nombre" ? (
-        <Input {...commun} type="number" inputMode="numeric" step="1" min={0} />
+        <Input
+          {...commun}
+          type="number"
+          inputMode={bornes.entier === false ? "decimal" : "numeric"}
+          step={bornes.entier === false ? "any" : 1}
+          min={bornes.min ?? 0}
+          max={bornes.max}
+        />
       ) : champ.type === "montant" ? (
-        <Input {...commun} type="number" inputMode="decimal" step="0.01" min={0} />
+        <Input
+          {...commun}
+          type="number"
+          inputMode="decimal"
+          step="0.01"
+          min={bornes.min ?? 0}
+          max={bornes.max}
+        />
       ) : champ.type === "url" ? (
-        <Input {...commun} type="url" maxLength={500} />
+        <Input {...commun} type="url" maxLength={bornes.maxLength ?? 500} />
       ) : (
-        <Input {...commun} type="text" maxLength={200} />
+        <Input {...commun} type="text" maxLength={bornes.maxLength ?? 200} />
       )}
       {champ.aide ? (
         <p id={aideId} className="text-muted-foreground text-xs">

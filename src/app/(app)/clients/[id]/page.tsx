@@ -199,7 +199,7 @@ export default async function PageClient({ params, searchParams }: Props) {
       {recherche.message ? (
         <p
           role="status"
-          className="rounded-lg border border-emerald-300 bg-emerald-50 px-3 py-2 text-sm text-emerald-900"
+          className="rounded-lg border border-emerald-300 bg-emerald-50 px-3 py-2 text-sm break-words text-emerald-900"
         >
           {recherche.message}
         </p>
@@ -207,7 +207,7 @@ export default async function PageClient({ params, searchParams }: Props) {
       {recherche.erreur ? (
         <p
           role="alert"
-          className="border-danger/40 bg-danger/10 text-danger rounded-lg border px-3 py-2 text-sm"
+          className="border-danger/40 bg-danger/10 text-danger rounded-lg border px-3 py-2 text-sm break-words"
         >
           {recherche.erreur}
         </p>
@@ -432,7 +432,11 @@ async function TachesClient({
         action={changerStatutTacheAction}
         peutGerer={peutGerer}
         afficherClient={false}
-        vide="Aucune tâche pour ce client."
+        vide={
+          peutGerer
+            ? "Aucune tâche pour ce client. « Nouvelle tâche » en crée une."
+            : "Aucune tâche pour ce client."
+        }
       />
     </section>
   );

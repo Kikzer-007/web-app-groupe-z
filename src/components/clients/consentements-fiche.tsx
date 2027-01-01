@@ -95,11 +95,20 @@ export function ConsentementsFiche({
                 </div>
               </Fenetre>
             </CardAction>
+          ) : peutGerer && client.consentements.length > 0 ? (
+            <p className="text-muted-foreground text-xs">
+              Chaque texte en vigueur est déjà en attente ou signé : rien de nouveau à proposer.
+            </p>
           ) : null}
         </CardHeader>
         <CardContent>
           {client.consentements.length === 0 ? (
-            <p className="text-muted-foreground text-sm">Aucun consentement.</p>
+            <p className="text-muted-foreground text-sm">
+              Aucun consentement.
+              {peutGerer && proposables.length > 0
+                ? " « Nouveau consentement » prépare le texte à faire signer."
+                : ""}
+            </p>
           ) : (
             <ul className="divide-border divide-y" aria-label="Consentements">
               {client.consentements.map((c) => {
@@ -110,7 +119,7 @@ export function ConsentementsFiche({
                 return (
                   <li key={c.id} className="space-y-3 py-4">
                     <div className="flex flex-wrap items-start justify-between gap-3">
-                      <div className="text-sm">
+                      <div className="min-w-0 flex-1 text-sm break-words">
                         <p className="font-medium">
                           {c.texte.titre}{" "}
                           <span className="text-muted-foreground font-normal">
@@ -220,8 +229,10 @@ export function ConsentementsFiche({
                             name="revoqueLe"
                             type="date"
                             required
+                            min={c.signeLe ? c.signeLe.toISOString().slice(0, 10) : undefined}
                             max={aujourdhui}
                             defaultValue={aujourdhui}
+                            title="Entre la date de signature et aujourd'hui"
                           />
                         </div>
                         <div className="space-y-1">

@@ -104,7 +104,17 @@ export default async function PageNlpd({
           <form action={ouvrirDossierAction} className="flex flex-wrap items-end gap-3">
             <div className="space-y-1.5">
               <Label htmlFor="numero">N° groupe</Label>
-              <Input id="numero" name="numero" required placeholder="Z-000042" className="w-48" />
+              <Input
+                id="numero"
+                name="numero"
+                required
+                placeholder="Z-000042"
+                maxLength={12}
+                pattern="\s*([zZ]-?)?[0-9]{1,6}\s*"
+                title="Numéro groupe : Z-000042 ou simplement 42."
+                autoComplete="off"
+                className="w-48"
+              />
             </div>
             <Button type="submit">Ouvrir le dossier</Button>
           </form>

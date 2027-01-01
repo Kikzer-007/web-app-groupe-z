@@ -28,7 +28,7 @@ export function BandeauEtapeTache({
         <Lightbulb className="size-5" />
       </span>
       <div className="min-w-0 flex-1">
-        <p className="font-heading text-base font-semibold">
+        <p className="font-heading text-base font-semibold [overflow-wrap:anywhere]">
           <span className="text-foreground/80 font-sans text-sm font-normal">
             Prochaine étape :{" "}
           </span>

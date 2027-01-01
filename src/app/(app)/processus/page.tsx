@@ -104,7 +104,7 @@ export default async function PageAvancement({ searchParams }: Props) {
         <Card>
           <CardContent className="text-muted-foreground py-6 text-sm">
             Aucun processus lancé pour l&apos;instant. Un processus se lance depuis la fiche
-            d&apos;un mandat, onglet « Tâches et échéances ».
+            d&apos;un mandat, onglet « Suivi ».
           </CardContent>
         </Card>
       ) : (

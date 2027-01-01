@@ -66,10 +66,18 @@ export async function DemandesFiche({
           >
             <ChampsDemande categories={categories} />
           </Fenetre>
-        ) : null}
+        ) : (
+          <p className="text-muted-foreground max-w-xs text-xs">
+            Aucune catégorie de demande n&apos;est ouverte à vos entités : la saisie se fait par une
+            entité qui en a.
+          </p>
+        )}
       </div>
       {demandes.length === 0 ? (
-        <p className="text-muted-foreground text-sm">Aucune demande.</p>
+        <p className="text-muted-foreground text-sm">
+          Aucune demande enregistrée.
+          {categories.length > 0 ? " « Nouvelle demande » en enregistre une." : ""}
+        </p>
       ) : (
         <ListeDemandes
           demandes={demandes}

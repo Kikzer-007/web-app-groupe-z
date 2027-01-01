@@ -131,6 +131,10 @@ export function PrestationsMandat({
             </div>
             <ChampsPrestation prefixe="nouvelle" />
           </Fenetre>
+        ) : peutModifier && catalogue.length > 0 ? (
+          <p className="text-muted-foreground max-w-56 text-xs">
+            Toutes les prestations du catalogue sont déjà dans ce mandat.
+          </p>
         ) : null}
       </CardHeader>
       <CardContent>
@@ -157,10 +161,14 @@ export function PrestationsMandat({
             <TableBody>
               {mandat.prestations.map((p) => (
                 <TableRow key={p.id}>
-                  <TableCell className="font-medium">{p.prestation.libelle}</TableCell>
+                  <TableCell className="font-medium [overflow-wrap:anywhere]">
+                    {p.prestation.libelle}
+                  </TableCell>
                   <TableCell>{LIBELLES_REALISE_PAR[p.realisePar]}</TableCell>
                   <TableCell>{p.frequence ? LIBELLES_PERIODICITE[p.frequence] : "—"}</TableCell>
-                  <TableCell className="text-muted-foreground">{p.remarque ?? "—"}</TableCell>
+                  <TableCell className="text-muted-foreground max-w-xs [overflow-wrap:anywhere]">
+                    {p.remarque ?? "—"}
+                  </TableCell>
                   {peutModifier ? (
                     <TableCell>
                       <div className="flex justify-end gap-1">

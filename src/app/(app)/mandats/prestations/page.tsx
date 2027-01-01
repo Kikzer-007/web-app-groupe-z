@@ -128,7 +128,12 @@ export default async function PagePrestations({ searchParams }: Props) {
         </CardHeader>
         <CardContent className="space-y-6">
           {prestations.length === 0 ? (
-            <p className="text-muted-foreground text-sm">Aucune prestation pour l&apos;instant.</p>
+            <p className="text-muted-foreground text-sm">
+              Aucune prestation pour l&apos;instant.
+              {peutGerer
+                ? " Ajoutez la première avec « Nouvelle prestation » ci-dessous."
+                : " La direction complète ce catalogue."}
+            </p>
           ) : (
             [...groupes].map(([famille, lignes]) => (
               <div key={famille} className="space-y-1">
@@ -137,7 +142,9 @@ export default async function PagePrestations({ searchParams }: Props) {
                   {lignes.map((p) => (
                     <li key={p.id} className="border-border border-b py-3 last:border-b-0">
                       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                        <span className="font-medium">{p.libelle}</span>
+                        <span className="min-w-0 font-medium [overflow-wrap:anywhere]">
+                          {p.libelle}
+                        </span>
                         {p.actif ? null : <Badge variant="destructive">Désactivée</Badge>}
                         <span className="text-muted-foreground text-sm">
                           {LIBELLES_UNITE[p.unite]} · {formaterChf(p.tarifHoraireVente)}
@@ -146,7 +153,9 @@ export default async function PagePrestations({ searchParams }: Props) {
                         </span>
                       </div>
                       {p.description ? (
-                        <p className="text-muted-foreground mt-1 text-sm">{p.description}</p>
+                        <p className="text-muted-foreground mt-1 text-sm [overflow-wrap:anywhere]">
+                          {p.description}
+                        </p>
                       ) : null}
                       {peutGerer ? (
                         <details className="mt-2">
@@ -200,18 +209,23 @@ export default async function PagePrestations({ searchParams }: Props) {
                       <fieldset className="space-y-2">
                         <legend className="text-sm font-medium">{s.libelle}</legend>
                         {choix.length === 0 ? (
-                          <p className="text-muted-foreground text-sm">Aucune prestation active.</p>
+                          <p className="text-muted-foreground text-sm">
+                            Aucune prestation active : activez-en une dans le catalogue ci-dessus.
+                          </p>
                         ) : (
                           <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
                             {choix.map((p) => (
-                              <div key={p.id} className="flex items-center gap-2">
+                              <div key={p.id} className="flex min-w-0 items-start gap-2">
                                 <Checkbox
                                   id={`corr-${s.code}-${p.id}`}
                                   name="prestationIds"
                                   value={p.id}
                                   defaultChecked={cochees.has(p.id)}
                                 />
-                                <Label htmlFor={`corr-${s.code}-${p.id}`} className="font-normal">
+                                <Label
+                                  htmlFor={`corr-${s.code}-${p.id}`}
+                                  className="min-w-0 font-normal [overflow-wrap:anywhere]"
+                                >
                                   {p.libelle}
                                 </Label>
                               </div>
@@ -268,6 +282,8 @@ function FormPrestation({
           readOnly={Boolean(prestation)}
           required
           pattern="[a-z][a-z0-9_]{1,39}"
+          maxLength={40}
+          title="Minuscules, chiffres et « _ », 2 à 40 caractères, en commençant par une lettre."
           aria-describedby={`${p}-code-aide`}
         />
         <p id={`${p}-code-aide`} className="text-muted-foreground text-xs">
@@ -348,8 +364,15 @@ function FormPrestation({
           id={`${p}-tarif`}
           name="tarifHoraireVente"
           inputMode="decimal"
+          pattern="[0-9'’ ]{1,9}([.,][0-9]{1,2})?"
+          title="Tarif en CHF, par exemple 140 ou 142.50."
+          placeholder="ex. 140"
+          aria-describedby={`${p}-tarif-aide`}
           defaultValue={prestation?.tarifHoraireVente?.toString() ?? ""}
         />
+        <p id={`${p}-tarif-aide`} className="text-muted-foreground text-xs">
+          Facultatif ; jusqu&apos;à 999&apos;999.99.
+        </p>
       </div>
       <div className="space-y-1.5">
         <Label htmlFor={`${p}-ordre`}>Ordre</Label>
@@ -359,6 +382,7 @@ function FormPrestation({
           type="number"
           min={0}
           max={9999}
+          step={1}
           defaultValue={prestation?.ordre ?? 0}
         />
       </div>
